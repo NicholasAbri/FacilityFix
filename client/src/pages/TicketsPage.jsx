@@ -729,7 +729,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         </>
       )}
 
-      <ImagePreviewModal image={previewImage} onClose={handleCloseImage} />
+      <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </section>
   );
 }
