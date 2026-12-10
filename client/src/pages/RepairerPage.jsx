@@ -1,7 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import { useCallback, useEffect, useState } from "react";
-import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
 
 const API_URL = API_URLS.tickets;
@@ -170,7 +170,8 @@ function RepairerPage({ token }) {
         );
       }
 
-      // Close the notification.
+      // Close the notification and invalidate the old assigned-job list.
+      invalidateSessionCache(token, cacheKey);
       setAssignmentNotification(null);
 
       // Refresh the assigned jobs.
@@ -224,6 +225,7 @@ function RepairerPage({ token }) {
       setSuccess(
         `${ticket.ticketNumber} successfully moved to ${targetStatus}.`,
       );
+      invalidateSessionCache(token, cacheKey);
       await loadAssignedJobs({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update this job.");
