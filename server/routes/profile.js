@@ -18,7 +18,7 @@ const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
 
 const router = express.Router();
 
-const EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+[.][^\s@]+$/;
 const EMAIL_VERIFICATION_MINUTES = 30;
 
 function hashVerificationToken(token) {
@@ -31,7 +31,7 @@ function createVerificationToken() {
 
 function verificationLink(token) {
   const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173").replace(
-    /\\/+$/,
+    /\/+$/,
     "",
   );
   return `${clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
