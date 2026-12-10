@@ -278,3 +278,13 @@ The implementation is not locally validated and must not be deployed until these
 
 
 - Use a consistent in-app Yes/No confirmation modal instead of browser-native confirmation dialogs for destructive or approval actions. Initial replacement covers profile-photo removal, Manager access revoke/reactivation, and Reporter access-request approval/rejection.
+
+
+## Inbox and Manager announcements
+
+- Add persistent per-user Notifications with read/unread state and role-scoped delivery.
+- Provide a shared Inbox for Manager, Reporter and Repairer with all/unread/system/announcement filters, mark-as-read and mark-all-as-read.
+- Add a Manager-only announcement composer and history with audiences: everyone else, Reporters, Repairers, or an individual active user.
+- Connect system notifications to ticket creation, assignment/reassignment, status changes, access requests, profile-photo decisions and Repairer email approval/verification.
+- Refresh the sidebar unread count periodically and when the user returns to the app.
+- Validate that users can only retrieve and mark their own notifications; test all three roles, audience targeting, announcement delivery, and linked page navigation before deployment.
