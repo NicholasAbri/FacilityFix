@@ -1,15 +1,230 @@
 const express = require("express");
+const crypto = require("crypto");
+const mongoose = require("mongoose");
 
 const User = require("../models/User");
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const ProfilePhotoRequest = require("../models/ProfilePhotoRequest");
+const EmailChangeRequest = require("../models/EmailChangeRequest");
 
 const { requireAuth } = require("../middleware/auth");
+const {
+  emailDeliveryConfigured,
+  sendVerificationEmail,
+} = require("../services/email");
 const uploadProfilePhoto = require("../middleware/upload");
 const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
 
 const router = express.Router();
+
+const EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_VERIFICATION_MINUTES = 30;
+
+function hashVerificationToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function createVerificationToken() {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function verificationLink(token) {
+  const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173").replace(
+    /\\/+$/,
+    "",
+  );
+  return `${clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
+}
+
+async function emailAlreadyReserved(email, excludeUserId = null) {
+  const userFilter = { email };
+
+  if (excludeUserId) {
+    userFilter._id = { $ne: excludeUserId };
+  }
+
+  const [existingUser, reporterAuthorization, repairerAuthorization] =
+    await Promise.all([
+      User.findOne(userFilter).select("_id"),
+      ReporterAuthorization.findOne({ email }).select("_id"),
+      RepairerAuthorization.findOne({ email }).select("_id"),
+    ]);
+
+  return Boolean(
+    existingUser || reporterAuthorization || repairerAuthorization,
+  );
+}
+
+// Email verification is public because the recipient may not be signed in.
+// The token is single-use, hashed at rest, and expires after 30 minutes.
+router.get("/verify-email", async (req, res) => {
+  const token =
+    typeof req.query.token === "string" ? req.query.token.trim() : "";
+
+  if (!/^[a-f0-9]{64}$/i.test(token)) {
+    return res.status(400).json({
+      message: "This email verification link is invalid or has expired.",
+    });
+  }
+
+  const tokenHash = hashVerificationToken(token);
+  let session;
+
+  try {
+    const request = await EmailChangeRequest.findOne({
+      tokenHash,
+      status: "pending",
+      stage: "verification",
+    }).select("+tokenHash");
+
+    if (!request) {
+      return res.status(400).json({
+        message: "This email verification link is invalid or has expired.",
+      });
+    }
+
+    if (!request.expiresAt || request.expiresAt <= new Date()) {
+      request.status = "expired";
+      request.tokenHash = undefined;
+      request.expiresAt = null;
+      await request.save();
+
+      return res.status(400).json({
+        message: "This email verification link has expired. Request a new one.",
+      });
+    }
+
+    session = await mongoose.startSession();
+
+    await session.withTransaction(async () => {
+      const currentRequest = await EmailChangeRequest.findOne({
+        _id: request._id,
+        tokenHash,
+        status: "pending",
+        stage: "verification",
+      })
+        .select("+tokenHash")
+        .session(session);
+
+      if (
+        !currentRequest ||
+        !currentRequest.expiresAt ||
+        currentRequest.expiresAt <= new Date()
+      ) {
+        const invalidLink = new Error("INVALID_VERIFICATION_LINK");
+        invalidLink.code = "INVALID_VERIFICATION_LINK";
+        throw invalidLink;
+      }
+
+      const user = await User.findById(currentRequest.user).session(session);
+
+      if (!user || user.email !== currentRequest.currentEmail) {
+        const staleRequest = new Error("STALE_EMAIL_CHANGE_REQUEST");
+        staleRequest.code = "STALE_EMAIL_CHANGE_REQUEST";
+        throw staleRequest;
+      }
+
+      const [existingUser, reporterAuthorization, repairerAuthorization] =
+        await Promise.all([
+          User.findOne({
+            email: currentRequest.newEmail,
+            _id: { $ne: user._id },
+          })
+            .select("_id")
+            .session(session),
+          ReporterAuthorization.findOne({
+            email: currentRequest.newEmail,
+          })
+            .select("_id")
+            .session(session),
+          RepairerAuthorization.findOne({
+            email: currentRequest.newEmail,
+          })
+            .select("_id")
+            .session(session),
+        ]);
+
+      if (existingUser || reporterAuthorization || repairerAuthorization) {
+        const reservedEmail = new Error("EMAIL_ALREADY_RESERVED");
+        reservedEmail.code = "EMAIL_ALREADY_RESERVED";
+        throw reservedEmail;
+      }
+
+      if (user.role === "reporter") {
+        const authorization = await ReporterAuthorization.findOne({
+          registeredUser: user._id,
+        }).session(session);
+
+        if (!authorization) {
+          const missingAuthorization = new Error("MISSING_REPORTER_AUTHORIZATION");
+          missingAuthorization.code = "MISSING_ROLE_AUTHORIZATION";
+          throw missingAuthorization;
+        }
+
+        authorization.email = currentRequest.newEmail;
+        await authorization.save({ session });
+      } else if (user.role === "repairer") {
+        const authorization = await RepairerAuthorization.findOne({
+          registeredUser: user._id,
+        }).session(session);
+
+        if (!authorization) {
+          const missingAuthorization = new Error("MISSING_REPAIRER_AUTHORIZATION");
+          missingAuthorization.code = "MISSING_ROLE_AUTHORIZATION";
+          throw missingAuthorization;
+        }
+
+        authorization.email = currentRequest.newEmail;
+        await authorization.save({ session });
+      }
+
+      user.email = currentRequest.newEmail;
+      await user.save({ session });
+
+      currentRequest.status = "approved";
+      currentRequest.tokenHash = undefined;
+      currentRequest.expiresAt = null;
+      currentRequest.verifiedAt = new Date();
+      await currentRequest.save({ session });
+    });
+
+    return res.json({
+      message: "Your FacilityFix email address has been verified and updated.",
+    });
+  } catch (error) {
+    if (error.code === "EMAIL_ALREADY_RESERVED") {
+      return res.status(409).json({
+        message:
+          "That email address is no longer available. Your current email remains active.",
+      });
+    }
+
+    if (
+      error.code === "INVALID_VERIFICATION_LINK" ||
+      error.code === "STALE_EMAIL_CHANGE_REQUEST"
+    ) {
+      return res.status(400).json({
+        message: "This email verification link is invalid or has expired.",
+      });
+    }
+
+    if (error.code === "MISSING_ROLE_AUTHORIZATION") {
+      return res.status(409).json({
+        message:
+          "Your account authorization could not be updated. Contact the Facility Manager.",
+      });
+    }
+
+    console.error("Email verification failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to verify this email address right now.",
+    });
+  } finally {
+    if (session) await session.endSession();
+  }
+});
 
 router.use(requireAuth);
 
@@ -66,10 +281,16 @@ async function removeCloudinaryPhoto(publicId) {
 
 router.get("/", async (req, res) => {
   try {
-    const pendingRequest = await ProfilePhotoRequest.findOne({
-      user: req.user._id,
-      status: "pending",
-    }).select("photoUrl status createdAt");
+    const [pendingRequest, pendingEmailChange] = await Promise.all([
+      ProfilePhotoRequest.findOne({
+        user: req.user._id,
+        status: "pending",
+      }).select("photoUrl status createdAt"),
+      EmailChangeRequest.findOne({
+        user: req.user._id,
+        status: "pending",
+      }).select("newEmail stage expiresAt createdAt"),
+    ]);
 
     return res.json({
       user: publicUser(req.user),
@@ -78,6 +299,14 @@ router.get("/", async (req, res) => {
             photoUrl: pendingRequest.photoUrl,
             status: pendingRequest.status,
             requestedAt: pendingRequest.createdAt,
+          }
+        : null,
+      pendingEmailChange: pendingEmailChange
+        ? {
+            email: pendingEmailChange.newEmail,
+            stage: pendingEmailChange.stage,
+            expiresAt: pendingEmailChange.expiresAt,
+            requestedAt: pendingEmailChange.createdAt,
           }
         : null,
     });
@@ -184,6 +413,133 @@ router.patch("/", async (req, res) => {
 
     return res.status(500).json({
       message: "Unable to update your profile.",
+    });
+  }
+});
+
+
+// ========================================
+// REQUEST A VERIFIED EMAIL CHANGE
+// ========================================
+
+router.post("/email-change", async (req, res) => {
+  try {
+    const newEmail =
+      typeof req.body?.email === "string"
+        ? req.body.email.trim().toLowerCase()
+        : "";
+
+    if (!EMAIL_PATTERN.test(newEmail) || newEmail.length > 254) {
+      return res.status(400).json({
+        message: "Enter a valid email address.",
+      });
+    }
+
+    if (newEmail === req.user.email) {
+      return res.status(400).json({
+        message: "That is already your current email address.",
+      });
+    }
+
+    await EmailChangeRequest.updateMany(
+      {
+        user: req.user._id,
+        status: "pending",
+        stage: "verification",
+        expiresAt: { $lte: new Date() },
+      },
+      {
+        $set: { status: "expired", expiresAt: null },
+        $unset: { tokenHash: "" },
+      },
+    );
+
+    const existingRequest = await EmailChangeRequest.findOne({
+      user: req.user._id,
+      status: "pending",
+    }).select("_id");
+
+    if (existingRequest) {
+      return res.status(409).json({
+        message: "You already have an email change request in progress.",
+      });
+    }
+
+    if (await emailAlreadyReserved(newEmail, req.user._id)) {
+      return res.status(409).json({
+        message: "That email address is already in use or reserved.",
+      });
+    }
+
+    const requiresManagerApproval = req.user.role === "repairer";
+
+    if (!requiresManagerApproval && !emailDeliveryConfigured()) {
+      return res.status(503).json({
+        message:
+          "Email verification is not configured yet. Your current email has not been changed.",
+      });
+    }
+
+    const request = new EmailChangeRequest({
+      user: req.user._id,
+      currentEmail: req.user.email,
+      newEmail,
+      stage: requiresManagerApproval ? "manager_approval" : "verification",
+      status: "pending",
+    });
+
+    let rawToken = null;
+
+    if (!requiresManagerApproval) {
+      rawToken = createVerificationToken();
+      request.tokenHash = hashVerificationToken(rawToken);
+      request.expiresAt = new Date(
+        Date.now() + EMAIL_VERIFICATION_MINUTES * 60 * 1000,
+      );
+    }
+
+    await request.save();
+
+    if (!requiresManagerApproval) {
+      try {
+        await sendVerificationEmail(newEmail, verificationLink(rawToken));
+      } catch (emailError) {
+        await request.deleteOne();
+
+        console.error(
+          "Sending email verification failed:",
+          emailError.code || emailError.message,
+        );
+
+        return res.status(503).json({
+          message:
+            "We could not send the verification email. Your current email remains active. Please try again later.",
+        });
+      }
+    }
+
+    return res.status(201).json({
+      message: requiresManagerApproval
+        ? "Your new email address has been submitted for Manager approval. Your current email remains active."
+        : "A verification link has been sent to your new email address. Your current email remains active until you verify it.",
+      pendingEmailChange: {
+        email: request.newEmail,
+        stage: request.stage,
+        expiresAt: request.expiresAt,
+        requestedAt: request.createdAt,
+      },
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "An email change request is already in progress.",
+      });
+    }
+
+    console.error("Requesting email change failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to request an email change.",
     });
   }
 });
