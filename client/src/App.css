@@ -2360,6 +2360,10 @@ footer {
   cursor: grabbing;
 }
 
+.ticket-image-preview-viewport.is-dragging .ticket-image-preview-image {
+  transition: none;
+}
+
 .ticket-image-preview-image {
   display: block;
   flex: 0 0 auto;
