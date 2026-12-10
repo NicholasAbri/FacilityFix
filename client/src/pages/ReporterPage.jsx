@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { invalidateSessionCache } from "../utils/sessionCache";
 
 const API_URL = API_URLS.tickets;
 
@@ -158,8 +159,10 @@ function ReporterPage({ token, onTicketsChanged }) {
 
       removePhoto();
 
+      invalidateSessionCache(token, "tickets:reporter");
+
       if (onTicketsChanged) {
-        await onTicketsChanged();
+        await onTicketsChanged(true);
       }
     } catch (err) {
       setError(err.message || "Could not connect to FacilityFix.");
