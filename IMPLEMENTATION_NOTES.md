@@ -336,3 +336,11 @@ Resend requires a valid sending identity/domain for production sending. The prov
 - The shared `ProfilePage` uses toast notifications for successful and failed personal-detail saves, email-change requests, and photo uploads across Manager, Reporter and Repairer.
 - The photo flow now displays a square crop editor before upload. The user can drag to reposition, zoom from 100% to 300%, or reset; the crop is exported as a 512×512 JPEG and sent through the existing profile-photo route.
 - This UI update is committed to `facilityfix-development` only. Run the Vite build and test crop positioning/zoom/upload in the local environment before considering it verified.
+
+
+### Removing an active profile photo
+
+- Any authenticated Manager, Reporter or Repairer can call `DELETE /api/profile/photo` to remove their own active profile photo.
+- The endpoint clears the signed-in user's active photo URL and Cloudinary public ID, then attempts to delete the associated Cloudinary image.
+- The Profile page shows a confirmation-protected Remove current photo action when an active photo exists. Success/failure is reported through the shared toast notification.
+- Removing the active photo does not cancel an already-pending Reporter/Repairer replacement photo request; that request continues through Manager review.
