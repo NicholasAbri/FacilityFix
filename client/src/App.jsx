@@ -1,4 +1,5 @@
 import { API_URLS } from "./config/api";
+import { clearSessionCache, fetchSessionCache } from "./utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Navigate,
@@ -487,26 +488,35 @@ function App() {
     return () => systemTheme.removeEventListener("change", applyTheme);
   }, [theme]);
 
-  const refreshTicketCount = useCallback(async () => {
+  const refreshTicketCount = useCallback(async (force = false) => {
     if (!token || user?.role !== "reporter") {
       setTicketCount(null);
       return;
     }
 
     try {
-      const response = await fetch(TICKETS_API, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const data = await fetchSessionCache(
+        token,
+        "tickets:reporter",
+        async () => {
+          const response = await fetch(TICKETS_API, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
 
-      if (!response.ok) {
-        setTicketCount(null);
-        return;
-      }
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.message || "Could not load ticket count.");
+          }
 
-      const data = await response.json();
-      setTicketCount(Array.isArray(data) ? data.length : null);
+          const tickets = await response.json();
+          return Array.isArray(tickets) ? tickets : [];
+        },
+        { force },
+      );
+
+      setTicketCount(data.length);
     } catch {
-      setTicketCount(null);
+      // Keep the last known count if a refresh is temporarily unavailable.
     }
   }, [token, user?.role]);
 
@@ -561,6 +571,9 @@ function App() {
   }, [token, refreshUnreadCount]);
 
   function handleLogin(newToken, newUser) {
+    if (sessionRef.current.token && sessionRef.current.token !== newToken) {
+      clearSessionCache(sessionRef.current.token);
+    }
     const nextSession = { token: newToken, user: newUser };
     sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
@@ -602,6 +615,7 @@ function App() {
         ) {
           // Do not leave an invalid JWT in sessionStorage. This can happen
           // when another tab/device signs out and revokes earlier tokens.
+          clearSessionCache(token);
           sessionStorage.removeItem("facilityfix_token");
           sessionStorage.removeItem("facilityfix_user");
 
@@ -666,6 +680,7 @@ function App() {
       revocationFailed = true;
     } finally {
       // Always end the local session, even if the network is unavailable.
+      clearSessionCache(token);
       sessionStorage.removeItem("facilityfix_token");
       sessionStorage.removeItem("facilityfix_user");
       const signedOutSession = { token: null, user: null };
