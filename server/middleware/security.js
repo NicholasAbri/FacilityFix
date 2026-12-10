@@ -2,32 +2,53 @@ const helmet = require("helmet");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 
-// Websites allowed to call this API.
-// Set CLIENT_URL on Render to your Vercel address.
-// Several addresses can be separated by commas.
-const allowedOrigins = [
+// Normalize origins to prevent trailing-slash mismatches.
+function normalizeOrigin(url) {
+  return url.trim().replace(/\/+$/, "");
+}
+
+// Websites allowed to call the FacilityFix API.
+const allowedOrigins = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
+
+  // Production Vercel frontend
+  "https://facilityfix-app.vercel.app",
+
+  // Additional origins supplied through environment variables.
   ...(process.env.CLIENT_URL || "")
     .split(",")
-    .map((url) => url.trim().replace(/\/+$/, ""))
+    .map(normalizeOrigin)
     .filter(Boolean),
-];
+]);
 
+// CORS configuration
 const corsMiddleware = cors({
   origin(origin, callback) {
-    // Allow tools without an origin (Postman, curl, server health checks).
-    if (!origin) return callback(null, true);
-
-    if (allowedOrigins.includes(origin)) {
+    // Allow requests without an Origin header (Postman, curl, health checks).
+    if (!origin) {
       return callback(null, true);
     }
 
+    const normalizedOrigin = normalizeOrigin(origin);
+
+    if (allowedOrigins.has(normalizedOrigin)) {
+      return callback(null, true);
+    }
+
+    console.error(`CORS rejected origin: ${normalizedOrigin}`);
+
     return callback(new Error("This website is not allowed to use the API."));
   },
+
   methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+
+  allowedHeaders: ["Content-Type", "Authorization"],
+
+  optionsSuccessStatus: 204,
 });
 
+// Security headers
 const helmetMiddleware = helmet();
 
 function limiterMessage(text) {
