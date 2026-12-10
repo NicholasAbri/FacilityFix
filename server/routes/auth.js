@@ -157,7 +157,6 @@ router.post("/reporter-requests", async (req, res) => {
 });
 
 // ========================================
-// ========================================
 // REPORTER: CHECK ACCESS-REQUEST STATUS
 // ========================================
 
@@ -235,7 +234,7 @@ router.post("/reporter-request-status", async (req, res) => {
 });
 
 // ========================================
-
+// REGISTER AN AUTHORIZED REPORTER OR REPAIRER
 // ========================================
 
 router.post("/register", async (req, res) => {
