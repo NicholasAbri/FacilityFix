@@ -4262,3 +4262,17 @@ footer {
     padding: 17px;
   }
 }
+
+
+/* Keep all sidebar navigation and supporting text readable in Dark mode.
+   The sidebar itself stays dark in every appearance setting. */
+:root[data-theme="dark"] .sidebar-link,
+:root[data-theme="dark"] .sidebar-link:hover,
+:root[data-theme="dark"] .sidebar-link.active,
+:root[data-theme="dark"] .sidebar-logout,
+:root[data-theme="dark"] .sidebar-section-label,
+:root[data-theme="dark"] .sidebar-user-info span,
+:root[data-theme="dark"] .sidebar-brand p,
+:root[data-theme="dark"] .sidebar-role-note {
+  color: #ffffff;
+}
