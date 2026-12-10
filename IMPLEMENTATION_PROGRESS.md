@@ -2,10 +2,12 @@
 
 ## Current position
 
-**Phase 1 — demonstration-safe improvements: complete.**  
-**Phase 2 — access experiences: in progress.** The reporter status page has been pulled and confirmed working locally by the user. Repairer authorisation lifecycle code review is complete; manual verification remains pending.
-
-**Phase 3 — workflow and logout: implemented on the development branch; local verification pending.**
+**Phase 1 — demonstration-safe improvements: complete and locally confirmed.**  
+**Phase 2 — access experiences: implemented and locally confirmed.**  
+**Phase 3 — ticket workflow and server-enforced logout: implemented and locally confirmed.**  
+**Phase 4 — profile workflows: implemented; the user has confirmed the main profile and photo-management interactions. Actual email delivery still requires Resend configuration.**  
+**Inbox and Manager announcements: implemented; the user has confirmed announcement delivery, unread/read handling, and the key ticket notification workflows.**  
+**Phase 5 — Settings and appearance themes: implemented on the development branch; local visual verification is pending.**
 
 The current work remains on `facilityfix-development`. The production `main` branch and deployed services have not been changed.
 
@@ -259,3 +261,33 @@ Implemented on `facilityfix-development`; local frontend build and end-to-end ch
 - Updated the authenticated app shell so a 401 from `GET /api/auth/me` clears the invalid token and cached user from `sessionStorage`, resets user-specific counts, and returns the user to the login screen with a clear session-expired message.
 - The current-user check now also runs when the browser tab regains focus, in addition to its periodic check. A late response from an older token cannot clear a newer login session.
 - This does not change the server's token-version revocation behavior. Local browser testing is still required.
+
+
+## Phase 5 implementation update — Settings and appearance
+
+Implemented on `facilityfix-development`.
+
+- Added a shared Settings page and navigation entry for Manager, Reporter and Repairer.
+- Added Light, Dark and System appearance choices.
+- Saved the selected preference in this browser's local storage.
+- System mode follows the device's current appearance preference and responds when the operating-system preference changes.
+- Added theme-aware CSS tokens for page backgrounds, cards, text, borders and form surfaces, plus dark-mode refinements for common workspace elements.
+- The selected appearance is applied at the document root, so it applies across the signed-in workspace and public pages.
+
+### Additional profile-photo feedback refinement
+
+- Manager profile-photo approval/rejection feedback now uses the same fixed top-right toast presentation as the My Profile page.
+- Success and error feedback automatically dismisses after four seconds and can also be dismissed manually.
+- Persistent page-level error text remains reserved for page-loading failures.
+
+### Local verification still required
+
+1. Pull the latest `facilityfix-development` branch.
+2. Run `npm --prefix client run build`.
+3. Open Settings as Manager, Reporter and Repairer; confirm the page is available to all three roles.
+4. Switch among Light, Dark and System, navigate to other pages, then reload; confirm the preference persists.
+5. In System mode, change the device appearance setting and confirm FacilityFix follows it.
+6. Review major screens and forms in both Light and Dark modes, including narrow/mobile layout.
+7. Reject a test profile-photo request and confirm the message appears as a top-right toast and disappears automatically.
+
+No production branch, deployment or environment configuration was changed.
