@@ -23,6 +23,7 @@ function InboxPage({ token, onUnreadCountChange }) {
   const initialCache = getSessionCache(token, cacheKey)?.data;
 
   const [notifications, setNotifications] = useState(initialCache?.notifications || []);
+  const notificationsRef = useRef(initialCache?.notifications || []);
   const [unreadCount, setUnreadCount] = useState(Number(initialCache?.unreadCount) || 0);
   const nextCursorRef = useRef(initialCache?.nextCursor || null);
   const [hasMore, setHasMore] = useState(Boolean(initialCache?.hasMore));
@@ -76,9 +77,10 @@ function InboxPage({ token, onUnreadCountChange }) {
           : await fetchSessionCache(token, cacheKey, loadPage, { force });
 
         const updatedNotifications = append
-          ? [...notifications, ...page.notifications]
+          ? [...notificationsRef.current, ...page.notifications]
           : page.notifications;
 
+        notificationsRef.current = updatedNotifications;
         setNotifications(updatedNotifications);
         setUnreadCount(page.unreadCount);
         nextCursorRef.current = page.nextCursor;
@@ -99,19 +101,21 @@ function InboxPage({ token, onUnreadCountChange }) {
         setLoadingMore(false);
       }
     },
-    [token, filter, cacheKey, onUnreadCountChange, notifications],
+    [token, filter, cacheKey, onUnreadCountChange],
   );
 
   useEffect(() => {
     const cached = getSessionCache(token, cacheKey)?.data;
 
     if (cached) {
-      setNotifications(cached.notifications || []);
+      notificationsRef.current = cached.notifications || [];
+      setNotifications(notificationsRef.current);
       setUnreadCount(Number(cached.unreadCount) || 0);
       nextCursorRef.current = cached.nextCursor || null;
       setHasMore(Boolean(cached.hasMore));
       setLoading(false);
     } else {
+      notificationsRef.current = [];
       setNotifications([]);
       setLoading(true);
       nextCursorRef.current = null;
@@ -171,6 +175,7 @@ function InboxPage({ token, onUnreadCountChange }) {
         "inbox:system",
         "inbox:announcement",
       ]);
+      notificationsRef.current = updatedNotifications;
       setNotifications(updatedNotifications);
       setUnreadCount(data.unreadCount || 0);
       setSessionCache(token, cacheKey, {
@@ -216,6 +221,7 @@ function InboxPage({ token, onUnreadCountChange }) {
         "inbox:system",
         "inbox:announcement",
       ]);
+      notificationsRef.current = updatedNotifications;
       setNotifications(updatedNotifications);
       setUnreadCount(0);
       setSessionCache(token, cacheKey, {
