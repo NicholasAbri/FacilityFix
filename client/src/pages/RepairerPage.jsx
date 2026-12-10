@@ -627,7 +627,7 @@ function RepairerPage({ token }) {
                         type="button"
                         className="repairer-ticket-status-action"
                         onClick={() => handleUpdateStatus(ticket)}
-                        disabled={updatingTicketId === ticket._id}
+                        disabled={Boolean(updatingTicketId)}
                       >
                         {updatingTicketId === ticket._id
                           ? "Updating..."
