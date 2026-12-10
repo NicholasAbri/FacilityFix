@@ -18,30 +18,44 @@ function OverviewPage({ token, role }) {
     if (!hasCachedData) setLoading(true);
     setError("");
 
-    fetchSessionCache(token, cacheKey, async () => {
-      const response = await fetch(API, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
+    const refresh = (force = false) => {
+      fetchSessionCache(token, cacheKey, async () => {
+        const response = await fetch(API, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.message || "Could not load your tickets.");
-      }
+        if (!response.ok) {
+          throw new Error(data.message || "Could not load your tickets.");
+        }
 
-      return Array.isArray(data) ? data : [];
-    })
-      .then((data) => {
-        if (active) setTickets(data);
-      })
-      .catch((err) => {
-        if (active) setError(err.message || "Could not load your overview.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+        return Array.isArray(data) ? data : [];
+      }, { force })
+        .then((data) => {
+          if (active) setTickets(data);
+        })
+        .catch((err) => {
+          if (active) setError(err.message || "Could not load your overview.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
+    refresh();
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) refresh(true);
+    };
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
 
     return () => {
       active = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
     };
   }, [token, role, cacheKey]);
 
