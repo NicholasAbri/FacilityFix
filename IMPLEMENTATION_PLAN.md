@@ -183,3 +183,47 @@ Implemented on `facilityfix-development`; local verification is pending.
 - Client sign-out calls the server endpoint and always clears local session storage. If server revocation cannot be confirmed, the app shows a warning rather than pretending revocation succeeded.
 - The token-version approach revokes all sessions for that user, not just one browser session. Previously issued JWTs are treated as version zero until a logout increments the account version.
 - No live tickets or accounts were changed as part of this implementation.
+
+
+## Verification update — Phases 2 and 3
+
+This update supersedes earlier pending-verification notes above.
+
+- The user confirmed the Reporter request-status page works locally.
+- On 10 December 2026, the user confirmed the Phase 3 workflow and logout implementation is working locally after pulling the development branch and running the frontend production build and backend syntax checks successfully.
+- Continue to avoid testing data-changing actions against a database whose separation from production has not been confirmed.
+
+## Phase 4A — Profile details and profile photo approvals
+
+Implemented on `facilityfix-development`; local verification is pending.
+
+- Add a shared My Profile page for Manager, Reporter and Repairer.
+- Allow all three roles to edit their own full name and unique username.
+- Keep email read-only in this subphase; email changes are reserved for Phase 4B because they must be verified before activation.
+- Add profile photo fields to User and display the active profile photo in the workspace sidebar and top bar.
+- A Manager can replace their own profile photo immediately.
+- Reporter and Repairer photo replacements are stored as pending requests. Their previous approved photo remains active until a Manager approves the replacement.
+- Add a Manager-only queue to approve or reject submitted photo replacements.
+- Rejected and superseded Cloudinary images are cleaned up after the corresponding database update.
+- Name changes also update the corresponding ReporterAuthorization or RepairerAuthorization display name so manager lists remain synchronized.
+
+### Phase 4A local verification
+
+1. Pull the latest `facilityfix-development` branch.
+2. Run the client production build and backend syntax checks.
+3. Inspect the profile page for Manager, Reporter and Repairer accounts.
+4. Test username format validation and duplicate username rejection using a separate test database.
+5. Test immediate Manager photo replacement.
+6. Test Reporter and Repairer photo requests, Manager approval, Manager rejection, and confirmation that the existing approved photo remains active while a request is pending or rejected.
+7. Confirm that non-Manager roles cannot access the Manager photo-request API.
+8. Do not upload or mutate profile photos for real users until a separate test environment is confirmed.
+
+## Phase 4B — Verified email changes
+
+Not implemented yet.
+
+- Choose and configure a supported email delivery provider.
+- Keep the existing email active until the new address completes a time-limited verification flow.
+- For Repairers, require Manager approval of the requested new address before sending/accepting the final verification step, then activate only after verification.
+- Check uniqueness against existing accounts and authorizations before allowing activation.
+- Keep pending/unverified addresses private and do not display them as the active email.
