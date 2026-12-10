@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const API = API_URLS.base;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
-const CROP_SIZE = 260;
+const CROP_SIZE = 240;
 const CROP_OUTPUT_SIZE = 512;
 
 function roleLabel(role) {
@@ -226,6 +226,7 @@ function ProfilePage({ token, onUserUpdated }) {
     setError("");
 
     if (!file) return;
+    event.currentTarget.value = "";
 
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       setSelectedPhoto(null);
