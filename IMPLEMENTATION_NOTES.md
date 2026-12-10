@@ -158,3 +158,15 @@ Implemented on `facilityfix-development`; local verification remains pending.
 - Test pending, wrong-password, approved and rejected outcomes with test-only accounts.
 - Confirm the existing manager approval/rejection queue remains functional.
 - Do not test with real users or production data, and do not deploy this branch yet.
+
+
+## Repairer authorisation and registration — code review checkpoint
+
+The existing implementation was reviewed on `facilityfix-development` before beginning additional changes.
+
+- Manager-only APIs in `server/routes/manager.js` list, create/update/reactivate and revoke RepairerAuthorization records.
+- The manager UI in `ManagerPage.jsx` uses those APIs for Authorize Repairer, Revoke Access and Reactivate Access.
+- Registration in `server/routes/auth.js` requires an active authorisation, exact normalized email match, and a name match after whitespace/case normalization. The server assigns the role from the authorisation record; the client cannot choose the role in the request body.
+- A registered authorization cannot be used to create a second account because the existing User email and linked `registeredUser` are checked.
+- `requireAuth` checks the active repairer authorization on each protected API request, and login checks it too. Revoking an authorization therefore blocks future protected requests even when an existing JWT has not expired. Reactivating the same authorization restores eligibility, subject to the User account remaining active.
+- The code review did not identify a missing feature that requires an immediate rewrite. Next step is a manual end-to-end test using a separate test email; do not use real or production records.
