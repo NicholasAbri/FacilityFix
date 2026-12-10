@@ -133,7 +133,13 @@ Profile information includes picture, full name, username, active email, role an
 - Local role-by-role, persistence, system-preference and responsive visual verification remains pending.
 
 ### Phase 6 — Caching/navigation
-- Add session-aware cache, background refresh and mutation invalidation.
+- Implemented a shared in-memory cache scoped by bearer session and resource key, with a 30-second freshness window and in-flight request deduplication.
+- Reuse ticket, profile, Inbox, announcement, access-request and Manager queue data across relevant pages.
+- Keep cached results visible while stale data is revalidated in the background.
+- Force refresh manually and periodically while pages are visible; pause periodic refresh while hidden.
+- Invalidate or update affected cache resources after ticket, assignment, authorization, profile and Inbox mutations.
+- Clear cache entries on logout and detected session expiry.
+- Cache is tab-local and memory-only; a full page reload starts a fresh cache. Local build and full browser verification remain pending.
 
 ### Phase 7 — Email notifications
 - Implement the three agreed ticket notification events with duplicate prevention and delivery testing.
