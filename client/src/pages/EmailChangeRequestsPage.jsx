@@ -104,7 +104,7 @@ function EmailChangeRequestsPage({ token }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={() => loadRequests({ force: true })
+          onClick={() => loadRequests({ force: true })}
           disabled={loading || Boolean(workingId)}
         >
           {loading ? "Loading..." : "Refresh"}
