@@ -427,7 +427,12 @@ router.post("/login", async (req, res) => {
     }
 
     const token = jwt.sign(
-      { sub: user._id.toString() },
+      {
+        sub: user._id.toString(),
+        tokenVersion: Number.isInteger(user.tokenVersion)
+          ? user.tokenVersion
+          : 0,
+      },
       process.env.JWT_SECRET,
       { expiresIn: "8h" },
     );
@@ -447,6 +452,29 @@ router.post("/login", async (req, res) => {
 
     return res.status(500).json({
       message: "Unable to log in.",
+    });
+  }
+});
+
+// ========================================
+// LOG OUT AND REVOKE EXISTING TOKENS
+// ========================================
+
+router.post("/logout", requireAuth, async (req, res) => {
+  try {
+    await User.updateOne(
+      { _id: req.user._id },
+      { $inc: { tokenVersion: 1 } },
+    );
+
+    return res.json({
+      message: "Signed out successfully.",
+    });
+  } catch (error) {
+    console.error("Logout failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to revoke this session. Please try again.",
     });
   }
 });
