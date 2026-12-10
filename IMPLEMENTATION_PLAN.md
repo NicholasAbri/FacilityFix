@@ -110,11 +110,13 @@ Profile information includes picture, full name, username, active email, role an
 ### Phase 2 — Access experiences
 - Reporter-facing access-request status and proceed-to-account experience.
 - Verify reporter approval/rejection and repairer authorised registration/revocation flows.
+- The reporter-facing status page is implemented and confirmed working locally; the complete manual repairer account lifecycle test remains pending.
 
 ### Phase 3 — Workflow and logout
 - Move `In Progress` and `Work Completed` controls to the assigned repairer.
 - Keep manager-only `Resolved` action.
 - Implement genuine server-side logout/session revocation.
+- Current implementation is on `facilityfix-development`; local build and role-by-role verification remain pending.
 
 ### Phase 4 — Profiles
 - Profile pages for all roles.
@@ -166,3 +168,18 @@ Add zoom controls to ticket-photo previews for all roles and locations where tic
 - The new status lookup requires the original request email and password, and the endpoint uses the existing registration rate limiter.
 - Local build and end-to-end verification of the new status experience are still pending.
 - Keep all work on `facilityfix-development`; do not merge, deploy or change production without explicit approval.
+
+
+## Phase 3 implementation checkpoint — 10 December 2026
+
+Implemented on `facilityfix-development`; local verification is pending.
+
+- Repairers can request only the next valid status for a ticket assigned to their own account: `Submitted` → `In Progress` → `Work Completed`.
+- A new repairer-only `PATCH /api/tickets/:id/status` endpoint validates the authenticated role, current assignment and sequential transition.
+- Manager ticket controls now expose only the final `Work Completed` → `Resolved` action.
+- The manager `/:id/manage` endpoint rejects status changes to `In Progress` or `Work Completed`, while preserving manager priority updates.
+- Added `tokenVersion` to User with default zero. New JWTs include the version; protected API requests compare the token's version with the current User record.
+- Added authenticated `POST /api/auth/logout`, which increments the version and invalidates existing tokens for that user.
+- Client sign-out calls the server endpoint and always clears local session storage. If server revocation cannot be confirmed, the app shows a warning rather than pretending revocation succeeded.
+- The token-version approach revokes all sessions for that user, not just one browser session. Previously issued JWTs are treated as version zero until a logout increments the account version.
+- No live tickets or accounts were changed as part of this implementation.
