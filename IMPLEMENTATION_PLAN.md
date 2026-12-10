@@ -157,3 +157,12 @@ Add zoom controls to ticket-photo previews for all roles and locations where tic
 - Keep panning bounded so the image cannot be moved entirely out of view.
 - Ensure controls and preview remain usable on desktop and mobile.
 - Reuse one shared preview component so the behaviour stays consistent across Manager ticket views, Reporter ticket lists, Repairer assigned jobs and Repairer work history.
+
+
+## Current implementation checkpoint — 10 December 2026
+
+- Phase 1 ticket-card readability and ticket-image zoom/pan have been implemented on `facilityfix-development`; the user has confirmed these changes work locally.
+- Phase 2 has started with the reporter-facing access-request status experience.
+- The new status lookup requires the original request email and password, and the endpoint uses the existing registration rate limiter.
+- Local build and end-to-end verification of the new status experience are still pending.
+- Keep all work on `facilityfix-development`; do not merge, deploy or change production without explicit approval.
