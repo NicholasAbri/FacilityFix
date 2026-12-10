@@ -170,3 +170,43 @@ The existing implementation was reviewed on `facilityfix-development` before beg
 - A registered authorization cannot be used to create a second account because the existing User email and linked `registeredUser` are checked.
 - `requireAuth` checks the active repairer authorization on each protected API request, and login checks it too. Revoking an authorization therefore blocks future protected requests even when an existing JWT has not expired. Reactivating the same authorization restores eligibility, subject to the User account remaining active.
 - The code review did not identify a missing feature that requires an immediate rewrite. Next step is a manual end-to-end test using a separate test email; do not use real or production records.
+
+
+## Phase 3 — ticket workflow ownership
+
+Implemented on `facilityfix-development`; local verification pending.
+
+### Repairer status endpoint
+
+- Added `PATCH /api/tickets/:id/status` in `server/routes/tickets.js`.
+- Route middleware requires authentication and the `repairer` role.
+- The route checks that `ticket.assignedRepairer` is the current user's ID.
+- Allowed payload values are only `In Progress` and `Work Completed`.
+- The requested value must equal the next transition defined by the existing status progression.
+- It cannot move a job to `Resolved`, skip a stage, or update a ticket assigned to another repairer.
+- Added the matching button/action to the Repairer's active jobs UI. Work Completed tickets fall out of Active Jobs and appear in Work History through the existing status-based lists.
+
+### Manager status endpoint
+
+- The manager `PATCH /api/tickets/:id/manage` route now accepts a status update only to `Resolved`.
+- Resolution is accepted only when the current status is `Work Completed` and the ticket has an assigned repairer.
+- Manager priority updates remain available when the request supplies priority without status.
+- The Manager ticket UI offers Mark as Resolved only for Work Completed tickets. Submitted and In Progress cards explain that the Repairer must advance the work.
+
+## Phase 3 — server-enforced logout
+
+Implemented on `facilityfix-development`; local verification pending.
+
+- Added `tokenVersion` (Number, default 0) to the User model.
+- Login signs JWTs with `sub` and the current `tokenVersion`.
+- `requireAuth` compares the token claim with the current database User version before allowing a protected request.
+- Legacy JWTs without a version are interpreted as version zero, preserving current sessions until a user signs out.
+- Added authenticated `POST /api/auth/logout`; it increments `tokenVersion`, making all tokens issued with the prior version invalid.
+- The shared client logout handler calls the endpoint for all three roles and clears local token/user storage even if the network is unavailable.
+- If backend revocation cannot be confirmed, the app displays an explicit warning rather than implying the server token was revoked.
+- This is account-wide session revocation. It deliberately invalidates all of that user's active sessions, not only the current browser.
+
+### Security and test notes
+
+- Revocation requires a database update at logout; do not test it against shared or production user records until database separation is confirmed.
+- For safe end-to-end verification, use a dedicated test database and separate test accounts/tickets.
