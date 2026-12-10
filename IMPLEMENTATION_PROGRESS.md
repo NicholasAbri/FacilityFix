@@ -8,7 +8,9 @@
 **Phase 4 — profile workflows: implemented; the user has confirmed the main profile and photo-management interactions. Actual email delivery still requires Resend configuration.**  
 **Inbox and Manager announcements: implemented; the user has confirmed announcement delivery, unread/read handling, and the key ticket notification workflows.**  
 **Phase 5 — Settings and appearance themes: implemented; core theme and Manager toast interactions have been locally exercised. Full role-by-role visual review remains.**
-**Phase 6 — session-aware caching/navigation: implemented on the development branch; local build and browser verification are pending.**
+**Supporting work — session-aware caching/navigation: implemented on the development branch; local build and browser verification are pending.**  
+**Blueprint Phase 7 — Dark mode: Light/Dark/System modes are implemented, but account-level appearance syncing across devices remains outstanding.**  
+**Blueprint Phase 8 — Email notifications: implemented on `facilityfix-development`; local Node tests and real Resend delivery checks remain pending.**
 
 The current work remains on `facilityfix-development`. The production `main` branch and deployed services have not been changed.
 
@@ -363,3 +365,40 @@ Implemented on `facilityfix-development`; local build and browser verification a
 8. Reload the entire page and confirm the first page visit fetches fresh data again; this is expected for the current in-memory cache design.
 
 No backend, production branch, deployment, environment configuration or production data was changed by Phase 6.
+
+## Blueprint Phase 8 — Transactional email notifications
+
+Implemented on `facilityfix-development`. Local Node test execution and real Resend delivery verification remain pending.
+
+### Implemented
+
+- Extended `server/services/email.js` with a reusable Resend `sendEmail()` function supporting plain-text and HTML content, optional idempotency keys, recipient/content validation and consistent provider errors.
+- Preserved `sendVerificationEmail()` by routing it through the shared sender; its verification URL is HTML-escaped.
+- Added `server/services/ticketEmails.js` with three FacilityFix email templates:
+  - Reporter confirmation after ticket submission.
+  - Newly assigned Repairer job notification, including Manager instructions when present.
+  - Reporter notification after Manager resolution.
+- Integrated the emails into the existing Reporter ticket creation, Manager assignment/reassignment and Manager resolution routes. Repairer status changes do not trigger extra transactional emails.
+- Added email-delivery timestamps to the Ticket model. Assignment event identity remains stable when the same assignment request is retried; failed assignment and resolution deliveries can be retried by repeating the corresponding action.
+- Uses Resend's `Idempotency-Key` for each email event. Resend documents a 24-hour idempotency window and requires the same request payload for reuse of a key: https://resend.com/blog/engineering-idempotency-keys.
+- Provider failures are caught and logged without rolling back a successfully saved ticket operation. Email tracking fields are excluded from ticket API responses.
+- Added Node built-in test files under `server/services/` and changed the server test script to `node --test`. No new package dependency was added.
+
+### Source-level checks performed
+
+- JavaScript syntax compilation passed for the changed services, ticket route, model and both test files.
+- Mocked Resend runtime checks passed for recipient and subject handling, idempotency headers, all three templates, HTML escaping, local application links, missing `CLIENT_URL`, missing Resend configuration, non-success provider responses, safe failure handling and existing verification-email compatibility.
+- Route-structure checks confirmed that each email call is inside its intended ticket lifecycle route and that the Repairer status route does not send a transactional email.
+- These checks do not replace running the actual Node test runner or sending through a configured Resend account.
+
+### Local verification required after pulling
+
+1. Run `npm --prefix server test`.
+2. Run `node --check server/routes/tickets.js`, `node --check server/services/email.js`, `node --check server/services/ticketEmails.js` and `node --check server/models/Ticket.js`.
+3. Configure local `RESEND_API_KEY`, `EMAIL_FROM` and `CLIENT_URL` in `server/.env`; never commit the credentials.
+4. Use a confirmed development database and test accounts to exercise ticket submission, assignment/reassignment and resolution.
+5. Verify each email's recipient and content, then repeat assignment/resolution actions to confirm no duplicate email is sent after a successful delivery.
+6. Temporarily test with unavailable email configuration or a controlled provider failure and confirm the ticket operation still succeeds.
+
+Do not run data-changing workflow tests against production or a database whose separation from production has not been confirmed. Do not deploy until local verification and provider configuration are complete.
+
