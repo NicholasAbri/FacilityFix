@@ -123,6 +123,22 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
   useEffect(() => {
     loadTickets({ showLoading: true });
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) {
+        loadTickets({ showLoading: false, force: true });
+      }
+    };
+
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
   }, [loadTickets]);
 
   // Open the selected ticket photo.
