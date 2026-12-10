@@ -1,7 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import ConfirmationModal from "../components/ConfirmationModal";
-import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
@@ -224,6 +224,7 @@ function ManagerPage({ token, view = "overview" }) {
         throw new Error(data.message || `Could not authorize ${role}.`);
       }
 
+      invalidateSessionCache(token, role === "reporter" ? "manager:reporters" : "manager:repairers");
       setMessage(data.message || `${role} authorization saved successfully.`);
 
       if (isReporter) {
@@ -285,6 +286,7 @@ function ManagerPage({ token, view = "overview" }) {
         throw new Error(data.message || `Could not ${action} access.`);
       }
 
+      invalidateSessionCache(token, role === "reporter" ? "manager:reporters" : "manager:repairers");
       showToast(
         "success",
         record.name + "'s access " +
@@ -373,6 +375,7 @@ function ManagerPage({ token, view = "overview" }) {
         assignmentNotes: assignedTicket.assignmentNotes || "",
       });
 
+      invalidateSessionCache(token, "tickets:manager");
       await loadData({ showLoading: false, force: true });
 
       return true;
