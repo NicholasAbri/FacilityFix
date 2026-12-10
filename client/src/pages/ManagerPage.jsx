@@ -120,9 +120,17 @@ function ManagerPage({ token, view = "overview" }) {
   useEffect(() => {
     loadData();
 
-    const interval = setInterval(() => loadData(false), 15000);
+    const refreshIfVisible = () => {
+      if (!document.hidden) loadData(false);
+    };
 
-    return () => clearInterval(interval);
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [loadData]);
 
   function handleOpenImage(ticket) {
