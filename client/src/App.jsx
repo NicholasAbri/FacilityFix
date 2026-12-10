@@ -17,6 +17,8 @@ import ManagerPage from "./pages/ManagerPage";
 import RepairerPage from "./pages/RepairerPage";
 import OverviewPage from "./pages/OverviewPage";
 import RepairerHistoryPage from "./pages/RepairerHistoryPage";
+import ProfilePage from "./pages/ProfilePage";
+import ProfilePhotoRequestsPage from "./pages/ProfilePhotoRequestsPage";
 
 import "./App.css";
 
@@ -51,6 +53,8 @@ function pageTitle(pathname) {
     "/manager/tickets": "All Tickets",
     "/manager/reporters": "Reporter Management",
     "/manager/repairers": "Repairer Management",
+    "/manager/profile-photo-requests": "Profile Photo Requests",
+    "/profile": "My Profile",
     "/report/overview": "Overview",
     "/report/new": "Report an Issue",
     "/report/tickets": "My Tickets",
@@ -70,6 +74,8 @@ function getNavigation(role, ticketCount) {
       { label: "All Tickets", to: "/manager/tickets", icon: "▤" },
       { label: "Reporters", to: "/manager/reporters", icon: "♙" },
       { label: "Repairers", to: "/manager/repairers", icon: "⚒" },
+      { label: "Photo Requests", to: "/manager/profile-photo-requests", icon: "▧" },
+      { label: "My Profile", to: "/profile", icon: "♙" },
     ];
   }
 
@@ -83,6 +89,7 @@ function getNavigation(role, ticketCount) {
         icon: "▤",
         count: ticketCount,
       },
+      { label: "My Profile", to: "/profile", icon: "♙" },
     ];
   }
 
@@ -91,6 +98,7 @@ function getNavigation(role, ticketCount) {
       { label: "Overview", to: "/repairer/overview", icon: "⌂" },
       { label: "Assigned Jobs", to: "/repairer/jobs", icon: "⚒" },
       { label: "Work History", to: "/repairer/history", icon: "◷" },
+      { label: "My Profile", to: "/profile", icon: "♙" },
     ];
   }
 
@@ -272,7 +280,11 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
 
         <div className="sidebar-user">
           <div className="sidebar-avatar">
-            {(user.name || "U").charAt(0).toUpperCase()}
+            {user.profilePhotoUrl ? (
+              <img src={user.profilePhotoUrl} alt="" />
+            ) : (
+              (user.name || "U").charAt(0).toUpperCase()
+            )}
           </div>
           <div className="sidebar-user-info">
             <strong>{user.name || "User"}</strong>
@@ -326,7 +338,11 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
 
           <div className="topbar-user">
             <div className="topbar-user-avatar">
-              {(user.name || "U").charAt(0).toUpperCase()}
+              {user.profilePhotoUrl ? (
+                <img src={user.profilePhotoUrl} alt="" />
+              ) : (
+                (user.name || "U").charAt(0).toUpperCase()
+              )}
             </div>
             <div>
               <strong>{user.name || "User"}</strong>
@@ -395,6 +411,8 @@ function App() {
   const [ticketCount, setTicketCount] = useState(null);
   const [logoutWarning, setLogoutWarning] = useState("");
   const { token, user } = session;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const refreshTicketCount = useCallback(async () => {
     if (!token || user?.role !== "reporter") {
@@ -424,11 +442,28 @@ function App() {
   }, [refreshTicketCount]);
 
   function handleLogin(newToken, newUser) {
+    const nextSession = { token: newToken, user: newUser };
+    sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
     setLogoutWarning("");
-    setSession({ token: newToken, user: newUser });
+    setSession(nextSession);
   }
+
+  const handleUserUpdated = useCallback((updatedUser) => {
+    const currentSession = sessionRef.current;
+    const nextSession = {
+      ...currentSession,
+      user: { ...currentSession.user, ...updatedUser },
+    };
+
+    sessionRef.current = nextSession;
+    sessionStorage.setItem(
+      "facilityfix_user",
+      JSON.stringify(nextSession.user),
+    );
+    setSession(nextSession);
+  }, []);
 
   async function handleLogout() {
     let revocationFailed = false;
@@ -450,7 +485,9 @@ function App() {
       // Always end the local session, even if the network is unavailable.
       sessionStorage.removeItem("facilityfix_token");
       sessionStorage.removeItem("facilityfix_user");
-      setSession({ token: null, user: null });
+      const signedOutSession = { token: null, user: null };
+      sessionRef.current = signedOutSession;
+      setSession(signedOutSession);
       setTicketCount(null);
 
       setLogoutWarning(
@@ -543,6 +580,26 @@ function App() {
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
             <ManagerPage token={token} view="repairers" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/profile-photo-requests"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <ProfilePhotoRequestsPage token={token} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <ProfilePage token={token} onUserUpdated={handleUserUpdated} />
           </RequireAuth>
         }
       />
