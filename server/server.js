@@ -28,6 +28,7 @@ app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/login", requestStatus);
 app.use("/api/auth/register", registerLimiter);
 app.use("/api/auth/reporter-requests", registerLimiter);
+app.use("/api/auth/reporter-request-status", registerLimiter);
 
 app.use("/api/tickets", require("./routes/tickets"));
 app.use("/api/auth", require("./routes/auth"));
