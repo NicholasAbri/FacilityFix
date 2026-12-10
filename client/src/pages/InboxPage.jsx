@@ -1,5 +1,5 @@
 import { API_URLS } from "../config/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 const API = API_URLS.base;
@@ -20,7 +20,7 @@ function InboxPage({ token, onUnreadCountChange }) {
   const [filter, setFilter] = useState("all");
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [nextCursor, setNextCursor] = useState(null);
+  const nextCursorRef = useRef(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -41,8 +41,8 @@ function InboxPage({ token, onUnreadCountChange }) {
           limit: "30",
         });
 
-        if (append && nextCursor) {
-          params.set("before", nextCursor);
+        if (append && nextCursorRef.current) {
+          params.set("before", nextCursorRef.current);
         }
 
         const response = await fetch(
@@ -63,7 +63,7 @@ function InboxPage({ token, onUnreadCountChange }) {
             : data.notifications || [],
         );
         setUnreadCount(data.unreadCount || 0);
-        setNextCursor(data.nextCursor || null);
+        nextCursorRef.current = data.nextCursor || null;
         setHasMore(Boolean(data.hasMore));
         onUnreadCountChange?.(data.unreadCount || 0);
       } catch (err) {
@@ -73,12 +73,14 @@ function InboxPage({ token, onUnreadCountChange }) {
         setLoadingMore(false);
       }
     },
-    [token, filter, nextCursor, onUnreadCountChange],
+    [token, filter, onUnreadCountChange],
   );
 
   useEffect(() => {
+    nextCursorRef.current = null;
+    setHasMore(false);
     loadNotifications(false);
-  }, [filter, token]);
+  }, [loadNotifications]);
 
   async function markAsRead(notificationId) {
     setUpdatingId(notificationId);
