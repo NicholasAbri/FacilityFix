@@ -266,7 +266,14 @@ function RepairerHistoryPage({ token }) {
                   <p>{ticket.description}</p>
 
                   <div className="ticket-details">
-                    <span>Urgency: {ticket.urgency || "Not specified"}</span>
+                    <div className="ticket-detail-row">
+                      <strong>Urgency</strong>
+                      <span>{ticket.urgency || "Not specified"}</span>
+                    </div>
+                    <div className="ticket-detail-row">
+                      <strong>Assigned to</strong>
+                      <span>You</span>
+                    </div>
                   </div>
 
                   {/* PHOTO WITH VISIBLE VIEW IMAGE OVERLAY */}
