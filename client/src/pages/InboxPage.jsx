@@ -24,6 +24,7 @@ function InboxPage({ token, onUnreadCountChange }) {
 
   const [notifications, setNotifications] = useState(initialCache?.notifications || []);
   const notificationsRef = useRef(initialCache?.notifications || []);
+  const loadRequestVersionRef = useRef(0);
   const [unreadCount, setUnreadCount] = useState(Number(initialCache?.unreadCount) || 0);
   const nextCursorRef = useRef(initialCache?.nextCursor || null);
   const [hasMore, setHasMore] = useState(Boolean(initialCache?.hasMore));
@@ -35,6 +36,8 @@ function InboxPage({ token, onUnreadCountChange }) {
 
   const loadNotifications = useCallback(
     async (append = false, { force = false, showLoading = true } = {}) => {
+      const requestVersion = ++loadRequestVersionRef.current;
+
       if (append) {
         setLoadingMore(true);
       } else if (showLoading && !getSessionCache(token, cacheKey)) {
@@ -76,6 +79,8 @@ function InboxPage({ token, onUnreadCountChange }) {
           ? await loadPage()
           : await fetchSessionCache(token, cacheKey, loadPage, { force });
 
+        if (requestVersion !== loadRequestVersionRef.current) return;
+
         const updatedNotifications = append
           ? [...notificationsRef.current, ...page.notifications]
           : page.notifications;
@@ -97,8 +102,10 @@ function InboxPage({ token, onUnreadCountChange }) {
       } catch (err) {
         setError(err.message || "Unable to load your Inbox.");
       } finally {
-        if (!append) setLoading(false);
-        setLoadingMore(false);
+        if (requestVersion === loadRequestVersionRef.current) {
+          if (!append) setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [token, filter, cacheKey, onUnreadCountChange],
@@ -144,6 +151,7 @@ function InboxPage({ token, onUnreadCountChange }) {
 
 
   async function markAsRead(notificationId) {
+    loadRequestVersionRef.current += 1;
     setUpdatingId(notificationId);
     setError("");
 
@@ -195,6 +203,7 @@ function InboxPage({ token, onUnreadCountChange }) {
   async function markAllAsRead() {
     if (!unreadCount) return;
 
+    loadRequestVersionRef.current += 1;
     setUpdatingId("all");
     setError("");
     setMessage("");
