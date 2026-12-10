@@ -264,3 +264,68 @@ No email delivery provider or sender configuration was found in the inspected se
 - Client build, backend syntax checks and role-specific photo flows still need local testing after pulling.
 - Cloudinary must be configured for photo tests.
 - Use a separate test database and dedicated test accounts before creating usernames or profile photo requests. Do not run these mutation tests against shared or production records.
+
+
+## Phase 4 — profiles and email changes
+
+Implemented on `facilityfix-development`; local verification pending.
+
+### User profile fields
+
+- User now supports optional unique `username`, `profilePhotoUrl`, and `profilePhotoPublicId`.
+- Login and `GET /api/auth/me` return username, active photo URL and account status with the standard user profile.
+- Existing accounts may keep having no username or photo until they update their profiles.
+
+### Name and username editing
+
+- Authenticated `PATCH /api/profile` accepts the signed-in user's own name and/or username.
+- Username is normalized to lowercase, 3–24 characters, and restricted to letters, numbers, dot, underscore and hyphen, with alphanumeric start/end.
+- Username uniqueness is checked by the route and enforced with a sparse unique index.
+- Reporter/Repairer name edits synchronize their linked authorization record.
+- The App session cache updates immediately when the profile page saves. The signed-in profile is also refreshed from `/api/auth/me` every 60 seconds so other-session approvals/changes can be reflected without requiring a sign-out.
+
+### Profile photos
+
+- Profile uploads use the existing 5 MB JPG/PNG/WebP upload middleware and Cloudinary.
+- Optional `CLOUDINARY_PROFILE_FOLDER` selects a separate folder for development uploads; production can retain the default `facilityfix/profiles`.
+- Manager changes are active immediately.
+- Reporter/Repairer changes are requests in `ProfilePhotoRequest`; only one pending request per account is allowed.
+- Manager approval updates the active photo then cleans up the prior asset. Rejection cleans up only the pending replacement.
+- Manager-only endpoints are `GET /api/manager/profile-photo-requests` and `PATCH /api/manager/profile-photo-requests/:id`.
+
+### Email change workflow
+
+- Model: `server/models/EmailChangeRequest.js`.
+- Service: `server/services/email.js`, which calls Resend's `POST /emails` REST endpoint using Node's built-in `fetch`. The official Resend Node documentation describes API-key setup, sender identity and message fields: https://resend.com/nodejs
+- The sender requires `RESEND_API_KEY` and `EMAIL_FROM`. No API key or sender address is included in source control.
+- Optional environment `CLIENT_URL` controls the verification URL host. Local development should use the Vite origin, and Render should use the deployed Vercel origin.
+- Authenticated request endpoint: `POST /api/profile/email-change`.
+- Public confirmation endpoint: `POST /api/profile/verify-email`. The raw token is never stored; a SHA-256 hash is stored and expires after 30 minutes.
+- Manager/Reporter requests start at the verification stage and send to the proposed inbox.
+- Repairer requests start at Manager approval. Manager endpoints `GET /api/manager/email-change-requests` and `PATCH /api/manager/email-change-requests/:id` handle approval/rejection. Approval sends the verification email.
+- The email in User and the linked ReporterAuthorization/RepairerAuthorization record changes together in a MongoDB transaction only after valid verification. The existing current email remains usable before that point.
+- The verification link opens a page with an explicit confirmation button; merely opening a link does not change the account.
+- If email delivery is unavailable, Manager/Reporter requests are not left as pending verification records; Repairer approval is rolled back to the approval stage.
+
+### Environment configuration to be completed manually
+
+Local `server/.env` (do not commit):
+- `RESEND_API_KEY`
+- `EMAIL_FROM`
+- `CLIENT_URL=http://localhost:5173`
+- `CLOUDINARY_PROFILE_FOLDER=facilityfix/dev-profiles` (optional but recommended)
+
+Render environment:
+- `RESEND_API_KEY`
+- `EMAIL_FROM` using a sender identity/domain verified with the email provider
+- `CLIENT_URL=https://facilityfix-app.vercel.app`
+- Keep the existing production Cloudinary folder setting/default.
+
+Resend requires a valid sending identity/domain for production sending. The provider's current setup instructions are at https://resend.com/nodejs. Configure secrets only in each service's environment settings, never in GitHub or the source files.
+
+### Verification status and safety
+
+- No local build, syntax checks, email delivery, photo upload or mutating database test has yet been performed for Phase 4.
+- Use a dedicated development database and test accounts before changing usernames, emails or photos. A cluster may host multiple distinct databases, but this must be confirmed.
+- Profile-photo uploads should use the development Cloudinary folder locally.
+- Do not deploy before local build, syntax and end-to-end checks pass.
