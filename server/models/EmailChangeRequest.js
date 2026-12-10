@@ -22,7 +22,6 @@ const emailChangeRequestSchema = new mongoose.Schema(
     tokenHash: {
       type: String,
       select: false,
-      sparse: true,
     },
     expiresAt: {
       type: Date,
