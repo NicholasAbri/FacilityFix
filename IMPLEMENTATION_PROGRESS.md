@@ -252,3 +252,10 @@ Implemented on `facilityfix-development`; local frontend build and end-to-end ch
 - Connected system notifications to ticket submission, assignment/reassignment, work started/completed/resolved, new Reporter access requests/approvals, Repairer email approval/rejection/verification, and profile photo submission/approval/rejection.
 - Notifications are delivered best-effort after the underlying workflow succeeds, so a notification write failure does not undo a ticket or account operation.
 - No deployment or production environment change was made.
+
+
+## Stale-session recovery
+
+- Updated the authenticated app shell so a 401 from `GET /api/auth/me` clears the invalid token and cached user from `sessionStorage`, resets user-specific counts, and returns the user to the login screen with a clear session-expired message.
+- The current-user check now also runs when the browser tab regains focus, in addition to its periodic check. A late response from an older token cannot clear a newer login session.
+- This does not change the server's token-version revocation behavior. Local browser testing is still required.
