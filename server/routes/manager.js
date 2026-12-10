@@ -4,6 +4,8 @@ const mongoose = require("mongoose");
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const User = require("../models/User");
+const ProfilePhotoRequest = require("../models/ProfilePhotoRequest");
+const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
 
@@ -330,6 +332,131 @@ router.patch("/repairers/:id/revoke", async (req, res) => {
 
     return res.status(500).json({
       message: "Unable to revoke repairer authorization.",
+    });
+  }
+});
+
+// ========================================
+// PROFILE PHOTO APPROVALS
+// ========================================
+
+async function removeProfilePhoto(publicId) {
+  if (!publicId || !cloudinaryConfigured) return;
+
+  try {
+    await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+  } catch (error) {
+    console.error("Profile photo cleanup failed:", error.message);
+  }
+}
+
+// List pending Reporter and Repairer profile photo requests.
+router.get("/profile-photo-requests", async (req, res) => {
+  try {
+    const requests = await ProfilePhotoRequest.find({ status: "pending" })
+      .populate("user", "name username email role profilePhotoUrl")
+      .sort({ createdAt: 1 });
+
+    return res.json(
+      requests
+        .filter((request) => request.user)
+        .map((request) => ({
+          id: request._id.toString(),
+          photoUrl: request.photoUrl,
+          status: request.status,
+          requestedAt: request.createdAt,
+          user: {
+            id: request.user._id.toString(),
+            name: request.user.name,
+            username: request.user.username || "",
+            email: request.user.email,
+            role: request.user.role,
+            profilePhotoUrl: request.user.profilePhotoUrl || "",
+          },
+        })),
+    );
+  } catch (error) {
+    console.error("Fetching profile photo requests failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to retrieve profile photo requests.",
+    });
+  }
+});
+
+// Approve or reject a pending profile photo request.
+router.patch("/profile-photo-requests/:id", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid profile photo request ID.",
+      });
+    }
+
+    const decision =
+      typeof req.body?.decision === "string"
+        ? req.body.decision.trim().toLowerCase()
+        : "";
+
+    if (!["approve", "reject"].includes(decision)) {
+      return res.status(400).json({
+        message: "Choose approve or reject.",
+      });
+    }
+
+    const photoRequest = await ProfilePhotoRequest.findById(req.params.id);
+
+    if (!photoRequest || photoRequest.status !== "pending") {
+      return res.status(404).json({
+        message: "This pending profile photo request could not be found.",
+      });
+    }
+
+    const account = await User.findById(photoRequest.user);
+
+    if (!account || !["reporter", "repairer"].includes(account.role)) {
+      return res.status(409).json({
+        message: "This profile photo request is no longer eligible for review.",
+      });
+    }
+
+    const previousPublicId = account.profilePhotoPublicId;
+
+    if (decision === "approve") {
+      account.profilePhotoUrl = photoRequest.photoUrl;
+      account.profilePhotoPublicId = photoRequest.photoPublicId;
+      await account.save();
+
+      photoRequest.status = "approved";
+    } else {
+      photoRequest.status = "rejected";
+    }
+
+    photoRequest.reviewedBy = req.user._id;
+    photoRequest.reviewedAt = new Date();
+    await photoRequest.save();
+
+    if (decision === "approve") {
+      if (previousPublicId !== photoRequest.photoPublicId) {
+        await removeProfilePhoto(previousPublicId);
+      }
+    } else {
+      await removeProfilePhoto(photoRequest.photoPublicId);
+    }
+
+    return res.json({
+      message:
+        decision === "approve"
+          ? "The new profile photo has been approved."
+          : "The profile photo request has been rejected.",
+      decision,
+      userId: account._id.toString(),
+    });
+  } catch (error) {
+    console.error("Reviewing profile photo request failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to review this profile photo request.",
     });
   }
 });
