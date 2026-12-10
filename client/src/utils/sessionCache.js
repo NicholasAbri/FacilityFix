@@ -47,9 +47,16 @@ export async function fetchSessionCache(
     .then(fetcher)
     .then((data) => {
       // An invalidated request must not repopulate an outdated cache entry.
-      if ((cacheVersions.get(key) || 0) === version) {
-        cache.set(key, { data, updatedAt: Date.now() });
+      if ((cacheVersions.get(key) || 0) !== version) {
+        const replacementRequest = inFlightRequests.get(key);
+        if (replacementRequest && replacementRequest !== request) {
+          return replacementRequest;
+        }
+
+        return cache.get(key)?.data ?? data;
       }
+
+      cache.set(key, { data, updatedAt: Date.now() });
       return data;
     })
     .finally(() => {
