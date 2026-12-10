@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 
 const API = API_URLS.base;
 
@@ -13,37 +14,57 @@ function initials(name) {
 }
 
 function ProfilePhotoRequestsPage({ token }) {
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = "manager:photo-requests";
+  const [requests, setRequests] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [workingId, setWorkingId] = useState("");
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
-  const loadRequests = useCallback(async () => {
-    setLoading(true);
+  const loadRequests = useCallback(async ({ force = false, showLoading = true } = {}) => {
+    const hasCachedData = Boolean(getSessionCache(token, cacheKey));
+    if (showLoading && !hasCachedData) setLoading(true);
     setError("");
 
     try {
-      const response = await fetch(`${API}/manager/profile-photo-requests`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
+      const data = await fetchSessionCache(token, cacheKey, async () => {
+        const response = await fetch(`${API}/manager/profile-photo-requests`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to load photo requests.");
-      }
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to load photo requests.");
+        }
 
-      setRequests(Array.isArray(data) ? data : []);
+        return Array.isArray(result) ? result : [];
+      }, { force });
+
+      setRequests(data);
     } catch (err) {
       setError(err.message || "Unable to load photo requests.");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
-    loadRequests();
+    loadRequests({ showLoading: true });
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) loadRequests({ showLoading: false, force: true });
+    };
+
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
   }, [loadRequests]);
 
   useEffect(() => {
@@ -81,7 +102,8 @@ function ProfilePhotoRequestsPage({ token }) {
       }
 
       showToast("success", data.message || "The request has been reviewed.");
-      await loadRequests();
+      invalidateSessionCache(token, cacheKey);
+      await loadRequests({ showLoading: false, force: true });
     } catch (err) {
       showToast("error", err.message || "Unable to review this request.");
     } finally {
@@ -103,7 +125,7 @@ function ProfilePhotoRequestsPage({ token }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={loadRequests}
+          onClick={() => loadRequests({ force: true })
           disabled={loading || Boolean(workingId)}
         >
           {loading ? "Loading..." : "Refresh"}
