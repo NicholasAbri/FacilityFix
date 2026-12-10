@@ -1,11 +1,17 @@
 const express = require("express");
 const mongoose = require("mongoose");
+const crypto = require("crypto");
 
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const User = require("../models/User");
 const ProfilePhotoRequest = require("../models/ProfilePhotoRequest");
+const EmailChangeRequest = require("../models/EmailChangeRequest");
 const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
+const {
+  emailDeliveryConfigured,
+  sendVerificationEmail,
+} = require("../services/email");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
 
@@ -332,6 +338,194 @@ router.patch("/repairers/:id/revoke", async (req, res) => {
 
     return res.status(500).json({
       message: "Unable to revoke repairer authorization.",
+    });
+  }
+});
+
+
+// ========================================
+// REPAIRER EMAIL CHANGE APPROVALS
+// ========================================
+
+function hashEmailToken(token) {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function createEmailToken() {
+  return crypto.randomBytes(32).toString("hex");
+}
+
+function emailVerificationLink(token) {
+  const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173").replace(
+    /\\/+$/,
+    "",
+  );
+  return `${clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
+}
+
+async function emailAddressIsReserved(email, userId) {
+  const [existingUser, reporterAuthorization, repairerAuthorization] =
+    await Promise.all([
+      User.findOne({ email, _id: { $ne: userId } }).select("_id"),
+      ReporterAuthorization.findOne({ email }).select("_id"),
+      RepairerAuthorization.findOne({ email }).select("_id"),
+    ]);
+
+  return Boolean(
+    existingUser || reporterAuthorization || repairerAuthorization,
+  );
+}
+
+router.get("/email-change-requests", async (req, res) => {
+  try {
+    const requests = await EmailChangeRequest.find({
+      status: "pending",
+      stage: "manager_approval",
+    })
+      .populate("user", "name username email role")
+      .sort({ createdAt: 1 });
+
+    return res.json(
+      requests
+        .filter((request) => request.user?.role === "repairer")
+        .map((request) => ({
+          id: request._id.toString(),
+          currentEmail: request.currentEmail,
+          newEmail: request.newEmail,
+          requestedAt: request.createdAt,
+          user: {
+            id: request.user._id.toString(),
+            name: request.user.name,
+            username: request.user.username || "",
+            email: request.user.email,
+            role: request.user.role,
+          },
+        })),
+    );
+  } catch (error) {
+    console.error("Fetching email change requests failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to retrieve email change requests.",
+    });
+  }
+});
+
+router.patch("/email-change-requests/:id", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid email change request ID.",
+      });
+    }
+
+    const decision =
+      typeof req.body?.decision === "string"
+        ? req.body.decision.trim().toLowerCase()
+        : "";
+
+    if (!["approve", "reject"].includes(decision)) {
+      return res.status(400).json({
+        message: "Choose approve or reject.",
+      });
+    }
+
+    const request = await EmailChangeRequest.findOne({
+      _id: req.params.id,
+      status: "pending",
+      stage: "manager_approval",
+    });
+
+    if (!request) {
+      return res.status(404).json({
+        message: "This pending email change request could not be found.",
+      });
+    }
+
+    const repairer = await User.findById(request.user);
+
+    if (
+      !repairer ||
+      repairer.role !== "repairer" ||
+      repairer.email !== request.currentEmail
+    ) {
+      return res.status(409).json({
+        message: "This repairer email change request is no longer valid.",
+      });
+    }
+
+    if (decision === "reject") {
+      request.status = "rejected";
+      request.reviewedBy = req.user._id;
+      request.reviewedAt = new Date();
+      await request.save();
+
+      return res.json({
+        message: "The Repairer's email change request has been rejected.",
+      });
+    }
+
+    if (!emailDeliveryConfigured()) {
+      return res.status(503).json({
+        message:
+          "Email delivery is not configured. The request has not been approved.",
+      });
+    }
+
+    if (await emailAddressIsReserved(request.newEmail, repairer._id)) {
+      return res.status(409).json({
+        message:
+          "That email address is no longer available. Ask the Repairer to submit another address.",
+      });
+    }
+
+    const rawToken = createEmailToken();
+    request.tokenHash = hashEmailToken(rawToken);
+    request.expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    request.stage = "verification";
+    request.reviewedBy = req.user._id;
+    request.reviewedAt = new Date();
+    await request.save();
+
+    try {
+      await sendVerificationEmail(
+        request.newEmail,
+        emailVerificationLink(rawToken),
+      );
+    } catch (emailError) {
+      request.tokenHash = undefined;
+      request.expiresAt = null;
+      request.stage = "manager_approval";
+      request.reviewedBy = null;
+      request.reviewedAt = null;
+      await request.save();
+
+      console.error(
+        "Sending repairer email verification failed:",
+        emailError.code || emailError.message,
+      );
+
+      return res.status(503).json({
+        message:
+          "The verification email could not be sent. The request remains pending for approval.",
+      });
+    }
+
+    return res.json({
+      message:
+        "Request approved. A verification link has been sent to the Repairer's new email address. The current email remains active until verification.",
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "This email change request is already being processed.",
+      });
+    }
+
+    console.error("Reviewing email change request failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to review this email change request.",
     });
   }
 });
