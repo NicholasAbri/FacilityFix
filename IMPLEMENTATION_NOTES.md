@@ -329,3 +329,10 @@ Resend requires a valid sending identity/domain for production sending. The prov
 - Use a dedicated development database and test accounts before changing usernames, emails or photos. A cluster may host multiple distinct databases, but this must be confirmed.
 - Profile-photo uploads should use the development Cloudinary folder locally.
 - Do not deploy before local build, syntax and end-to-end checks pass.
+
+
+### Profile feedback and photo editing update
+
+- The shared `ProfilePage` uses toast notifications for successful and failed personal-detail saves, email-change requests, and photo uploads across Manager, Reporter and Repairer.
+- The photo flow now displays a square crop editor before upload. The user can drag to reposition, zoom from 100% to 300%, or reset; the crop is exported as a 512×512 JPEG and sent through the existing profile-photo route.
+- This UI update is committed to `facilityfix-development` only. Run the Vite build and test crop positioning/zoom/upload in the local environment before considering it verified.
