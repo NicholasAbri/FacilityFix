@@ -8,6 +8,12 @@ const User = require("../models/User");
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const { createNotifications, notifyManagers } = require("../services/notifications");
+const {
+  sendTicketSubmittedEmail,
+  sendTicketAssignedEmail,
+  sendTicketResolvedEmail,
+  deliverTicketEmailSafely,
+} = require("../services/ticketEmails");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
 const uploadTicketPhoto = require("../middleware/upload");
@@ -41,8 +47,24 @@ function removePrivateNotes(ticket) {
   delete safeTicket.assignmentNotificationPending;
   delete safeTicket.assignmentNotificationAt;
   delete safeTicket.assignmentNotificationAcknowledgedAt;
+  delete safeTicket.submissionEmailSentAt;
+  delete safeTicket.assignmentEmailSentAt;
+  delete safeTicket.resolvedAt;
+  delete safeTicket.resolutionEmailSentAt;
 
   return safeTicket;
+}
+
+async function markTicketEmailSent(ticket, fieldName) {
+  try {
+    ticket[fieldName] = new Date();
+    await ticket.save();
+  } catch (error) {
+    console.error(
+      "[FacilityFix email] Could not record " + fieldName + " for " + ticket.ticketNumber + ".",
+      error.code || error.message,
+    );
+  }
 }
 
 // ========================================
@@ -163,6 +185,22 @@ router.post(
         photoUrl,
         reporter: req.user._id,
       });
+
+      const submissionEmailSent = await deliverTicketEmailSafely(
+        "ticket-submitted",
+        ticket.ticketNumber,
+        () =>
+          sendTicketSubmittedEmail({
+            to: req.user.email,
+            reporterName: req.user.name,
+            ticket,
+            idempotencyKey: "ticket-submitted:" + ticket._id.toString(),
+          }),
+      );
+
+      if (submissionEmailSent) {
+        await markTicketEmailSent(ticket, "submissionEmailSentAt");
+      }
 
       await Promise.all([
         createNotifications([req.user._id], {
@@ -386,54 +424,88 @@ router.patch(
       const wasReassigned =
         previousRepairer &&
         previousRepairer.toString() !== repairer._id.toString();
+      const nextAssignmentNotes = (assignmentNotes || "").trim();
+      const assignmentNotesChanged =
+        (ticket.assignmentNotes || "") !== nextAssignmentNotes;
+      const isNewAssignmentEvent = !previousRepairer || wasReassigned || assignmentNotesChanged;
 
       ticket.assignedRepairer = repairer._id;
-      ticket.assignmentNotes = (assignmentNotes || "").trim();
+      ticket.assignmentNotes = nextAssignmentNotes;
 
-      // Trigger a fresh notification for the newly assigned repairer.
-      ticket.assignmentNotificationPending = true;
-      ticket.assignmentNotificationAt = new Date();
-      ticket.assignmentNotificationAcknowledgedAt = null;
+      // Keep the event identity stable when the same assignment request is retried.
+      if (isNewAssignmentEvent) {
+        ticket.assignmentNotificationPending = true;
+        ticket.assignmentNotificationAt = new Date();
+        ticket.assignmentNotificationAcknowledgedAt = null;
+        ticket.assignmentEmailSentAt = null;
+      }
 
       await ticket.save();
 
       await ticket.populate("assignedRepairer", "name email");
 
-      const assignmentNotifications = [
-        createNotifications([repairer._id], {
-          category: "assignment",
-          title: `New job assigned: ${ticket.ticketNumber}`,
-          message: `A maintenance job at ${ticket.location} has been assigned to you. Open Assigned Jobs to review the details.`,
-          targetPath: "/repairer/jobs",
-          relatedTicket: ticket._id,
-        }),
-      ];
-
-      if (ticket.reporter) {
-        assignmentNotifications.push(
-          createNotifications([ticket.reporter], {
-            category: "assignment",
-            title: `Repairer assigned: ${ticket.ticketNumber}`,
-            message: "A repairer has been assigned to your maintenance ticket. You can follow the repair progress from My Tickets.",
-            targetPath: "/report/tickets",
-            relatedTicket: ticket._id,
-          }),
+      // Retry an unsent email with the same event key, without sending duplicates.
+      if (!ticket.assignmentEmailSentAt && ticket.assignmentNotificationAt) {
+        const assignmentEventTime = new Date(ticket.assignmentNotificationAt).getTime();
+        const assignmentEmailSent = await deliverTicketEmailSafely(
+          "ticket-assigned",
+          ticket.ticketNumber,
+          () =>
+            sendTicketAssignedEmail({
+              to: repairer.email,
+              repairerName: repairer.name,
+              ticket,
+              assignmentNotes: ticket.assignmentNotes,
+              idempotencyKey:
+                "ticket-assigned:" +
+                ticket._id.toString() +
+                ":" +
+                assignmentEventTime,
+            }),
         );
+
+        if (assignmentEmailSent) {
+          await markTicketEmailSent(ticket, "assignmentEmailSentAt");
+        }
       }
 
-      if (wasReassigned) {
-        assignmentNotifications.push(
-          createNotifications([previousRepairer], {
+      if (isNewAssignmentEvent) {
+        const assignmentNotifications = [
+          createNotifications([repairer._id], {
             category: "assignment",
-            title: `Job reassigned: ${ticket.ticketNumber}`,
-            message: "This maintenance job has been reassigned and is no longer in your assigned workload.",
-            targetPath: "/repairer/overview",
+            title: `New job assigned: ${ticket.ticketNumber}`,
+            message: `A maintenance job at ${ticket.location} has been assigned to you. Open Assigned Jobs to review the details.`,
+            targetPath: "/repairer/jobs",
             relatedTicket: ticket._id,
           }),
-        );
-      }
+        ];
 
-      await Promise.all(assignmentNotifications);
+        if (ticket.reporter) {
+          assignmentNotifications.push(
+            createNotifications([ticket.reporter], {
+              category: "assignment",
+              title: `Repairer assigned: ${ticket.ticketNumber}`,
+              message: "A repairer has been assigned to your maintenance ticket. You can follow the repair progress from My Tickets.",
+              targetPath: "/report/tickets",
+              relatedTicket: ticket._id,
+            }),
+          );
+        }
+
+        if (wasReassigned) {
+          assignmentNotifications.push(
+            createNotifications([previousRepairer], {
+              category: "assignment",
+              title: `Job reassigned: ${ticket.ticketNumber}`,
+              message: "This maintenance job has been reassigned and is no longer in your assigned workload.",
+              targetPath: "/repairer/overview",
+              relatedTicket: ticket._id,
+            }),
+          );
+        }
+
+        await Promise.all(assignmentNotifications);
+      }
 
       return res.status(200).json({
         message: previousRepairer
@@ -685,6 +757,8 @@ router.patch(
         });
       }
 
+      let didResolve = false;
+
       if (hasStatus && body.status !== ticket.status) {
         if (ticket.status !== "Work Completed" || body.status !== "Resolved") {
           return res.status(409).json({
@@ -701,6 +775,9 @@ router.patch(
         }
 
         ticket.status = "Resolved";
+        ticket.resolvedAt = new Date();
+        ticket.resolutionEmailSentAt = null;
+        didResolve = true;
       }
 
       if (hasPriority) {
@@ -711,7 +788,41 @@ router.patch(
 
       await ticket.populate("assignedRepairer", "name email");
 
-      if (hasStatus && body.status === "Resolved") {
+      // A failed delivery can be retried by repeating the explicit Resolved action.
+      if (
+        hasStatus &&
+        body.status === "Resolved" &&
+        ticket.resolvedAt &&
+        !ticket.resolutionEmailSentAt &&
+        ticket.reporter
+      ) {
+        const reporter = await User.findById(ticket.reporter).select("name email");
+
+        if (reporter && reporter.email) {
+          const resolutionEventTime = new Date(ticket.resolvedAt).getTime();
+          const resolutionEmailSent = await deliverTicketEmailSafely(
+            "ticket-resolved",
+            ticket.ticketNumber,
+            () =>
+              sendTicketResolvedEmail({
+                to: reporter.email,
+                reporterName: reporter.name,
+                ticket,
+                idempotencyKey:
+                  "ticket-resolved:" +
+                  ticket._id.toString() +
+                  ":" +
+                  resolutionEventTime,
+              }),
+          );
+
+          if (resolutionEmailSent) {
+            await markTicketEmailSent(ticket, "resolutionEmailSentAt");
+          }
+        }
+      }
+
+      if (didResolve) {
         const resolutionNotifications = [];
 
         if (ticket.reporter) {
