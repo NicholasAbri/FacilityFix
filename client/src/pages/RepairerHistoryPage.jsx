@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import { useEffect, useState } from "react";
+import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 
 const API = API_URLS.tickets;
 
@@ -25,8 +26,9 @@ function statusColors(status) {
 }
 
 function RepairerHistoryPage({ token }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = "tickets:repairer";
+  const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [error, setError] = useState("");
 
   // Stores the photo currently being viewed.
@@ -36,50 +38,48 @@ function RepairerHistoryPage({ token }) {
   const [statusFilter, setStatusFilter] = useState("All");
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
+    const hasCachedData = Boolean(getSessionCache(token, cacheKey));
 
-    async function loadHistory() {
-      setLoading(true);
-      setError("");
+    if (!hasCachedData) setLoading(true);
+    setError("");
 
-      try {
-        const response = await fetch(API, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
+    fetchSessionCache(token, cacheKey, async () => {
+      const response = await fetch(API, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
 
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || "Could not load work history.");
-        }
-
-        const completedJobs = (Array.isArray(data) ? data : [])
-          .filter(
-            (ticket) =>
-              ticket.status === "Work Completed" ||
-              ticket.status === "Resolved",
-          )
-          .sort(
-            (a, b) =>
-              new Date(b.updatedAt || b.createdAt).getTime() -
-              new Date(a.updatedAt || a.createdAt).getTime(),
-          );
-
-        setTickets(completedJobs);
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          setError(err.message || "Could not load work history.");
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
+      if (!response.ok) {
+        throw new Error(data.message || "Could not load work history.");
       }
-    }
 
-    loadHistory();
+      return (Array.isArray(data) ? data : [])
+        .filter(
+          (ticket) =>
+            ticket.status === "Work Completed" ||
+            ticket.status === "Resolved",
+        )
+        .sort(
+          (a, b) =>
+            new Date(b.updatedAt || b.createdAt).getTime() -
+            new Date(a.updatedAt || a.createdAt).getTime(),
+        );
+    })
+      .then((completedJobs) => {
+        if (active) setTickets(completedJobs);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || "Could not load work history.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-    return () => controller.abort();
-  }, [token]);
+    return () => {
+      active = false;
+    };
+  }, [token, cacheKey]);
 
   // Open the selected ticket photo.
   function handleOpenImage(ticket) {
