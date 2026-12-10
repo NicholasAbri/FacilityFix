@@ -3358,3 +3358,23 @@ footer {
     height: 240px;
   }
 }
+
+
+.profile-photo-remove-button {
+  width: 100%;
+  min-height: 40px;
+  margin: 0 0 16px;
+  padding: 9px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  background: #fff1f2;
+  color: #9f1239;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.profile-photo-remove-button:hover:not(:disabled) {
+  border-color: #fda4af;
+  background: #ffe4e6;
+  color: #881337;
+}
