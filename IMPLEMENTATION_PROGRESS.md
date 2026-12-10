@@ -225,3 +225,6 @@ Added on `facilityfix-development`; local build and interaction testing for this
 - Before upload, all three roles can reposition a square photo crop by dragging, adjust zoom, and reset the crop.
 - The app sends a 512×512 JPEG generated from the selected crop to the existing profile-photo endpoint. Manager photos still activate immediately; Reporter/Repairer photos still enter Manager approval.
 - No email-provider configuration or deployment was changed.
+
+
+- Added a signed-in user's `DELETE /api/profile/photo` action. Manager, Reporter and Repairer can remove their own active profile photo; this clears the active photo fields and attempts to remove the associated Cloudinary asset. A pending replacement request is not cancelled.
