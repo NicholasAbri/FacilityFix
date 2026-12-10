@@ -51,10 +51,19 @@ app.get("/health", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
+// MONGODB_DB_NAME optionally overrides the database in MONGODB_URI.
+// Use it locally to keep development data separate from production.
+const mongoOptions = process.env.MONGODB_DB_NAME?.trim()
+  ? { dbName: process.env.MONGODB_DB_NAME.trim() }
+  : {};
+
 mongoose
-  .connect(process.env.MONGODB_URI)
+  .connect(process.env.MONGODB_URI, mongoOptions)
   .then(() => {
-    console.log("MongoDB connected successfully!");
+    console.log(
+      "MongoDB connected successfully. Database:",
+      mongoose.connection.name,
+    );
 
     app.listen(PORT, () => {
       console.log(`FacilityFix server running on port ${PORT}`);
