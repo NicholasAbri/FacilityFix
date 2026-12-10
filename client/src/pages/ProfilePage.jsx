@@ -27,13 +27,16 @@ function initials(name) {
 function ProfilePage({ token, onUserUpdated }) {
   const [profile, setProfile] = useState(null);
   const [pendingPhotoRequest, setPendingPhotoRequest] = useState(null);
+  const [pendingEmailChange, setPendingEmailChange] = useState(null);
   const [name, setName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
   const [username, setUsername] = useState("");
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [requestingEmail, setRequestingEmail] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -53,6 +56,7 @@ function ProfilePage({ token, onUserUpdated }) {
 
       setProfile(data.user);
       setPendingPhotoRequest(data.pendingPhotoRequest || null);
+      setPendingEmailChange(data.pendingEmailChange || null);
       setName(data.user.name || "");
       setUsername(data.user.username || "");
       onUserUpdated?.(data.user);
@@ -136,6 +140,38 @@ function ProfilePage({ token, onUserUpdated }) {
       setError(err.message || "Unable to save your profile.");
     } finally {
       setSaving(false);
+    }
+  }
+
+
+  async function handleRequestEmailChange(event) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    setRequestingEmail(true);
+
+    try {
+      const response = await fetch(`${API}/profile/email-change`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ email: newEmail.trim().toLowerCase() }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to request an email change.");
+      }
+
+      setPendingEmailChange(data.pendingEmailChange || null);
+      setNewEmail("");
+      setMessage(data.message || "Your email change request has been submitted.");
+    } catch (err) {
+      setError(err.message || "Unable to request an email change.");
+    } finally {
+      setRequestingEmail(false);
     }
   }
 
@@ -284,19 +320,78 @@ function ProfilePage({ token, onUserUpdated }) {
               </small>
             </label>
 
-            <label>
-              Email address
-              <input type="email" value={profile.email} readOnly disabled />
-              <small>
-                Email changes will be enabled through a verification process
-                in the next profile update.
-              </small>
-            </label>
-
             <button type="submit" className="profile-primary-button" disabled={saving}>
               {saving ? "Saving..." : "Save personal details"}
             </button>
           </form>
+        </section>
+
+
+        <section className="profile-card profile-email-card">
+          <div className="profile-card-heading">
+            <div>
+              <h3>Email address</h3>
+              <p>Your current address stays active until the new address is verified.</p>
+            </div>
+          </div>
+
+          <div className="profile-current-email">
+            <span>Current verified email</span>
+            <strong>{profile.email}</strong>
+          </div>
+
+          {pendingEmailChange ? (
+            <div className="profile-pending-email" role="status">
+              <strong>
+                {pendingEmailChange.stage === "manager_approval"
+                  ? "Waiting for Manager approval"
+                  : "Waiting for email verification"}
+              </strong>
+              <p>
+                Requested address: <b>{pendingEmailChange.email}</b>
+              </p>
+              <p>
+                {pendingEmailChange.stage === "manager_approval"
+                  ? "A Manager must approve this Repairer email change before a verification email is sent."
+                  : "Open the verification link sent to the new inbox. Your current email remains active until that link is used."}
+              </p>
+              {pendingEmailChange.expiresAt && (
+                <small>
+                  Verification link expires:{" "}
+                  {new Date(pendingEmailChange.expiresAt).toLocaleString()}
+                </small>
+              )}
+            </div>
+          ) : (
+            <form className="profile-form" onSubmit={handleRequestEmailChange}>
+              <label>
+                New email address
+                <input
+                  type="email"
+                  value={newEmail}
+                  onChange={(event) => setNewEmail(event.target.value)}
+                  placeholder="you@example.com"
+                  maxLength={254}
+                  autoComplete="email"
+                  required
+                />
+              </label>
+
+              <small>
+                {profile.role === "repairer"
+                  ? "Repairer email changes require Manager approval and then verification in the new inbox."
+                  : "A single-use verification link will be sent to your new inbox. It expires after 30 minutes."}
+              </small>
+
+              <button
+                type="submit"
+                className="profile-primary-button"
+                disabled={requestingEmail || !newEmail.trim()}
+              >
+                {requestingEmail ? "Submitting..." : "Request email change"}
+              </button>
+            </form>
+          )}
         </section>
 
         <section className="profile-card profile-photo-card">
