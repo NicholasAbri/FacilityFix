@@ -1,0 +1,99 @@
+# FacilityFix Implementation Notes
+
+## Current architecture
+
+### Frontend
+- Location: `client/`
+- React 19, Vite 8, React Router 7.
+- App shell and role-based navigation are in `client/src/App.jsx`.
+- API URLs are centralised in `client/src/config/api.js` and use `VITE_API_URL` with a localhost fallback.
+- Vercel SPA rewrites are configured in `client/vercel.json`.
+- Dashboard content is split into page components. Route changes can unmount one page and mount another, so page-level effects may fetch again.
+
+### Backend
+- Location: `server/`
+- Express 5 and Mongoose 9.
+- Main server: `server/server.js`.
+- Models: `server/models/`.
+- Authentication and role middleware: `server/middleware/auth.js`.
+- Cloudinary integration: `server/config/cloudinary.js` and upload middleware.
+- API routes are mounted from `server/routes/`.
+
+## Authentication facts observed
+
+- `User` currently stores `name`, `email`, `passwordHash`, `role` and `isActive`.
+- `passwordHash` is excluded from normal queries (`select: false`).
+- Login signs JWTs with an 8-hour expiry.
+- `requireAuth` verifies the JWT, loads the user, checks active account state, and checks active Reporter/Repairer authorisation records.
+- The inspected auth router exposes login, registration/request and `/me`; it does not expose a logout endpoint.
+- Client logout clears `facilityfix_token` and `facilityfix_user` from `sessionStorage`, then resets React state. This does not invalidate a copied/still-valid JWT on the server.
+
+### Future logout design consideration
+
+Evaluate a token-version/session-version field on the user or a persisted session/revocation model. A user-version approach can invalidate all existing tokens on logout/password change; a per-session record permits single-session logout but adds database writes/lookups. Choose after weighing expected behaviour and implementation complexity. Keep JWT expiry and role authorisation checks.
+
+## Ticket facts observed
+
+- Status values: `Submitted`, `In Progress`, `Work Completed`, `Resolved`.
+- Manager can assign/reassign a repairer while a ticket is still `Submitted`.
+- Assignment is validated against an active RepairerAuthorization and active repairer User.
+- Repairer can acknowledge a new assignment.
+- The `/api/tickets/:id/manage` endpoint is protected by `requireRole("manager")` and currently handles sequential status and priority updates.
+- The backend requires an assigned repairer before moving beyond `Submitted`.
+- The ticket list is role-filtered: reporter sees own tickets, repairer sees assigned tickets, manager sees all tickets.
+- Reporter responses exclude private assignment notes and assignment-notification fields.
+- Ticket photo upload currently supports JPG/JPEG/PNG/WebP and uses Cloudinary folder `facilityfix/tickets`.
+
+### Required future workflow change
+
+Do not simply expose the manager's existing endpoint to repairers. Add a separate narrowly scoped repairer status action or equivalent backend policy that verifies the current user is the assigned repairer and permits only the agreed transitions to `In Progress` and `Work Completed`. Keep `Resolved` manager-only. Add tests for wrong role, wrong assignment, invalid transition and successful transition.
+
+## Access-request observations
+
+- Reporter access requests are stored separately from User accounts.
+- Existing approval creates a reporter account using the password hash captured in the access request.
+- `ReporterAccessRequests.jsx` is a manager-facing review interface with pending/approved/rejected tabs and polling.
+- No reporter-facing request-status route/page was found in the audited App route list.
+- There is an older `server/routes/reporterRequests.js` file. The server mounts `accessRequests.js`; verify references before deciding whether the older file can be removed. Do not delete it during initial phases.
+
+## Data refresh observations
+
+- Several page components fetch on mount.
+- Manager page fetches reporters, repairers and tickets on entry, then refreshes on an interval.
+- Repairer assigned jobs page fetches on entry and refreshes periodically.
+- Tickets page fetches when mounted.
+- TanStack Query/React Query is not currently a frontend dependency.
+
+### Future caching consideration
+
+A query cache (for example TanStack Query) may simplify query reuse, background revalidation and mutation invalidation. Before adding it, map existing fetch calls and mutation flows, then migrate incrementally. Avoid duplicate sources of truth or retaining stale data after logout/user changes.
+
+## Build and test facts
+
+- Client scripts: `dev`, `build`, `lint`, `preview`.
+- Server scripts: `dev`, `start`, and a placeholder `test` script that currently exits with an error.
+- No automated test suite was identified in the repository tree during this audit.
+- Do not say builds or tests passed until commands have actually been run.
+
+## Documentation discrepancy
+
+The root `README.md` is behind the code. It still describes repairer assignment, manager priority/status workflow, photo uploads and deployment as planned or incomplete, whereas current source includes several of these. Update it only after validating behaviour locally, and distinguish implemented, partially implemented and planned features.
+
+## User-approved profile rules
+
+- Manager, Reporter and Repairer can freely update their own full name.
+- All three can freely edit their own username, with backend uniqueness checks.
+- Email changes require verification before activation; repairer changes additionally require manager approval.
+- Manager can change their own picture without approval; Reporter/Repairer picture changes require manager approval.
+- Keep the last approved picture active while a replacement is pending; a rejected replacement must not remove it.
+- Active profile details should be consistent everywhere each user is displayed. Pending or unverified values must not appear as active values.
+
+## Deployment and safety
+
+- Frontend: Vercel at https://facilityfix-app.vercel.app.
+- Backend: Render at https://facilityfix.onrender.com.
+- Preserve production database and environment variables.
+- Do not run account-creation scripts against production as part of routine development.
+- Use local development configuration and test accounts for destructive workflow tests.
+- Do not commit secrets or `.env` files.
+- Do not push, merge or deploy without explicit developer approval.
