@@ -3,7 +3,7 @@
 ## Current position
 
 **Phase 1 — demonstration-safe improvements: complete.**  
-**Phase 2 — access experiences: in progress.**
+**Phase 2 — access experiences: in progress.** The reporter status page has been pulled and confirmed working locally by the user.
 
 The current work remains on `facilityfix-development`. The production `main` branch and deployed services have not been changed.
 
@@ -72,7 +72,7 @@ Use a separate test email/account and do not use production data:
 
 - Frontend lint previously reported five `react-hooks/set-state-in-effect` errors. Review/refactor them deliberately; do not suppress the rule.
 - Backend automated tests have not yet been established; the current test script is only a placeholder.
-- The current reporter status feature has not yet been built or browser-tested locally after the latest pull.
+- The user has confirmed the reporter status experience is working locally. The complete set of pending/approved/rejected outcomes and incorrect-password cases should still be checked with separate test records where not already covered.
 - Do not deploy, merge or modify `main` as part of this checkpoint.
 
 ## Next actions
@@ -80,4 +80,10 @@ Use a separate test email/account and do not use production data:
 1. Pull `facilityfix-development` locally.
 2. Run `npm --prefix client run build`.
 3. Restart the backend if it does not reload automatically, then test the Pending → Approved and Pending → Rejected flows using test accounts.
-4. Report any build/runtime error exactly before moving to repairer authorisation verification.
+4. Verify repairer manager authorisation, authorised-name/email registration, duplicate registration prevention, revocation, and reactivation using a separate test repairer.
+
+
+## User verification update — reporter status
+
+- User confirmed the reporter request-status feature is working locally after pulling the development branch.
+- Continue to use test-only records for further access-flow checks.
