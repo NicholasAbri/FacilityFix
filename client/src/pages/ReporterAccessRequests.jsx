@@ -1,4 +1,5 @@
 import { API_URLS } from "../config/api";
+import ConfirmationModal from "../components/ConfirmationModal";
 import { useCallback, useEffect, useState } from "react";
 
 const API = API_URLS.base;
@@ -35,6 +36,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
   const [actingId, setActingId] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [confirmation, setConfirmation] = useState(null);
 
   const loadRequests = useCallback(
     async (showLoading = true) => {
@@ -71,15 +73,14 @@ function ReporterAccessRequests({ token, onUpdated }) {
     return () => clearInterval(interval);
   }, [loadRequests]);
 
-  async function handleDecision(request, action) {
-    const confirmed = window.confirm(
-      action === "approve"
-        ? `Approve ${request.name} as a Reporter?`
-        : `Reject the access request from ${request.name}?`,
-    );
+  function requestDecision(request, action) {
+    setConfirmation({ request, action });
+  }
 
-    if (!confirmed) return;
+  async function handleDecision() {
+    if (!confirmation) return;
 
+    const { request, action } = confirmation;
     setActingId(request.id);
     setError("");
     setMessage("");
@@ -108,6 +109,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
       setError(err.message || `Could not ${action} this request.`);
     } finally {
       setActingId(null);
+      setConfirmation(null);
     }
   }
 
@@ -205,7 +207,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
                     type="button"
                     className="reactivate-button"
                     disabled={actingId === request.id}
-                    onClick={() => handleDecision(request, "approve")}
+                    onClick={() => requestDecision(request, "approve")}
                   >
                     {actingId === request.id ? "Working..." : "Approve"}
                   </button>
@@ -214,7 +216,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
                     type="button"
                     className="revoke-button"
                     disabled={actingId === request.id}
-                    onClick={() => handleDecision(request, "reject")}
+                    onClick={() => requestDecision(request, "reject")}
                   >
                     Reject
                   </button>
@@ -224,6 +226,26 @@ function ReporterAccessRequests({ token, onUpdated }) {
           ))}
         </div>
       )}
+
+      <ConfirmationModal
+        open={Boolean(confirmation)}
+        title={
+          confirmation?.action === "approve"
+            ? "Approve this Reporter request?"
+            : "Reject this Reporter request?"
+        }
+        description={
+          confirmation?.action === "approve"
+            ? `This will approve ${confirmation.request.name} to register and use FacilityFix as a Reporter.`
+            : `This will reject the access request submitted by ${confirmation?.request.name || "this applicant"}.`
+        }
+        confirmLabel={confirmation?.action === "approve" ? "Yes, approve" : "Yes, reject"}
+        cancelLabel="No, go back"
+        onConfirm={handleDecision}
+        onCancel={() => setConfirmation(null)}
+        isLoading={Boolean(actingId)}
+        variant={confirmation?.action === "reject" ? "danger" : "primary"}
+      />
     </section>
   );
 }
