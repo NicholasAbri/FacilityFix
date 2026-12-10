@@ -302,6 +302,19 @@ router.get("/", async (req, res) => {
       }).select("newEmail stage expiresAt createdAt"),
     ]);
 
+    let activeEmailChange = pendingEmailChange;
+
+    if (
+      activeEmailChange?.stage === "verification" &&
+      activeEmailChange.expiresAt &&
+      activeEmailChange.expiresAt <= new Date()
+    ) {
+      activeEmailChange.status = "expired";
+      activeEmailChange.expiresAt = null;
+      await activeEmailChange.save();
+      activeEmailChange = null;
+    }
+
     return res.json({
       user: publicUser(req.user),
       pendingPhotoRequest: pendingRequest
@@ -311,12 +324,12 @@ router.get("/", async (req, res) => {
             requestedAt: pendingRequest.createdAt,
           }
         : null,
-      pendingEmailChange: pendingEmailChange
+      pendingEmailChange: activeEmailChange
         ? {
-            email: pendingEmailChange.newEmail,
-            stage: pendingEmailChange.stage,
-            expiresAt: pendingEmailChange.expiresAt,
-            requestedAt: pendingEmailChange.createdAt,
+            email: activeEmailChange.newEmail,
+            stage: activeEmailChange.stage,
+            expiresAt: activeEmailChange.expiresAt,
+            requestedAt: activeEmailChange.createdAt,
           }
         : null,
     });
