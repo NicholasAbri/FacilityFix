@@ -11,7 +11,7 @@
 - Audited base commit: `55ed73805040337acaf1f7e03c23f8fc561aad5f`
 - Commit message: `Fix Vercel SPA routing`
 - Development branch: `facilityfix-development` (created from the audited `main` commit)
-- The three implementation documents are being added on this development branch.
+- All three implementation documents are present in the repository root on this development branch.
 - No feature code has been changed as part of Phase 0.
 
 ## Completed source-audit observations
@@ -50,20 +50,27 @@
 
 ## Tests and limitations
 
-- No frontend build, lint or backend test command has been executed in this audit. Source was inspected through the connected GitHub integration, not a runnable local checkout.
+- Local frontend production build passed: `npm --prefix client run build` (Vite 8.3.5; 34 modules transformed).
+- Frontend lint ran: `npm --prefix client run lint`; it reported five existing `react-hooks/set-state-in-effect` errors in `App.jsx`, `ManagerPage.jsx`, `RepairerPage.jsx`, `ReporterAccessRequests.jsx` and `TicketsPage.jsx`.
+- Backend syntax check passed: `Get-ChildItem .\\server -Recurse -Filter *.js | ForEach-Object { node --check $_.FullName }`; no output was produced, which is expected when all checked files parse successfully.
+- Source was initially audited through GitHub; the frontend build, lint and backend syntax checks were executed in the user's local checkout.
 - Backend automated test script is currently a placeholder (`Error: no test specified`).
 - Production runtime/database behaviour has not been re-tested during this audit.
 - Source inspection is not end-to-end verification.
 
 ## Exact next actions
 
-1. Verify all three implementation documents exist on `facilityfix-development`.
-2. Establish a local runnable baseline: install dependencies, run frontend lint/build, start backend with local environment variables and smoke-test login/main workflows without destructive production-data tests.
-3. Update the root README only after fuller feature verification, distinguishing implemented, partially implemented and planned features.
-4. Begin Phase 1 with ticket-card readability only after the baseline is established and reviewed.
+1. Start the backend locally using the user's existing local environment file and confirm the health endpoint responds; do not reveal or share environment secrets.
+2. Start the frontend locally and confirm the app loads and the existing login/dashboard flows remain usable.
+3. Review the five lint findings before deciding whether to refactor the loading effects; do not suppress the rule.
+4. Update the root README only after fuller feature verification, distinguishing implemented, partially implemented and planned features.
+5. Begin Phase 1 with ticket-card readability only after the local baseline is established and reviewed.
 
 ## Current status
 
 Phase 0 source inspection: **complete**.  
-Local execution and baseline tests: **pending**.  
-Phase 0 documentation branch integration: **in progress**.
+Frontend production build: **passed**.  
+Backend JavaScript syntax check: **passed**.  
+Frontend lint: **ran; 5 existing errors remain to review**.  
+Local runtime smoke tests: **pending**.  
+Phase 0 documentation branch integration: **complete**.
