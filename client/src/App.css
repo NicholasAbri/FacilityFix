@@ -412,10 +412,50 @@ button:focus-visible {
 .ticket-details {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   margin: 18px 0;
+  padding: 14px 15px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #fafaf9;
+  color: #292524;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+
+.ticket-detail-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.ticket-detail-row strong {
+  flex-shrink: 0;
+  color: #292524;
+  font-size: 0.95rem;
+  font-weight: 750;
+}
+
+.ticket-detail-row span {
+  color: #44403c;
+  font-size: 0.98rem;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.ticket-timestamp {
+  display: block;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid #e7e5e4;
   color: #44403c;
   font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .ticket-card small {
@@ -1796,6 +1836,19 @@ footer {
 }
 
 @media (max-width: 500px) {
+  .ticket-detail-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .ticket-detail-row span {
+    text-align: left;
+  }
+
+  .ticket-details {
+    padding: 12px;
+  }
+
   .overview-stat-grid,
   .overview-access-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
