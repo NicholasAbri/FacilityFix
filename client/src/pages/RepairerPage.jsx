@@ -18,6 +18,8 @@ function RepairerPage({ token }) {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [updatingTicketId, setUpdatingTicketId] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [statusFilter, setStatusFilter] = useState("All");
 
@@ -170,6 +172,50 @@ function RepairerPage({ token }) {
     }
   }
 
+  // Repairers can move only their assigned jobs through the first two stages.
+  async function handleUpdateStatus(ticket) {
+    const targetStatus = {
+      Submitted: "In Progress",
+      "In Progress": "Work Completed",
+    }[ticket.status];
+
+    if (!targetStatus || updatingTicketId) return;
+
+    setUpdatingTicketId(ticket._id);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(`${API_URL}/${ticket._id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: targetStatus }),
+      });
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not update this job.");
+      }
+
+      setSuccess(
+        `${ticket.ticketNumber} successfully moved to ${targetStatus}.`,
+      );
+      await loadAssignedJobs(false);
+    } catch (err) {
+      setError(err.message || "Could not update this job.");
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  }
+
   // Open the selected ticket photo.
   function handleOpenImage(ticket) {
     if (!ticket.photoUrl) return;
@@ -306,6 +352,12 @@ function RepairerPage({ token }) {
       {error && (
         <p className="error-message" role="alert">
           {error}
+        </p>
+      )}
+
+      {success && (
+        <p className="success-message" role="status">
+          {success}
         </p>
       )}
 
@@ -569,6 +621,21 @@ function RepairerPage({ token }) {
                     <small className="ticket-timestamp">
                       Reported: {new Date(ticket.createdAt).toLocaleString()}
                     </small>
+
+                    <div className="repairer-ticket-actions">
+                      <button
+                        type="button"
+                        className="repairer-ticket-status-action"
+                        onClick={() => handleUpdateStatus(ticket)}
+                        disabled={updatingTicketId === ticket._id}
+                      >
+                        {updatingTicketId === ticket._id
+                          ? "Updating..."
+                          : ticket.status === "Submitted"
+                            ? "Start Work →"
+                            : "Mark Work Completed ✓"}
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
