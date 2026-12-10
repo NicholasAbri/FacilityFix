@@ -39,18 +39,25 @@ const nextStatus = {
   Resolved: null,
 };
 
+function removeTicketEmailMetadata(ticket) {
+  const safeTicket = ticket.toObject();
+
+  delete safeTicket.submissionEmailSentAt;
+  delete safeTicket.assignmentEmailSentAt;
+  delete safeTicket.resolvedAt;
+  delete safeTicket.resolutionEmailSentAt;
+
+  return safeTicket;
+}
+
 // Remove private assignment information from reporter responses.
 function removePrivateNotes(ticket) {
-  const safeTicket = ticket.toObject();
+  const safeTicket = removeTicketEmailMetadata(ticket);
 
   delete safeTicket.assignmentNotes;
   delete safeTicket.assignmentNotificationPending;
   delete safeTicket.assignmentNotificationAt;
   delete safeTicket.assignmentNotificationAcknowledgedAt;
-  delete safeTicket.submissionEmailSentAt;
-  delete safeTicket.assignmentEmailSentAt;
-  delete safeTicket.resolvedAt;
-  delete safeTicket.resolutionEmailSentAt;
 
   return safeTicket;
 }
@@ -427,13 +434,14 @@ router.patch(
       const nextAssignmentNotes = (assignmentNotes || "").trim();
       const assignmentNotesChanged =
         (ticket.assignmentNotes || "") !== nextAssignmentNotes;
-      const isNewAssignmentEvent = !previousRepairer || wasReassigned || assignmentNotesChanged;
+      const isNewAssignmentEvent = !previousRepairer || wasReassigned;
+      const isNewAssignmentEmailEvent = isNewAssignmentEvent || assignmentNotesChanged;
 
       ticket.assignedRepairer = repairer._id;
       ticket.assignmentNotes = nextAssignmentNotes;
 
       // Keep the event identity stable when the same assignment request is retried.
-      if (isNewAssignmentEvent) {
+      if (isNewAssignmentEmailEvent) {
         ticket.assignmentNotificationPending = true;
         ticket.assignmentNotificationAt = new Date();
         ticket.assignmentNotificationAcknowledgedAt = null;
@@ -469,18 +477,22 @@ router.patch(
         }
       }
 
-      if (isNewAssignmentEvent) {
+      if (isNewAssignmentEvent || assignmentNotesChanged) {
         const assignmentNotifications = [
           createNotifications([repairer._id], {
             category: "assignment",
-            title: `New job assigned: ${ticket.ticketNumber}`,
-            message: `A maintenance job at ${ticket.location} has been assigned to you. Open Assigned Jobs to review the details.`,
+            title: assignmentNotesChanged && !isNewAssignmentEvent
+              ? `Assignment instructions updated: ${ticket.ticketNumber}`
+              : `New job assigned: ${ticket.ticketNumber}`,
+            message: assignmentNotesChanged && !isNewAssignmentEvent
+              ? "The Manager updated the instructions for this maintenance job."
+              : `A maintenance job at ${ticket.location} has been assigned to you. Open Assigned Jobs to review the details.`,
             targetPath: "/repairer/jobs",
             relatedTicket: ticket._id,
           }),
         ];
 
-        if (ticket.reporter) {
+        if (isNewAssignmentEvent && ticket.reporter) {
           assignmentNotifications.push(
             createNotifications([ticket.reporter], {
               category: "assignment",
@@ -508,10 +520,14 @@ router.patch(
       }
 
       return res.status(200).json({
-        message: previousRepairer
+        message: wasReassigned
           ? "Ticket reassigned successfully."
-          : "Ticket assigned successfully.",
-        ticket,
+          : !previousRepairer
+            ? "Ticket assigned successfully."
+            : assignmentNotesChanged
+              ? "Assignment instructions updated successfully."
+              : "The ticket is already assigned to this repairer.",
+        ticket: removeTicketEmailMetadata(ticket),
       });
     } catch (error) {
       console.error("Ticket assignment failed:", error.message);
@@ -854,7 +870,7 @@ router.patch(
 
       return res.status(200).json({
         message: "Ticket updated successfully.",
-        ticket,
+        ticket: removeTicketEmailMetadata(ticket),
       });
     } catch (error) {
       console.error("Manager ticket update failed:", error.message);
