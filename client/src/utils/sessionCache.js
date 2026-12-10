@@ -62,6 +62,15 @@ export async function fetchSessionCache(
   return request;
 }
 
+export function setSessionCache(token, resourceKey, data) {
+  const key = buildCacheKey(token, resourceKey);
+  if (!key) return;
+
+  cacheVersions.set(key, (cacheVersions.get(key) || 0) + 1);
+  inFlightRequests.delete(key);
+  cache.set(key, { data, updatedAt: Date.now() });
+}
+
 export function invalidateSessionCache(token, resourceKeys = []) {
   if (!token) return;
   const keys = Array.isArray(resourceKeys) ? resourceKeys : [resourceKeys];
