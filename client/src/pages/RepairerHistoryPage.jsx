@@ -44,42 +44,56 @@ function RepairerHistoryPage({ token }) {
     if (!hasCachedData) setLoading(true);
     setError("");
 
-    fetchSessionCache(token, cacheKey, async () => {
-      const response = await fetch(API, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
+    const refresh = (force = false) => {
+      fetchSessionCache(token, cacheKey, async () => {
+        const response = await fetch(API, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.message || "Could not load work history.");
-      }
+        if (!response.ok) {
+          throw new Error(data.message || "Could not load work history.");
+        }
 
-      return Array.isArray(data) ? data : [];
-    })
-      .then((allTickets) => {
-        const completedJobs = allTickets
-          .filter(
-            (ticket) =>
-              ticket.status === "Work Completed" ||
-              ticket.status === "Resolved",
-          )
-          .sort(
-            (a, b) =>
-              new Date(b.updatedAt || b.createdAt).getTime() -
-              new Date(a.updatedAt || a.createdAt).getTime(),
-          );
+        return Array.isArray(data) ? data : [];
+      }, { force })
+        .then((allTickets) => {
+          const completedJobs = allTickets
+            .filter(
+              (ticket) =>
+                ticket.status === "Work Completed" ||
+                ticket.status === "Resolved",
+            )
+            .sort(
+              (a, b) =>
+                new Date(b.updatedAt || b.createdAt).getTime() -
+                new Date(a.updatedAt || a.createdAt).getTime(),
+            );
 
-        if (active) setTickets(completedJobs);
-      })
-      .catch((err) => {
-        if (active) setError(err.message || "Could not load work history.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+          if (active) setTickets(completedJobs);
+        })
+        .catch((err) => {
+          if (active) setError(err.message || "Could not load work history.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
+    refresh();
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) refresh(true);
+    };
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
 
     return () => {
       active = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
     };
   }, [token, cacheKey]);
 
