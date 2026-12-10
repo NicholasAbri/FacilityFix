@@ -23,6 +23,7 @@ import EmailChangeRequestsPage from "./pages/EmailChangeRequestsPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import InboxPage from "./pages/InboxPage";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
+import SettingsPage from "./pages/SettingsPage";
 
 import "./App.css";
 
@@ -31,6 +32,16 @@ const TICKETS_API = API_URLS.tickets;
 // Set to true if you want the menu kept open the first time someone visits.
 const DEFAULT_PINNED = false;
 const SIDEBAR_KEY = "facilityfix_sidebar_pinned";
+const THEME_KEY = "facilityfix_theme";
+
+function getSavedTheme() {
+  try {
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    return ["light", "dark", "system"].includes(savedTheme) ? savedTheme : "system";
+  } catch {
+    return "system";
+  }
+}
 
 function homeFor(role) {
   if (role === "manager") return "/manager/overview";
@@ -66,6 +77,7 @@ function pageTitle(pathname) {
     "/manager/announcements": "Announcements",
     "/inbox": "Inbox",
     "/profile": "My Profile",
+    "/settings": "Settings",
     "/verify-email": "Verify Email",
     "/report/overview": "Overview",
     "/report/new": "Report an Issue",
@@ -96,6 +108,7 @@ function getNavigation(role, ticketCount, unreadCount) {
       },
       { label: "Announcements", to: "/manager/announcements", icon: "◉" },
       { label: "My Profile", to: "/profile", icon: "♙" },
+      { label: "Settings", to: "/settings", icon: "⚙" },
     ];
   }
 
@@ -116,6 +129,7 @@ function getNavigation(role, ticketCount, unreadCount) {
         count: unreadCount > 0 ? unreadCount : null,
       },
       { label: "My Profile", to: "/profile", icon: "♙" },
+      { label: "Settings", to: "/settings", icon: "⚙" },
     ];
   }
 
@@ -131,6 +145,7 @@ function getNavigation(role, ticketCount, unreadCount) {
         count: unreadCount > 0 ? unreadCount : null,
       },
       { label: "My Profile", to: "/profile", icon: "♙" },
+      { label: "Settings", to: "/settings", icon: "⚙" },
     ];
   }
 
@@ -443,9 +458,34 @@ function App() {
   const [ticketCount, setTicketCount] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
+  const [theme, setTheme] = useState(getSavedTheme);
   const { token, user } = session;
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
+  useEffect(() => {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function applyTheme() {
+      const resolvedTheme =
+        theme === "system" ? (systemTheme.matches ? "dark" : "light") : theme;
+      document.documentElement.dataset.theme = resolvedTheme;
+      document.documentElement.style.colorScheme = resolvedTheme;
+    }
+
+    applyTheme();
+
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // The selected theme still applies for this visit if storage is unavailable.
+    }
+
+    if (theme !== "system") return undefined;
+
+    systemTheme.addEventListener("change", applyTheme);
+    return () => systemTheme.removeEventListener("change", applyTheme);
+  }, [theme]);
 
   const refreshTicketCount = useCallback(async () => {
     if (!token || user?.role !== "reporter") {
@@ -778,6 +818,18 @@ function App() {
             allowedRoles={["manager", "reporter", "repairer"]}
           >
             <ProfilePage token={token} onUserUpdated={handleUserUpdated} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/settings"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <SettingsPage theme={theme} onThemeChange={setTheme} />
           </RequireAuth>
         }
       />
