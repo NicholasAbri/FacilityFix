@@ -105,9 +105,15 @@ Implemented on `facilityfix-development` using shared component `client/src/comp
 - Replaced duplicated full-size photo preview markup in `ManagerPage.jsx`, `TicketsPage.jsx`, `RepairerPage.jsx` and `RepairerHistoryPage.jsx` with the shared component.
 - Added styles in `client/src/App.css`.
 - Controls: zoom out/in in 25% increments, bounded from 50% to 300%, current zoom percentage, and Reset to 100%.
-- The image viewport scrolls when an image is enlarged; controls wrap on narrow screens.
+- The image is fitted to a centred viewport at 100% and scales around its centre from 50% to 300%.
+- Users can drag with a mouse or touch pointer to pan while zoomed in; panning is bounded to the image edges so the photo cannot be lost off-screen.
+- Pointer capture keeps the drag active if the pointer moves beyond the image; drag animation is disabled while moving to avoid lag.
+- Each newly opened ticket photo resets to 100% zoom.
+- Controls wrap on narrow screens, and the viewport disables touch scrolling only while zoomed so touch dragging pans the image.
 - Reporter new-ticket submission has no full-size ticket-photo modal; the reusable component is used on pages that open existing ticket photos.
-- Local build, lint and interactive browser checks are still pending after this change.
+- The shared viewer is integrated into Manager ticket views, Reporter ticket lists, Repairer assigned jobs and Repairer work history.
+- The original ticket-card readability changes in `App.css` and the role-specific ticket pages are retained.
+- Local build and desktop/mobile pointer-interaction checks are pending after this pan enhancement.
 
 ## Ticket card readability update
 
