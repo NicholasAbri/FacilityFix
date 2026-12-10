@@ -771,7 +771,7 @@ function RepairerPage({ token }) {
         </div>
       )}
 
-      <ImagePreviewModal image={previewImage} onClose={handleCloseImage} />
+      <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </div>
   );
 }
