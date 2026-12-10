@@ -108,3 +108,15 @@ Implemented on `facilityfix-development` using shared component `client/src/comp
 - The image viewport scrolls when an image is enlarged; controls wrap on narrow screens.
 - Reporter new-ticket submission has no full-size ticket-photo modal; the reusable component is used on pages that open existing ticket photos.
 - Local build, lint and interactive browser checks are still pending after this change.
+
+## Ticket card readability update
+
+Implemented on `facilityfix-development`.
+
+- Updated ticket metadata markup in `TicketsPage.jsx`, `ManagerPage.jsx`, `RepairerPage.jsx` and `RepairerHistoryPage.jsx`.
+- Split urgency, priority and assignment metadata into labelled rows so labels and values have distinct visual emphasis.
+- Reporter and manager ticket lists show the assigned repairer's name or the awaiting-assignment state.
+- Repairer assigned-job and history cards identify the assignment as "You".
+- Added clearer metadata panel spacing, stronger text contrast and a larger timestamp style in `App.css`.
+- At narrow mobile widths, metadata rows stack vertically to avoid cramped content.
+- Local browser verification is pending after pulling the latest development branch.
