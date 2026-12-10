@@ -275,3 +275,6 @@ The implementation is not locally validated and must not be deployed until these
 
 
 - Allow all three roles to remove their own active profile photo from My Profile. The removal clears the user's current photo and attempts Cloudinary cleanup; pending replacement requests continue through their existing approval flow.
+
+
+- Use a consistent in-app Yes/No confirmation modal instead of browser-native confirmation dialogs for destructive or approval actions. Initial replacement covers profile-photo removal, Manager access revoke/reactivation, and Reporter access-request approval/rejection.
