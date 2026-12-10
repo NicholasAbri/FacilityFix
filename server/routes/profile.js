@@ -58,9 +58,9 @@ async function emailAlreadyReserved(email, excludeUserId = null) {
 
 // Email verification is public because the recipient may not be signed in.
 // The token is single-use, hashed at rest, and expires after 30 minutes.
-router.get("/verify-email", async (req, res) => {
+router.post("/verify-email", async (req, res) => {
   const token =
-    typeof req.query.token === "string" ? req.query.token.trim() : "";
+    typeof req.body?.token === "string" ? req.body.token.trim() : "";
 
   if (!/^[a-f0-9]{64}$/i.test(token)) {
     return res.status(400).json({
