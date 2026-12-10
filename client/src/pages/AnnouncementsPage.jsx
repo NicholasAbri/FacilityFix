@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useState } from "react";
+import { fetchSessionCache, getSessionCache, setSessionCache } from "../utils/sessionCache";
 
 const API = API_URLS.base;
 
@@ -28,52 +29,80 @@ function formatDate(value) {
 }
 
 function AnnouncementsPage({ token }) {
+  const recipientCache = getSessionCache(token, "announcements:recipients")?.data;
+  const historyCache = getSessionCache(token, "announcements:history")?.data;
+
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [audience, setAudience] = useState("everyone");
   const [targetUserId, setTargetUserId] = useState("");
-  const [recipients, setRecipients] = useState([]);
-  const [announcements, setAnnouncements] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [recipients, setRecipients] = useState(recipientCache || []);
+  const [announcements, setAnnouncements] = useState(historyCache || []);
+  const [loading, setLoading] = useState(() => !(recipientCache && historyCache));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const loadData = useCallback(
+    async ({ force = false, showLoading = true } = {}) => {
+      const hasCachedData = Boolean(
+        getSessionCache(token, "announcements:recipients") &&
+        getSessionCache(token, "announcements:history")
+      );
 
-    try {
-      const headers = { Authorization: `Bearer ${token}` };
-      const [historyResponse, recipientsResponse] = await Promise.all([
-        fetch(`${API}/announcements`, { headers }),
-        fetch(`${API}/announcements/recipients`, { headers }),
-      ]);
+      if (showLoading && !hasCachedData) setLoading(true);
+      setError("");
 
-      const [historyData, recipientsData] = await Promise.all([
-        historyResponse.json(),
-        recipientsResponse.json(),
-      ]);
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+        const [historyData, recipientsData] = await Promise.all([
+          fetchSessionCache(token, "announcements:history", async () => {
+            const response = await fetch(`${API}/announcements`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Unable to load announcements.");
+            }
+            return Array.isArray(data) ? data : data.announcements || [];
+          }, { force }),
+          fetchSessionCache(token, "announcements:recipients", async () => {
+            const response = await fetch(`${API}/announcements/recipients`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Unable to load recipients.");
+            }
+            return Array.isArray(data) ? data : [];
+          }, { force }),
+        ]);
 
-      if (!historyResponse.ok) {
-        throw new Error(historyData.message || "Unable to load announcements.");
+        setAnnouncements(historyData);
+        setRecipients(recipientsData);
+      } catch (err) {
+        setError(err.message || "Unable to load announcement data.");
+      } finally {
+        if (showLoading) setLoading(false);
       }
-
-      if (!recipientsResponse.ok) {
-        throw new Error(recipientsData.message || "Unable to load recipients.");
-      }
-
-      setAnnouncements(Array.isArray(historyData) ? historyData : historyData.announcements || []);
-      setRecipients(Array.isArray(recipientsData) ? recipientsData : []);
-    } catch (err) {
-      setError(err.message || "Unable to load announcement data.");
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+    },
+    [token],
+  );
 
   useEffect(() => {
-    loadData();
+    loadData({ showLoading: true });
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) {
+        loadData({ showLoading: false, force: true });
+      }
+    };
+
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
   }, [loadData]);
 
   const eligibleRecipients = recipients;
@@ -110,7 +139,11 @@ function AnnouncementsPage({ token }) {
         throw new Error(data.message || "Unable to send this announcement.");
       }
 
-      setAnnouncements((current) => [data.announcement, ...current]);
+      setAnnouncements((current) => {
+        const updated = [data.announcement, ...current];
+        setSessionCache(token, "announcements:history", updated);
+        return updated;
+      });
       setTitle("");
       setMessage("");
       setAudience("everyone");
@@ -231,7 +264,7 @@ function AnnouncementsPage({ token }) {
             <h3>Sent announcements</h3>
             <p>Your recent announcement history.</p>
           </div>
-          <button type="button" className="refresh-button" onClick={loadData} disabled={loading}>
+          <button type="button" className="refresh-button" onClick={() => loadData({ force: true }) disabled={loading}>
             {loading ? "Loading..." : "Refresh"}
           </button>
         </div>
