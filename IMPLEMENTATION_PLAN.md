@@ -272,3 +272,6 @@ The implementation is not locally validated and must not be deployed until these
 - Add toast feedback to profile updates and email/photo requests for all three roles.
 - Provide a pre-upload square crop editor with drag-to-position, zoom and reset controls; upload the cropped output through the existing photo approval flow.
 - Verify the toast behavior, crop preview/export, and role-specific Manager-vs-approval photo behavior locally before deployment.
+
+
+- Allow all three roles to remove their own active profile photo from My Profile. The removal clears the user's current photo and attempts Cloudinary cleanup; pending replacement requests continue through their existing approval flow.
