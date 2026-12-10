@@ -344,3 +344,11 @@ Resend requires a valid sending identity/domain for production sending. The prov
 - The endpoint clears the signed-in user's active photo URL and Cloudinary public ID, then attempts to delete the associated Cloudinary image.
 - The Profile page shows a confirmation-protected Remove current photo action when an active photo exists. Success/failure is reported through the shared toast notification.
 - Removing the active photo does not cancel an already-pending Reporter/Repairer replacement photo request; that request continues through Manager review.
+
+
+### Shared confirmation modal
+
+- Added `client/src/components/ConfirmationModal.jsx` as the reusable in-app confirmation component.
+- Replaced native browser confirmations for removing a user's profile photo, revoking/reactivating a Reporter or Repairer, and approving/rejecting Reporter access requests.
+- The modal is centered above the current screen, offers explicit Yes/No actions, supports Escape and backdrop dismissal, restores page scrolling and focus, and disables actions while the confirmed operation is running.
+- Verify the modal appearance and all three action flows locally before deployment.
