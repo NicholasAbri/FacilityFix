@@ -7,6 +7,7 @@ const User = require("../models/User");
 
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
+const { createNotifications, notifyManagers } = require("../services/notifications");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
 const uploadTicketPhoto = require("../middleware/upload");
@@ -162,6 +163,23 @@ router.post(
         photoUrl,
         reporter: req.user._id,
       });
+
+      await Promise.all([
+        createNotifications([req.user._id], {
+          category: "ticket",
+          title: `Ticket submitted: ${ticket.ticketNumber}`,
+          message: "Your maintenance ticket has been submitted successfully. You can follow its progress from My Tickets.",
+          targetPath: "/report/tickets",
+          relatedTicket: ticket._id,
+        }),
+        notifyManagers({
+          category: "ticket",
+          title: `New maintenance ticket: ${ticket.ticketNumber}`,
+          message: `A new maintenance ticket was submitted for ${ticket.location}. Review it in All Tickets.`,
+          targetPath: "/manager/tickets",
+          relatedTicket: ticket._id,
+        }),
+      ]);
 
       return res.status(201).json({
         message: "Ticket submitted successfully.",
@@ -365,6 +383,9 @@ router.patch(
       }
 
       const previousRepairer = ticket.assignedRepairer;
+      const wasReassigned =
+        previousRepairer &&
+        previousRepairer.toString() !== repairer._id.toString();
 
       ticket.assignedRepairer = repairer._id;
       ticket.assignmentNotes = (assignmentNotes || "").trim();
@@ -377,6 +398,42 @@ router.patch(
       await ticket.save();
 
       await ticket.populate("assignedRepairer", "name email");
+
+      const assignmentNotifications = [
+        createNotifications([repairer._id], {
+          category: "assignment",
+          title: `New job assigned: ${ticket.ticketNumber}`,
+          message: `A maintenance job at ${ticket.location} has been assigned to you. Open Assigned Jobs to review the details.`,
+          targetPath: "/repairer/jobs",
+          relatedTicket: ticket._id,
+        }),
+      ];
+
+      if (ticket.reporter) {
+        assignmentNotifications.push(
+          createNotifications([ticket.reporter], {
+            category: "assignment",
+            title: `Repairer assigned: ${ticket.ticketNumber}`,
+            message: "A repairer has been assigned to your maintenance ticket. You can follow the repair progress from My Tickets.",
+            targetPath: "/report/tickets",
+            relatedTicket: ticket._id,
+          }),
+        );
+      }
+
+      if (wasReassigned) {
+        assignmentNotifications.push(
+          createNotifications([previousRepairer], {
+            category: "assignment",
+            title: `Job reassigned: ${ticket.ticketNumber}`,
+            message: "This maintenance job has been reassigned and is no longer in your assigned workload.",
+            targetPath: "/repairer/overview",
+            relatedTicket: ticket._id,
+          }),
+        );
+      }
+
+      await Promise.all(assignmentNotifications);
 
       return res.status(200).json({
         message: previousRepairer
@@ -510,6 +567,48 @@ router.patch(
       await ticket.save();
       await ticket.populate("assignedRepairer", "name email");
 
+      const statusNotifications = [];
+
+      if (ticket.reporter) {
+        statusNotifications.push(
+          createNotifications([ticket.reporter], {
+            category: "ticket_status",
+            title: body.status === "In Progress"
+              ? `Work started: ${ticket.ticketNumber}`
+              : `Work completed: ${ticket.ticketNumber}`,
+            message: body.status === "In Progress"
+              ? "The assigned repairer has started working on your maintenance ticket."
+              : "The repairer has marked the work as completed. The Facility Manager will review it before the ticket is resolved.",
+            targetPath: "/report/tickets",
+            relatedTicket: ticket._id,
+          }),
+        );
+      }
+
+      if (body.status === "In Progress") {
+        statusNotifications.push(
+          notifyManagers({
+            category: "ticket_status",
+            title: `Work started: ${ticket.ticketNumber}`,
+            message: "The assigned repairer has started work on this maintenance ticket.",
+            targetPath: "/manager/tickets",
+            relatedTicket: ticket._id,
+          }),
+        );
+      } else {
+        statusNotifications.push(
+          notifyManagers({
+            category: "ticket_status",
+            title: `Work completed: ${ticket.ticketNumber}`,
+            message: "The repairer has marked this ticket's work as completed. It is ready for Manager review.",
+            targetPath: "/manager/tickets",
+            relatedTicket: ticket._id,
+          }),
+        );
+      }
+
+      await Promise.all(statusNotifications);
+
       return res.status(200).json({
         message: `Job successfully moved to ${ticket.status}.`,
         ticket,
@@ -611,6 +710,36 @@ router.patch(
       await ticket.save();
 
       await ticket.populate("assignedRepairer", "name email");
+
+      if (hasStatus && body.status === "Resolved") {
+        const resolutionNotifications = [];
+
+        if (ticket.reporter) {
+          resolutionNotifications.push(
+            createNotifications([ticket.reporter], {
+              category: "ticket_status",
+              title: `Ticket resolved: ${ticket.ticketNumber}`,
+              message: "The Facility Manager has reviewed the completed work and resolved your maintenance ticket.",
+              targetPath: "/report/tickets",
+              relatedTicket: ticket._id,
+            }),
+          );
+        }
+
+        if (ticket.assignedRepairer) {
+          resolutionNotifications.push(
+            createNotifications([ticket.assignedRepairer], {
+              category: "ticket_status",
+              title: `Ticket resolved: ${ticket.ticketNumber}`,
+              message: "The Facility Manager has reviewed and resolved this completed maintenance job.",
+              targetPath: "/repairer/history",
+              relatedTicket: ticket._id,
+            }),
+          );
+        }
+
+        await Promise.all(resolutionNotifications);
+      }
 
       return res.status(200).json({
         message: "Ticket updated successfully.",
