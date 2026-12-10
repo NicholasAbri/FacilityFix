@@ -74,3 +74,11 @@ Backend JavaScript syntax check: **passed**.
 Frontend lint: **ran; 5 existing errors remain to review**.  
 Local runtime smoke tests: **partially passed** — MongoDB connected, `/health` returned `{ status: "ok" }`, Vite frontend opened, and the existing manager account successfully opened the manager dashboard. Ticket/photo visibility remains to be explicitly confirmed.  
 Phase 0 documentation branch integration: **complete**.
+
+## Additional requested feature — ticket image zoom
+
+- Added shared `client/src/components/ImagePreviewModal.jsx` on `facilityfix-development`.
+- Integrated it into Manager tickets, Reporter ticket list, Repairer assigned jobs and Repairer work history.
+- Added zoom in/out controls, zoom percentage, reset, and responsive scrollable image viewport.
+- Added styling to `client/src/App.css`.
+- This feature is implemented in the remote development branch; local pull and browser testing are pending.
