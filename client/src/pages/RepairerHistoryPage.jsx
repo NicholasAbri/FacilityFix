@@ -54,19 +54,21 @@ function RepairerHistoryPage({ token }) {
         throw new Error(data.message || "Could not load work history.");
       }
 
-      return (Array.isArray(data) ? data : [])
-        .filter(
-          (ticket) =>
-            ticket.status === "Work Completed" ||
-            ticket.status === "Resolved",
-        )
-        .sort(
-          (a, b) =>
-            new Date(b.updatedAt || b.createdAt).getTime() -
-            new Date(a.updatedAt || a.createdAt).getTime(),
-        );
+      return Array.isArray(data) ? data : [];
     })
-      .then((completedJobs) => {
+      .then((allTickets) => {
+        const completedJobs = allTickets
+          .filter(
+            (ticket) =>
+              ticket.status === "Work Completed" ||
+              ticket.status === "Resolved",
+          )
+          .sort(
+            (a, b) =>
+              new Date(b.updatedAt || b.createdAt).getTime() -
+              new Date(a.updatedAt || a.createdAt).getTime(),
+          );
+
         if (active) setTickets(completedJobs);
       })
       .catch((err) => {
