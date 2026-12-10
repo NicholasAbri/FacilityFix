@@ -549,15 +549,20 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
                     {/* TICKET DETAILS */}
                     <div className="ticket-details">
-                      <span>Urgency: {displayUrgency(ticket.urgency)}</span>
+                      <div className="ticket-detail-row">
+                        <strong>Urgency</strong>
+                        <span>{displayUrgency(ticket.urgency)}</span>
+                      </div>
 
-                      <span className="assigned-repairer">
-                        Assigned to:{" "}
-                        {ticket.assignedRepairer?.name || "Awaiting assignment"}
-                      </span>
+                      <div className="ticket-detail-row assigned-repairer">
+                        <strong>Assigned to</strong>
+                        <span>
+                          {ticket.assignedRepairer?.name || "Awaiting assignment"}
+                        </span>
+                      </div>
                     </div>
 
-                    <small>
+                    <small className="ticket-timestamp">
                       Created: {new Date(ticket.createdAt).toLocaleString()}
                     </small>
 
