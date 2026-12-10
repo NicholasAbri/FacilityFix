@@ -70,6 +70,7 @@ router.get("/verify-email", async (req, res) => {
 
   const tokenHash = hashVerificationToken(token);
   let session;
+  let verifiedUser = null;
 
   try {
     const request = await EmailChangeRequest.findOne({
@@ -187,10 +188,12 @@ router.get("/verify-email", async (req, res) => {
       currentRequest.expiresAt = null;
       currentRequest.verifiedAt = new Date();
       await currentRequest.save({ session });
+      verifiedUser = publicUser(user);
     });
 
     return res.json({
       message: "Your FacilityFix email address has been verified and updated.",
+      user: verifiedUser,
     });
   } catch (error) {
     if (error.code === "EMAIL_ALREADY_RESERVED") {
