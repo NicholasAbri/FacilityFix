@@ -33,6 +33,8 @@ app.use("/api/auth/reporter-request-status", registerLimiter);
 app.use("/api/tickets", require("./routes/tickets"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/profile", require("./routes/profile"));
+app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/announcements", require("./routes/announcements"));
 
 // Access requests must be mounted before the general manager router.
 app.use("/api/manager/access-requests", require("./routes/accessRequests"));
