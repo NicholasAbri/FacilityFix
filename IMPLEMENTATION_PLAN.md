@@ -126,8 +126,11 @@ Profile information includes picture, full name, username, active email, role an
 - Ensure current active information appears consistently throughout the UI.
 
 ### Phase 5 — Settings and theme
-- Common and role-specific settings.
-- Complete Light/Dark/System theme support and responsive checks.
+- Added a shared Settings page for Manager, Reporter and Repairer.
+- Added Light, Dark and System appearance modes.
+- Preference is stored locally in the current browser; System mode follows and listens for device appearance changes.
+- Theme-aware page, surface, text, border and form tokens have been added.
+- Local role-by-role, persistence, system-preference and responsive visual verification remains pending.
 
 ### Phase 6 — Caching/navigation
 - Add session-aware cache, background refresh and mutation invalidation.
@@ -288,3 +291,23 @@ The implementation is not locally validated and must not be deployed until these
 - Connect system notifications to ticket creation, assignment/reassignment, status changes, access requests, profile-photo decisions and Repairer email approval/verification.
 - Refresh the sidebar unread count periodically and when the user returns to the app.
 - Validate that users can only retrieve and mark their own notifications; test all three roles, audience targeting, announcement delivery, and linked page navigation before deployment.
+
+
+## Phase 5 implementation checkpoint — 10 December 2026
+
+Implemented on `facilityfix-development`; local browser verification is pending.
+
+- Shared `/settings` route restricted to authenticated Manager, Reporter and Repairer roles.
+- Sidebar Settings navigation and page title added for all three roles.
+- Light, Dark and System choices are available through an accessible selection group.
+- The selected choice is saved under `facilityfix_theme` in browser local storage.
+- System mode uses `prefers-color-scheme` and listens for operating-system preference changes.
+- Theme tokens cover the page canvas, common card surfaces, text hierarchy, borders, form fields and the sticky workspace header.
+- The public login/registration surfaces use the same saved theme preference.
+- No account-level theme sync is implemented; this is intentionally a browser-local preference.
+
+## Profile-photo request toast refinement
+
+- Manager approval/rejection results now use the same top-right `.profile-toast` style used by My Profile.
+- Toasts dismiss automatically after four seconds, with a manual close control.
+- Page-load errors remain visible in the page as actionable errors; decision results no longer remain as persistent rectangular success messages.
