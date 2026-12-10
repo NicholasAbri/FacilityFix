@@ -175,3 +175,43 @@ Implemented on `facilityfix-development`; local verification pending.
 - Inspect all three role views.
 - Use only separate test accounts and a test database for username conflicts, photo upload, approval and rejection tests.
 - Cloudinary must be configured for photo-upload testing; no production environment settings were changed.
+
+
+## Phase 4A — profile basics and photos
+
+Implemented on `facilityfix-development`; local verification pending.
+
+- Added a shared profile page for all three roles.
+- Added editable name and unique username fields.
+- Added active profile photo fields to User and avatar images in the workspace sidebar/top bar.
+- Manager photo changes activate immediately.
+- Reporter/Repairer photo changes create a pending manager-review request.
+- Manager can list, approve and reject pending profile photo requests.
+- Existing active photo remains unchanged during pending/rejected replacements.
+- Name updates synchronize the associated authorization record for Reporter and Repairer.
+- Added Manager and user navigation routes.
+
+## Phase 4B — verified email changes
+
+Implemented on `facilityfix-development`; local verification and provider configuration pending.
+
+- Added `EmailChangeRequest` model with current/new address, workflow stage/status, hashed token and expiry.
+- Added email request endpoint for authenticated users.
+- Manager/Reporter requests send verification to the proposed email.
+- Repairer requests require Manager approval before the verification email is sent.
+- Existing email remains active until verification succeeds.
+- Verification is a deliberate POST action from a public confirmation page (not an automatic GET).
+- Verification tokens are single-use SHA-256 hashes with 30-minute expiry.
+- Reporter/Repairer authorization email values are synchronized in a MongoDB transaction when the new email is verified.
+- Added Manager email approval queue and review page.
+- Added Resend REST API email sender. Requires `RESEND_API_KEY` and `EMAIL_FROM`; these secrets are not configured or stored in the repository.
+- App refreshes the signed-in user's profile from `/api/auth/me` every 60 seconds so cross-session profile changes can update the workspace identity.
+
+### Before end-to-end verification
+
+- Configure Resend sender and environment variables separately for local and deployed environments.
+- Confirm local `CLIENT_URL` points to the local Vite frontend and Render `CLIENT_URL` points to the deployed frontend.
+- Use a separate development MongoDB database and Cloudinary folder for mutating profile tests.
+- Run frontend build and backend syntax checks.
+- Test Manager/Reporter verification, Repairer approval → verification, invalid/expired/reused token, duplicate email, and current-email preservation.
+- Test photo approval/rejection and username uniqueness using test accounts.
