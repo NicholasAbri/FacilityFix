@@ -170,8 +170,8 @@ function InboxPage({ token, onUnreadCountChange }) {
       }
 
       const updatedNotifications = filter === "unread"
-        ? notifications.filter((item) => item.id !== notificationId)
-        : notifications.map((item) =>
+        ? notificationsRef.current.filter((item) => item.id !== notificationId)
+        : notificationsRef.current.map((item) =>
             item.id === notificationId
               ? { ...item, readAt: data.notification.readAt || new Date().toISOString() }
               : item,
@@ -222,7 +222,7 @@ function InboxPage({ token, onUnreadCountChange }) {
       const now = new Date().toISOString();
       const updatedNotifications = filter === "unread"
         ? []
-        : notifications.map((item) => (item.readAt ? item : { ...item, readAt: now }));
+        : notificationsRef.current.map((item) => (item.readAt ? item : { ...item, readAt: now }));
 
       invalidateSessionCache(token, [
         "inbox:all",
