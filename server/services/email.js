@@ -1,5 +1,8 @@
 function emailDeliveryConfigured() {
-  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  return Boolean(
+    process.env.RESEND_API_KEY?.trim() &&
+    process.env.EMAIL_FROM?.trim()
+  );
 }
 
 function escapeHtml(value) {
