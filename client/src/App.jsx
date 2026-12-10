@@ -19,6 +19,8 @@ import OverviewPage from "./pages/OverviewPage";
 import RepairerHistoryPage from "./pages/RepairerHistoryPage";
 import ProfilePage from "./pages/ProfilePage";
 import ProfilePhotoRequestsPage from "./pages/ProfilePhotoRequestsPage";
+import EmailChangeRequestsPage from "./pages/EmailChangeRequestsPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
 
 import "./App.css";
 
@@ -54,7 +56,9 @@ function pageTitle(pathname) {
     "/manager/reporters": "Reporter Management",
     "/manager/repairers": "Repairer Management",
     "/manager/profile-photo-requests": "Profile Photo Requests",
+    "/manager/email-change-requests": "Repairer Email Requests",
     "/profile": "My Profile",
+    "/verify-email": "Verify Email",
     "/report/overview": "Overview",
     "/report/new": "Report an Issue",
     "/report/tickets": "My Tickets",
@@ -75,6 +79,7 @@ function getNavigation(role, ticketCount) {
       { label: "Reporters", to: "/manager/reporters", icon: "♙" },
       { label: "Repairers", to: "/manager/repairers", icon: "⚒" },
       { label: "Photo Requests", to: "/manager/profile-photo-requests", icon: "▧" },
+      { label: "Email Requests", to: "/manager/email-change-requests", icon: "✉" },
       { label: "My Profile", to: "/profile", icon: "♙" },
     ];
   }
@@ -460,6 +465,9 @@ function App() {
 
   const handleUserUpdated = useCallback((updatedUser) => {
     const currentSession = sessionRef.current;
+
+    if (!currentSession.user || !currentSession.token) return;
+
     const nextSession = {
       ...currentSession,
       user: { ...currentSession.user, ...updatedUser },
@@ -541,6 +549,15 @@ function App() {
           )
         }
       />
+      <Route
+        path="/verify-email"
+        element={
+          <VerifyEmailPage
+            onUserUpdated={handleUserUpdated}
+            isSignedIn={Boolean(user)}
+          />
+        }
+      />
 
       {/* Manager routes: each menu item opens a separate screen. */}
       <Route
@@ -596,6 +613,14 @@ function App() {
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
             <ProfilePhotoRequestsPage token={token} />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/email-change-requests"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <EmailChangeRequestsPage token={token} />
           </RequireAuth>
         }
       />
