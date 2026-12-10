@@ -4276,3 +4276,56 @@ footer {
 :root[data-theme="dark"] .sidebar-role-note {
   color: #ffffff;
 }
+
+
+/* Dark-mode communication surfaces: keep message areas subdued, not white. */
+:root[data-theme="dark"] .inbox-unread-summary {
+  border-color: #5a3c29;
+  background: #2b211b;
+}
+
+:root[data-theme="dark"] .inbox-unread-summary strong,
+:root[data-theme="dark"] .inbox-unread-summary span {
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .inbox-filter.active {
+  border-color: #68432d;
+  background: #38291f;
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .inbox-message.is-unread {
+  background: #2a211b;
+}
+
+:root[data-theme="dark"] .inbox-type-label.announcement {
+  background: #1e3043;
+  color: #bfdbfe;
+}
+
+:root[data-theme="dark"] .inbox-type-label.system {
+  background: #38291f;
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .inbox-open-link,
+:root[data-theme="dark"] .inbox-open-link:hover {
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .success-message {
+  border-color: #28543a;
+  border-left-color: #4ade80;
+  background: #17291f;
+  color: #bbf7d0;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .error-message {
+  border-color: #63303a;
+  border-left-color: #fb7185;
+  background: #2c1b20;
+  color: #fecdd3;
+  box-shadow: none;
+}
