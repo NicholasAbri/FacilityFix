@@ -365,8 +365,9 @@ function ProfilePage({ token, onUserUpdated }) {
         throw new Error(data.message || "Unable to upload your profile photo.");
       }
 
+      invalidateSessionCache(token, "profile");
+
       if (data.user) {
-        invalidateSessionCache(token, "profile");
         setProfile(data.user);
         onUserUpdated?.(data.user);
       }
