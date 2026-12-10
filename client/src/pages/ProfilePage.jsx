@@ -92,22 +92,6 @@ function ProfilePage({ token, onUserUpdated }) {
 
   useEffect(() => {
     loadProfile({ showLoading: true });
-
-    const refreshIfVisible = () => {
-      if (!document.hidden) {
-        loadProfile({ showLoading: false, force: true });
-      }
-    };
-
-    const interval = setInterval(refreshIfVisible, 60000);
-    document.addEventListener("visibilitychange", refreshIfVisible);
-    window.addEventListener("focus", refreshIfVisible);
-
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", refreshIfVisible);
-      window.removeEventListener("focus", refreshIfVisible);
-    };
   }, [loadProfile]);
 
   useEffect(() => {
