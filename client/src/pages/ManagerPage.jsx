@@ -225,6 +225,7 @@ function ManagerPage({ token, view = "overview" }) {
       }
 
       invalidateSessionCache(token, role === "reporter" ? "manager:reporters" : "manager:repairers");
+      invalidateSessionCache(token, "announcements:recipients");
       setMessage(data.message || `${role} authorization saved successfully.`);
 
       if (isReporter) {
@@ -287,6 +288,7 @@ function ManagerPage({ token, view = "overview" }) {
       }
 
       invalidateSessionCache(token, role === "reporter" ? "manager:reporters" : "manager:repairers");
+      invalidateSessionCache(token, "announcements:recipients");
       showToast(
         "success",
         record.name + "'s access " +
