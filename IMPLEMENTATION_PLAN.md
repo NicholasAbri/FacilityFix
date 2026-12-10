@@ -265,3 +265,10 @@ Both profile subphases have now been implemented on `facilityfix-development`; l
 6. Run the frontend build and backend syntax checks after pulling the branch.
 
 The implementation is not locally validated and must not be deployed until these steps and the end-to-end tests are complete.
+
+
+### Phase 4 profile usability enhancement
+
+- Add toast feedback to profile updates and email/photo requests for all three roles.
+- Provide a pre-upload square crop editor with drag-to-position, zoom and reset controls; upload the cropped output through the existing photo approval flow.
+- Verify the toast behavior, crop preview/export, and role-specific Manager-vs-approval photo behavior locally before deployment.
