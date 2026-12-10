@@ -7,7 +7,8 @@
     "test": "node --test",
     "dev": "nodemon server.js",
     "start": "node server.js",
-    "create-manager": "node scripts/createManager.js"
+    "create-manager": "node scripts/createManager.js",
+    "update-manager": "node scripts/updateManager.js"
   },
   "keywords": [],
   "author": "",
