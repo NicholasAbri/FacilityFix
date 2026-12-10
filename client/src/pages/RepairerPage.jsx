@@ -84,12 +84,18 @@ function RepairerPage({ token }) {
   useEffect(() => {
     loadAssignedJobs();
 
-    // Check periodically for new job assignments.
-    const interval = setInterval(() => {
-      loadAssignedJobs(false);
-    }, 15000);
+    // Check for new job assignments periodically while this tab is visible.
+    const refreshIfVisible = () => {
+      if (!document.hidden) loadAssignedJobs(false);
+    };
 
-    return () => clearInterval(interval);
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [loadAssignedJobs]);
 
   // Automatically scroll to and highlight an acknowledged job.
