@@ -79,7 +79,6 @@ function ProfilePage({ token, onUserUpdated }) {
 
       setProfile(data.user);
       setPendingPhotoRequest(data.pendingPhotoRequest || null);
-      invalidateSessionCache(token, "profile");
       setPendingEmailChange(data.pendingEmailChange || null);
       setName(data.user.name || "");
       setUsername(data.user.username || "");
@@ -109,10 +108,6 @@ function ProfilePage({ token, onUserUpdated }) {
       document.removeEventListener("visibilitychange", refreshIfVisible);
       window.removeEventListener("focus", refreshIfVisible);
     };
-  }, [loadProfile]);
-
-  useEffect(() => {
-    loadProfile();
   }, [loadProfile]);
 
   useEffect(() => {
@@ -348,6 +343,7 @@ function ProfilePage({ token, onUserUpdated }) {
         throw new Error(data.message || "Unable to request an email change.");
       }
 
+      invalidateSessionCache(token, "profile");
       setPendingEmailChange(data.pendingEmailChange || null);
       setNewEmail("");
       showToast("success", data.message || "Your email change request has been submitted.");
