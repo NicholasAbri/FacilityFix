@@ -3378,3 +3378,150 @@ footer {
   background: #ffe4e6;
   color: #881337;
 }
+
+
+/* Shared in-app yes/no confirmation modal */
+
+.app-confirmation-backdrop {
+  position: fixed;
+  z-index: 5000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgb(28 25 23 / 58%);
+  backdrop-filter: blur(4px);
+  animation: app-confirmation-fade-in 160ms ease-out;
+}
+
+.app-confirmation-modal {
+  width: min(100%, 460px);
+  padding: 28px;
+  border: 1px solid #e7e5e4;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 24%);
+  animation: app-confirmation-rise-in 180ms ease-out;
+}
+
+.app-confirmation-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  font-size: 23px;
+  font-weight: 850;
+}
+
+.app-confirmation-icon.danger {
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.app-confirmation-icon.primary {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.app-confirmation-modal h2 {
+  margin: 0 0 9px;
+  color: #1c1917;
+  font-size: 21px;
+  line-height: 1.35;
+}
+
+.app-confirmation-modal > p {
+  margin: 0;
+  color: #57534e;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.app-confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.app-confirmation-actions button {
+  min-height: 43px;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.app-confirmation-cancel {
+  border: 1px solid #d6d3d1;
+  background: #ffffff;
+  color: #44403c;
+}
+
+.app-confirmation-cancel:hover:not(:disabled) {
+  border-color: #a8a29e;
+  background: #f5f5f4;
+  color: #1c1917;
+}
+
+.app-confirmation-confirm.danger {
+  background: #be123c;
+  color: #ffffff;
+}
+
+.app-confirmation-confirm.danger:hover:not(:disabled) {
+  background: #9f1239;
+}
+
+.app-confirmation-confirm.primary {
+  background: #ea580c;
+  color: #ffffff;
+}
+
+.app-confirmation-confirm.primary:hover:not(:disabled) {
+  background: #c2410c;
+}
+
+.app-confirmation-actions button:focus-visible {
+  outline: 3px solid #fdba74;
+  outline-offset: 3px;
+}
+
+@keyframes app-confirmation-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes app-confirmation-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 520px) {
+  .app-confirmation-backdrop {
+    padding: 16px;
+  }
+
+  .app-confirmation-modal {
+    padding: 22px 19px;
+    border-radius: 15px;
+  }
+
+  .app-confirmation-actions {
+    flex-direction: column-reverse;
+  }
+
+  .app-confirmation-actions button {
+    width: 100%;
+  }
+}
