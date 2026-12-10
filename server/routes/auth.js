@@ -107,6 +107,13 @@ router.post("/reporter-requests", async (req, res) => {
       reporterAuthorization.registeredUser = user._id;
       await reporterAuthorization.save();
 
+      await createNotifications([user._id], {
+        category: "access",
+        title: "Welcome to FacilityFix",
+        message: "Your Reporter account is ready. You can use your FacilityFix workspace to submit and track maintenance reports.",
+        targetPath: "/report/overview",
+      });
+
       return res.status(201).json({
         message:
           "Your previously authorised Reporter account has been created. You can now log in.",
