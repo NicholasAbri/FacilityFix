@@ -1,5 +1,5 @@
 import { API_URLS } from "../config/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const API = API_URLS.base;
 
@@ -17,7 +17,8 @@ function ProfilePhotoRequestsPage({ token }) {
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState("");
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const loadRequests = useCallback(async () => {
     setLoading(true);
@@ -45,10 +46,21 @@ function ProfilePhotoRequestsPage({ token }) {
     loadRequests();
   }, [loadRequests]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  function showToast(type, text) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ type, text });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  }
+
   async function handleDecision(request, decision) {
     setWorkingId(request.id);
     setError("");
-    setMessage("");
 
     try {
       const response = await fetch(
@@ -68,10 +80,10 @@ function ProfilePhotoRequestsPage({ token }) {
         throw new Error(data.message || "Unable to review this request.");
       }
 
-      setMessage(data.message || "The request has been reviewed.");
+      showToast("success", data.message || "The request has been reviewed.");
       await loadRequests();
     } catch (err) {
-      setError(err.message || "Unable to review this request.");
+      showToast("error", err.message || "Unable to review this request.");
     } finally {
       setWorkingId("");
     }
@@ -99,7 +111,23 @@ function ProfilePhotoRequestsPage({ token }) {
       </section>
 
       {error && <p className="error-message" role="alert">{error}</p>}
-      {message && <p className="success-message" role="status">{message}</p>}
+      {toast && (
+        <div
+          className={`profile-toast ${toast.type}`}
+          role={toast.type === "error" ? "alert" : "status"}
+          aria-live={toast.type === "error" ? "assertive" : "polite"}
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            className="profile-toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <p className="empty-state">Loading profile photo requests...</p>
