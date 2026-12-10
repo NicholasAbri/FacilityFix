@@ -68,9 +68,17 @@ function ReporterAccessRequests({ token, onUpdated }) {
   useEffect(() => {
     loadRequests();
 
-    const interval = setInterval(() => loadRequests(false), 15000);
+    const refreshIfVisible = () => {
+      if (!document.hidden) loadRequests(false);
+    };
 
-    return () => clearInterval(interval);
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [loadRequests]);
 
   function requestDecision(request, action) {
