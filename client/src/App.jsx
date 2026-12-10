@@ -393,6 +393,7 @@ function App() {
   });
 
   const [ticketCount, setTicketCount] = useState(null);
+  const [logoutWarning, setLogoutWarning] = useState("");
   const { token, user } = session;
 
   const refreshTicketCount = useCallback(async () => {
@@ -425,14 +426,39 @@ function App() {
   function handleLogin(newToken, newUser) {
     sessionStorage.setItem("facilityfix_token", newToken);
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
+    setLogoutWarning("");
     setSession({ token: newToken, user: newUser });
   }
 
-  function handleLogout() {
-    sessionStorage.removeItem("facilityfix_token");
-    sessionStorage.removeItem("facilityfix_user");
-    setSession({ token: null, user: null });
-    setTicketCount(null);
+  async function handleLogout() {
+    let revocationFailed = false;
+
+    try {
+      const response = await fetch(`${API_URLS.auth}/logout`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        revocationFailed = true;
+      }
+    } catch {
+      revocationFailed = true;
+    } finally {
+      // Always end the local session, even if the network is unavailable.
+      sessionStorage.removeItem("facilityfix_token");
+      sessionStorage.removeItem("facilityfix_user");
+      setSession({ token: null, user: null });
+      setTicketCount(null);
+
+      setLogoutWarning(
+        revocationFailed
+          ? "You have been signed out on this device, but the server could not confirm session revocation. Your previous token may remain valid until it expires."
+          : "",
+      );
+    }
   }
 
   const routes = (
@@ -598,6 +624,12 @@ function App() {
 
   return (
     <div className={user ? "app app-authenticated" : "app app-public"}>
+      {!user && logoutWarning && (
+        <p className="error-message" role="alert">
+          {logoutWarning}
+        </p>
+      )}
+
       {user ? (
         <DashboardShell
           user={user}
