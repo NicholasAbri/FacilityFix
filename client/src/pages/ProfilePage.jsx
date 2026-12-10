@@ -33,9 +33,9 @@ function ProfilePage({ token, onUserUpdated }) {
   const [profile, setProfile] = useState(cachedProfile?.user || null);
   const [pendingPhotoRequest, setPendingPhotoRequest] = useState(cachedProfile?.pendingPhotoRequest || null);
   const [pendingEmailChange, setPendingEmailChange] = useState(cachedProfile?.pendingEmailChange || null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(cachedProfile?.user?.name || "");
   const [newEmail, setNewEmail] = useState("");
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(cachedProfile?.user?.username || "");
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [imageDimensions, setImageDimensions] = useState(null);
