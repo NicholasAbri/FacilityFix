@@ -481,6 +481,35 @@ function App() {
     setSession(nextSession);
   }, []);
 
+  const refreshCurrentUser = useCallback(async () => {
+    if (!token) return;
+
+    try {
+      const response = await fetch(`${API_URLS.auth}/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      if (data.user) {
+        handleUserUpdated(data.user);
+      }
+    } catch {
+      // Keep the last known profile visible if a refresh is temporarily unavailable.
+    }
+  }, [token, handleUserUpdated]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+
+    refreshCurrentUser();
+    const interval = setInterval(refreshCurrentUser, 60000);
+
+    return () => clearInterval(interval);
+  }, [token, refreshCurrentUser]);
+
   async function handleLogout() {
     let revocationFailed = false;
 
