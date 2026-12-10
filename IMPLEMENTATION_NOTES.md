@@ -97,3 +97,14 @@ The root `README.md` is behind the code. It still describes repairer assignment,
 - Use local development configuration and test accounts for destructive workflow tests.
 - Do not commit secrets or `.env` files.
 - Do not push, merge or deploy without explicit developer approval.
+
+## Ticket image zoom implementation
+
+Implemented on `facilityfix-development` using shared component `client/src/components/ImagePreviewModal.jsx`.
+
+- Replaced duplicated full-size photo preview markup in `ManagerPage.jsx`, `TicketsPage.jsx`, `RepairerPage.jsx` and `RepairerHistoryPage.jsx` with the shared component.
+- Added styles in `client/src/App.css`.
+- Controls: zoom out/in in 25% increments, bounded from 50% to 300%, current zoom percentage, and Reset to 100%.
+- The image viewport scrolls when an image is enlarged; controls wrap on narrow screens.
+- Reporter new-ticket submission has no full-size ticket-photo modal; the reusable component is used on pages that open existing ticket photos.
+- Local build, lint and interactive browser checks are still pending after this change.
