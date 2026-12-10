@@ -42,6 +42,7 @@ function ProfilePage({ token, onUserUpdated }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [deletingPhoto, setDeletingPhoto] = useState(false);
   const [requestingEmail, setRequestingEmail] = useState(false);
   const [error, setError] = useState("");
   const cropImageRef = useRef(null);
@@ -371,6 +372,39 @@ function ProfilePage({ token, onUserUpdated }) {
     }
   }
 
+  async function handleRemovePhoto() {
+    if (!activePhoto || deletingPhoto) return;
+
+    const confirmed = window.confirm(
+      "Remove your current profile photo? Your account will return to its initials avatar.",
+    );
+
+    if (!confirmed) return;
+
+    setError("");
+    setDeletingPhoto(true);
+
+    try {
+      const response = await fetch(`${API}/profile/photo`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to remove your profile photo.");
+      }
+
+      setProfile(data.user);
+      onUserUpdated?.(data.user);
+      showToast("success", data.message || "Your profile photo has been removed.");
+    } catch (err) {
+      showToast("error", err.message || "Unable to remove your profile photo.");
+    } finally {
+      setDeletingPhoto(false);
+    }
+  }
+
   if (loading) {
     return <p className="empty-state">Loading your profile...</p>;
   }
@@ -587,6 +621,17 @@ function ProfilePage({ token, onUserUpdated }) {
               </p>
             </div>
           </div>
+
+          {activePhoto && (
+            <button
+              type="button"
+              className="profile-photo-remove-button"
+              onClick={handleRemovePhoto}
+              disabled={deletingPhoto || uploading}
+            >
+              {deletingPhoto ? "Removing photo..." : "Remove current photo"}
+            </button>
+          )}
 
           {pendingPhotoRequest && (
             <div className="profile-pending-photo" role="status">
