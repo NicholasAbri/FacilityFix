@@ -126,3 +126,35 @@ Implemented on `facilityfix-development`.
 - Added clearer metadata panel spacing, stronger text contrast and a larger timestamp style in `App.css`.
 - At narrow mobile widths, metadata rows stack vertically to avoid cramped content.
 - Local browser verification is pending after pulling the latest development branch.
+
+
+## Reporter request status implementation — Phase 2
+
+Implemented on `facilityfix-development`; local verification remains pending.
+
+### Frontend
+
+- Added `client/src/pages/RequestStatusPage.jsx` at the public route `/request-status`.
+- The user supplies the same email and password used for the Reporter access request.
+- The page displays Pending, Approved or Rejected, plus submitted/reviewed dates when available.
+- Approved requests display a Proceed to login link.
+- Added links to the status page from Reporter registration and login.
+- A new ordinary Reporter request links to the status page after submission. Existing immediate-registration and Repairer registration paths continue to link to login.
+
+### Backend and credential handling
+
+- Added `POST /api/auth/reporter-request-status` in `server/routes/auth.js`.
+- The endpoint normalizes the email, validates the password input, and checks the newest request for that email.
+- Pending/rejected requests are verified against the request's stored bcrypt hash.
+- The manager approval handler removes the request's password hash after creating the Reporter account. For an approved request, the status endpoint therefore verifies the supplied password against the associated Reporter User's current password hash.
+- The endpoint returns only the status and request timestamps. It does not return the request name, email, password hash or other account data.
+- Incorrect credentials and a missing request receive the same generic verification response.
+- Added the status endpoint to the existing registration rate limiter in `server/server.js`.
+
+### Verification still required
+
+- Run the frontend production build.
+- Run backend syntax checks.
+- Test pending, wrong-password, approved and rejected outcomes with test-only accounts.
+- Confirm the existing manager approval/rejection queue remains functional.
+- Do not test with real users or production data, and do not deploy this branch yet.
