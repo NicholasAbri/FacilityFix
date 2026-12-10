@@ -4329,3 +4329,16 @@ footer {
   color: #fecdd3;
   box-shadow: none;
 }
+
+
+:root[data-theme="dark"] .profile-toast.success {
+  border-color: #28543a;
+  background: #17291f;
+  color: #bbf7d0;
+}
+
+:root[data-theme="dark"] .profile-toast.error {
+  border-color: #63303a;
+  background: #2c1b20;
+  color: #fecdd3;
+}
