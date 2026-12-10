@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
+import ConfirmationModal from "../components/ConfirmationModal";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
@@ -48,6 +49,7 @@ function ManagerPage({ token, view = "overview" }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
+  const [accessConfirmation, setAccessConfirmation] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -203,17 +205,15 @@ function ManagerPage({ token, view = "overview" }) {
     }
   }
 
-  async function handleAccessChange(record, role) {
+  function requestAccessChange(record, role) {
     const action = record.isActive ? "revoke" : "reactivate";
+    setAccessConfirmation({ record, role, action });
+  }
 
-    const confirmed = window.confirm(
-      record.isActive
-        ? `Revoke access for ${record.name}?`
-        : `Reactivate access for ${record.name}?`,
-    );
+  async function confirmAccessChange() {
+    if (!accessConfirmation) return;
 
-    if (!confirmed) return;
-
+    const { record, role, action } = accessConfirmation;
     const key = `${role}-${record.id}`;
 
     setUpdatingId(key);
@@ -259,6 +259,7 @@ function ManagerPage({ token, view = "overview" }) {
       setError(err.message || "Could not update access.");
     } finally {
       setUpdatingId(null);
+      setAccessConfirmation(null);
     }
   }
 
@@ -904,7 +905,7 @@ function ManagerPage({ token, view = "overview" }) {
                     reporter.isActive ? "revoke-button" : "reactivate-button"
                   }
                   disabled={updatingId === `reporter-${reporter.id}`}
-                  onClick={() => handleAccessChange(reporter, "reporter")}
+                  onClick={() => requestAccessChange(reporter, "reporter")}
                 >
                   {updatingId === `reporter-${reporter.id}`
                     ? "Updating..."
@@ -1023,7 +1024,7 @@ function ManagerPage({ token, view = "overview" }) {
                     repairer.isActive ? "revoke-button" : "reactivate-button"
                   }
                   disabled={updatingId === `repairer-${repairer.id}`}
-                  onClick={() => handleAccessChange(repairer, "repairer")}
+                  onClick={() => requestAccessChange(repairer, "repairer")}
                 >
                   {updatingId === `repairer-${repairer.id}`
                     ? "Updating..."
@@ -1283,6 +1284,26 @@ function ManagerPage({ token, view = "overview" }) {
           </div>
         </div>
       )}
+
+      <ConfirmationModal
+        open={Boolean(accessConfirmation)}
+        title={
+          accessConfirmation?.action === "revoke"
+            ? `Revoke ${accessConfirmation.record.name}'s access?`
+            : `Reactivate ${accessConfirmation?.record.name || "this user's"} access?`
+        }
+        description={
+          accessConfirmation?.action === "revoke"
+            ? `This will prevent ${accessConfirmation.record.name} from signing in to FacilityFix until access is restored.`
+            : `This will restore ${accessConfirmation?.record.name || "the user"}'s authorization to use FacilityFix.`
+        }
+        confirmLabel={accessConfirmation?.action === "revoke" ? "Yes, revoke access" : "Yes, reactivate"}
+        cancelLabel="No, cancel"
+        onConfirm={confirmAccessChange}
+        onCancel={() => setAccessConfirmation(null)}
+        isLoading={Boolean(updatingId)}
+        variant={accessConfirmation?.action === "revoke" ? "danger" : "primary"}
+      />
 
       <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </div>
