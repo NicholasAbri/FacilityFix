@@ -651,11 +651,17 @@ function ManagerPage({ token, view = "overview" }) {
               )}
 
               <div className="ticket-details">
-                <span>Urgency: {displayUrgency(ticket.urgency)}</span>
-                <span>Priority: {ticket.priority || "Not assigned"}</span>
+                <div className="ticket-detail-row">
+                  <strong>Urgency</strong>
+                  <span>{displayUrgency(ticket.urgency)}</span>
+                </div>
+                <div className="ticket-detail-row">
+                  <strong>Priority</strong>
+                  <span>{ticket.priority || "Not assigned"}</span>
+                </div>
               </div>
 
-              <small>
+              <small className="ticket-timestamp">
                 Submitted: {new Date(ticket.createdAt).toLocaleString()}
               </small>
 
