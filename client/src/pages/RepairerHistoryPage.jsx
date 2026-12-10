@@ -338,7 +338,7 @@ function RepairerHistoryPage({ token }) {
                     </div>
                   )}
 
-                  <small>
+                  <small className="ticket-timestamp">
                     Last updated:{" "}
                     {new Date(
                       ticket.updatedAt || ticket.createdAt,
