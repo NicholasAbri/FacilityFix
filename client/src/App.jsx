@@ -48,6 +48,10 @@ function roleLabel(role) {
   return labels[role] || "User";
 }
 
+function accountSubtitle(user) {
+  return user.username ? `@${user.username}` : roleLabel(user.role);
+}
+
 function pageTitle(pathname) {
   const titles = {
     "/manager/overview": "Overview",
@@ -293,11 +297,7 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
           </div>
           <div className="sidebar-user-info">
             <strong>{user.name || "User"}</strong>
-            <span>
-              {user.username
-                ? `@${user.username} · ${roleLabel(user.role)}`
-                : roleLabel(user.role)}
-            </span>
+            <span>{accountSubtitle(user)}</span>
           </div>
         </div>
 
@@ -355,11 +355,7 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
             </div>
             <div>
               <strong>{user.name || "User"}</strong>
-              <span>
-                {user.username
-                  ? `@${user.username} · ${roleLabel(user.role)}`
-                  : roleLabel(user.role)}
-              </span>
+              <span>{accountSubtitle(user)}</span>
             </div>
           </div>
         </header>
