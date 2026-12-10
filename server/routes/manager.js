@@ -6,6 +6,7 @@ const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const User = require("../models/User");
 const ProfilePhotoRequest = require("../models/ProfilePhotoRequest");
+const { createNotifications } = require("../services/notifications");
 const EmailChangeRequest = require("../models/EmailChangeRequest");
 const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
 const {
@@ -460,6 +461,13 @@ router.patch("/email-change-requests/:id", async (req, res) => {
       request.reviewedAt = new Date();
       await request.save();
 
+      await createNotifications([repairer._id], {
+        category: "email",
+        title: "Email change request rejected",
+        message: "The Facility Manager did not approve your requested email change. Your current email address remains active.",
+        targetPath: "/profile",
+      });
+
       return res.json({
         message: "The Repairer's email change request has been rejected.",
       });
@@ -510,6 +518,13 @@ router.patch("/email-change-requests/:id", async (req, res) => {
           "The verification email could not be sent. The request remains pending for approval.",
       });
     }
+
+    await createNotifications([repairer._id], {
+      category: "email",
+      title: "Email change request approved",
+      message: "The Facility Manager approved your new email address. Check that inbox for the verification link; your current email remains active until verification is completed.",
+      targetPath: "/profile",
+    });
 
     return res.json({
       message:
@@ -637,6 +652,17 @@ router.patch("/profile-photo-requests/:id", async (req, res) => {
     } else {
       await removeProfilePhoto(photoRequest.photoPublicId);
     }
+
+    await createNotifications([account._id], {
+      category: "profile",
+      title: decision === "approve"
+        ? "Profile photo approved"
+        : "Profile photo request not approved",
+      message: decision === "approve"
+        ? "The Facility Manager approved your new profile photo. It is now active on your FacilityFix account."
+        : "The Facility Manager did not approve your requested profile photo. Your existing profile photo remains active.",
+      targetPath: "/profile",
+    });
 
     return res.json({
       message:
