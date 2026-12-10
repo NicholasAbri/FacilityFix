@@ -1,4 +1,5 @@
 import { API_URLS } from "../config/api";
+import ConfirmationModal from "../components/ConfirmationModal";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const API = API_URLS.base;
@@ -43,6 +44,7 @@ function ProfilePage({ token, onUserUpdated }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
+  const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [requestingEmail, setRequestingEmail] = useState(false);
   const [error, setError] = useState("");
   const cropImageRef = useRef(null);
@@ -375,12 +377,6 @@ function ProfilePage({ token, onUserUpdated }) {
   async function handleRemovePhoto() {
     if (!activePhoto || deletingPhoto) return;
 
-    const confirmed = window.confirm(
-      "Remove your current profile photo? Your account will return to its initials avatar.",
-    );
-
-    if (!confirmed) return;
-
     setError("");
     setDeletingPhoto(true);
 
@@ -397,6 +393,7 @@ function ProfilePage({ token, onUserUpdated }) {
 
       setProfile(data.user);
       onUserUpdated?.(data.user);
+      setConfirmRemovePhoto(false);
       showToast("success", data.message || "Your profile photo has been removed.");
     } catch (err) {
       showToast("error", err.message || "Unable to remove your profile photo.");
@@ -626,7 +623,7 @@ function ProfilePage({ token, onUserUpdated }) {
             <button
               type="button"
               className="profile-photo-remove-button"
-              onClick={handleRemovePhoto}
+              onClick={() => setConfirmRemovePhoto(true)}
               disabled={deletingPhoto || uploading}
             >
               {deletingPhoto ? "Removing photo..." : "Remove current photo"}
@@ -730,6 +727,18 @@ function ProfilePage({ token, onUserUpdated }) {
           </form>
         </section>
       </div>
+
+      <ConfirmationModal
+        open={confirmRemovePhoto}
+        title="Remove your profile photo?"
+        description="Your current photo will be removed and your initials avatar will appear instead. This does not cancel any photo replacement request waiting for Manager approval."
+        confirmLabel="Yes, remove photo"
+        cancelLabel="No, keep photo"
+        onConfirm={handleRemovePhoto}
+        onCancel={() => setConfirmRemovePhoto(false)}
+        isLoading={deletingPhoto}
+        variant="danger"
+      />
     </div>
   );
 }
