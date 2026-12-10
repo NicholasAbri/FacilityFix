@@ -228,3 +228,12 @@ Added on `facilityfix-development`; local build and interaction testing for this
 
 
 - Added a signed-in user's `DELETE /api/profile/photo` action. Manager, Reporter and Repairer can remove their own active profile photo; this clears the active photo fields and attempts to remove the associated Cloudinary asset. A pending replacement request is not cancelled.
+
+
+## Confirmation modal cleanup
+
+Added to `facilityfix-development`; frontend build and interaction testing pending.
+
+- Added a reusable, accessible, centered Yes/No confirmation modal with overlay, Escape-to-cancel behavior, disabled controls while an action is processing, and mobile-friendly layout.
+- Replaced browser-native confirmation prompts for profile-photo removal, Manager Reporter/Repairer access revoke/reactivation, and Manager approval/rejection of Reporter access requests.
+- No `window.confirm`, `window.prompt`, or `window.alert` remains in those checked flows.
