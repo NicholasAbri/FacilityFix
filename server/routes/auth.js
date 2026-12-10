@@ -157,6 +157,93 @@ router.post("/reporter-requests", async (req, res) => {
 });
 
 // ========================================
+ // REPORTER: CHECK ACCESS-REQUEST STATUS
+ // ========================================
+
+router.post("/reporter-request-status", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = body.password;
+
+    if (
+      !email ||
+      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+      typeof password !== "string" ||
+      password.length < 8 ||
+      Buffer.byteLength(password, "utf8") > 72
+    ) {
+      return res.status(400).json({
+        message: "Enter the email and password used for your access request.",
+      });
+    }
+
+    // Approved requests no longer retain their request password hash.
+    // Verify approved applicants against the account created by approval.
+    const approvedRequest = await ReporterAccessRequest.findOne({
+      email,
+      status: "approved",
+    }).sort({ createdAt: -1 });
+
+    if (approvedRequest) {
+      const user = await User.findOne({
+        email,
+        role: "reporter",
+      }).select("+passwordHash");
+
+      const passwordMatches =
+        user?.passwordHash &&
+        (await bcrypt.compare(password, user.passwordHash));
+
+      if (!passwordMatches) {
+        return res.status(401).json({
+          message:
+            "We could not verify a matching request with those details. Check your email and password and try again.",
+        });
+      }
+
+      return res.json({
+        status: "approved",
+        createdAt: approvedRequest.createdAt,
+        reviewedAt: approvedRequest.reviewedAt,
+      });
+    }
+
+    // Pending and rejected requests keep their original password hash.
+    const request = await ReporterAccessRequest.findOne({
+      email,
+      status: { $in: ["pending", "rejected"] },
+    })
+      .sort({ createdAt: -1 })
+      .select("+passwordHash");
+
+    const passwordMatches =
+      request?.passwordHash &&
+      (await bcrypt.compare(password, request.passwordHash));
+
+    if (!passwordMatches) {
+      return res.status(401).json({
+        message:
+          "We could not verify a matching request with those details. Check your email and password and try again.",
+      });
+    }
+
+    return res.json({
+      status: request.status,
+      createdAt: request.createdAt,
+      reviewedAt: request.reviewedAt,
+    });
+  } catch (error) {
+    console.error("Checking reporter access status failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to check your access-request status right now.",
+    });
+  }
+});
+
+// ========================================
 // REGISTER AN AUTHORIZED REPORTER OR REPAIRER
 // ========================================
 
