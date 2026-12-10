@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import { useCallback, useEffect, useState } from "react";
+import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
 
 const API_URL = API_URLS.tickets;
@@ -15,8 +16,9 @@ function displayUrgency(urgency) {
 }
 
 function RepairerPage({ token }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = "tickets:repairer";
+  const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [updatingTicketId, setUpdatingTicketId] = useState(null);
@@ -33,22 +35,29 @@ function RepairerPage({ token }) {
   });
 
   const loadAssignedJobs = useCallback(
-    async (showLoading = true) => {
-      if (showLoading) setLoading(true);
+    async ({ showLoading = true, force = false } = {}) => {
+      const hasCachedData = Boolean(getSessionCache(token, cacheKey));
+      if (showLoading && !hasCachedData) setLoading(true);
       setError("");
 
       try {
-        const response = await fetch(API_URL, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const assignedTickets = await fetchSessionCache(
+          token,
+          cacheKey,
+          async () => {
+            const response = await fetch(API_URL, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            const data = await response.json();
 
-        const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Unable to retrieve assigned jobs.");
+            }
 
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to retrieve assigned jobs.");
-        }
-
-        const assignedTickets = Array.isArray(data) ? data : [];
+            return Array.isArray(data) ? data : [];
+          },
+          { force },
+        );
 
         setTickets(assignedTickets);
 
@@ -77,16 +86,17 @@ function RepairerPage({ token }) {
         if (showLoading) setLoading(false);
       }
     },
-    [token],
+    [token, cacheKey],
   );
 
-  // Load jobs when the Repairer workspace opens.
+  // Reuse valid assigned-job data on return visits and refresh in the background.
   useEffect(() => {
-    loadAssignedJobs();
+    loadAssignedJobs({ showLoading: true });
 
-    // Check for new job assignments periodically while this tab is visible.
     const refreshIfVisible = () => {
-      if (!document.hidden) loadAssignedJobs(false);
+      if (!document.hidden) {
+        loadAssignedJobs({ showLoading: false, force: true });
+      }
     };
 
     const interval = setInterval(refreshIfVisible, 60000);
@@ -164,7 +174,7 @@ function RepairerPage({ token }) {
       setAssignmentNotification(null);
 
       // Refresh the assigned jobs.
-      await loadAssignedJobs(false);
+      await loadAssignedJobs({ showLoading: false, force: true });
 
       // Trigger the scroll and highlight after the job list updates.
       setHighlightRequest((previous) => ({
@@ -214,7 +224,7 @@ function RepairerPage({ token }) {
       setSuccess(
         `${ticket.ticketNumber} successfully moved to ${targetStatus}.`,
       );
-      await loadAssignedJobs(false);
+      await loadAssignedJobs({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update this job.");
     } finally {
@@ -348,7 +358,7 @@ function RepairerPage({ token }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={loadAssignedJobs}
+          onClick={() => loadAssignedJobs({ force: true })
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh Jobs"}
