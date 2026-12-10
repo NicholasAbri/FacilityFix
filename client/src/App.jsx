@@ -21,6 +21,8 @@ import ProfilePage from "./pages/ProfilePage";
 import ProfilePhotoRequestsPage from "./pages/ProfilePhotoRequestsPage";
 import EmailChangeRequestsPage from "./pages/EmailChangeRequestsPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
+import InboxPage from "./pages/InboxPage";
+import AnnouncementsPage from "./pages/AnnouncementsPage";
 
 import "./App.css";
 
@@ -61,6 +63,8 @@ function pageTitle(pathname) {
     "/manager/repairers": "Repairer Management",
     "/manager/profile-photo-requests": "Profile Photo Requests",
     "/manager/email-change-requests": "Repairer Email Requests",
+    "/manager/announcements": "Announcements",
+    "/inbox": "Inbox",
     "/profile": "My Profile",
     "/verify-email": "Verify Email",
     "/report/overview": "Overview",
@@ -74,7 +78,7 @@ function pageTitle(pathname) {
   return titles[pathname] || "Workspace";
 }
 
-function getNavigation(role, ticketCount) {
+function getNavigation(role, ticketCount, unreadCount) {
   if (role === "manager") {
     return [
       { label: "Overview", to: "/manager/overview", icon: "⌂" },
@@ -84,6 +88,13 @@ function getNavigation(role, ticketCount) {
       { label: "Repairers", to: "/manager/repairers", icon: "⚒" },
       { label: "Photo Requests", to: "/manager/profile-photo-requests", icon: "▧" },
       { label: "Email Requests", to: "/manager/email-change-requests", icon: "✉" },
+      {
+        label: "Inbox",
+        to: "/inbox",
+        icon: "▣",
+        count: unreadCount > 0 ? unreadCount : null,
+      },
+      { label: "Announcements", to: "/manager/announcements", icon: "◉" },
       { label: "My Profile", to: "/profile", icon: "♙" },
     ];
   }
@@ -98,6 +109,12 @@ function getNavigation(role, ticketCount) {
         icon: "▤",
         count: ticketCount,
       },
+      {
+        label: "Inbox",
+        to: "/inbox",
+        icon: "▣",
+        count: unreadCount > 0 ? unreadCount : null,
+      },
       { label: "My Profile", to: "/profile", icon: "♙" },
     ];
   }
@@ -107,6 +124,12 @@ function getNavigation(role, ticketCount) {
       { label: "Overview", to: "/repairer/overview", icon: "⌂" },
       { label: "Assigned Jobs", to: "/repairer/jobs", icon: "⚒" },
       { label: "Work History", to: "/repairer/history", icon: "◷" },
+      {
+        label: "Inbox",
+        to: "/inbox",
+        icon: "▣",
+        count: unreadCount > 0 ? unreadCount : null,
+      },
       { label: "My Profile", to: "/profile", icon: "♙" },
     ];
   }
@@ -160,9 +183,9 @@ function SidebarIcon() {
   );
 }
 
-function DashboardShell({ user, ticketCount, onLogout, children }) {
+function DashboardShell({ user, ticketCount, unreadCount, onLogout, children }) {
   const location = useLocation();
-  const navigation = getNavigation(user.role, ticketCount);
+  const navigation = getNavigation(user.role, ticketCount, unreadCount);
   const title = pageTitle(location.pathname);
 
   // pinned = the person clicked to keep the menu open.
@@ -418,6 +441,7 @@ function App() {
   });
 
   const [ticketCount, setTicketCount] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
   const { token, user } = session;
   const sessionRef = useRef(session);
@@ -449,6 +473,50 @@ function App() {
   useEffect(() => {
     refreshTicketCount();
   }, [refreshTicketCount]);
+
+  const refreshUnreadCount = useCallback(async () => {
+    if (!token) {
+      setUnreadCount(0);
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URLS.base}/notifications?filter=all&limit=1`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+      setUnreadCount(Number(data.unreadCount) || 0);
+    } catch {
+      // Keep the last known unread count if the Inbox is temporarily unavailable.
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) {
+      setUnreadCount(0);
+      return undefined;
+    }
+
+    refreshUnreadCount();
+
+    const interval = setInterval(refreshUnreadCount, 30000);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refreshUnreadCount();
+    };
+
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [token, refreshUnreadCount]);
 
   function handleLogin(newToken, newUser) {
     const nextSession = { token: newToken, user: newUser };
@@ -530,6 +598,7 @@ function App() {
       sessionRef.current = signedOutSession;
       setSession(signedOutSession);
       setTicketCount(null);
+      setUnreadCount(0);
 
       setLogoutWarning(
         revocationFailed
@@ -651,6 +720,27 @@ function App() {
       />
 
       <Route
+        path="/inbox"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <InboxPage token={token} onUnreadCountChange={setUnreadCount} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/manager/announcements"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <AnnouncementsPage token={token} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
         path="/profile"
         element={
           <RequireAuth
@@ -749,6 +839,7 @@ function App() {
         <DashboardShell
           user={user}
           ticketCount={ticketCount}
+          unreadCount={unreadCount}
           onLogout={handleLogout}
         >
           {routes}
