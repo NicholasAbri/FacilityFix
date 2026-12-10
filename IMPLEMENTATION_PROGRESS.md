@@ -291,3 +291,15 @@ Implemented on `facilityfix-development`.
 7. Reject a test profile-photo request and confirm the message appears as a top-right toast and disappears automatically.
 
 No production branch, deployment or environment configuration was changed.
+
+
+## Manager access-change toast feedback
+
+Implemented on `facilityfix-development`; local browser verification pending.
+
+- Successful Reporter or Repairer access revocation/reactivation now displays the shared top-right success toast.
+- Failed access-change requests display the shared top-right error toast.
+- Toasts auto-dismiss after four seconds and can be manually dismissed.
+- Toast state is cleared on ManagerPage unmount and any existing timeout is cancelled before another toast is shown.
+- Added matching dark-mode toast colours.
+- Existing access confirmation modal and backend authorization requests are unchanged.
