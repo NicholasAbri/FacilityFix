@@ -45,7 +45,7 @@ const ticketSchema = new mongoose.Schema(
       default: "",
     },
 
-    // Repairer notification tracking.
+    // Repairer assignment acknowledgement tracking.
     assignmentNotificationPending: {
       type: Boolean,
       default: false,
@@ -57,6 +57,27 @@ const ticketSchema = new mongoose.Schema(
     },
 
     assignmentNotificationAcknowledgedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Transactional email delivery tracking.
+    submissionEmailSentAt: {
+      type: Date,
+      default: null,
+    },
+
+    assignmentEmailSentAt: {
+      type: Date,
+      default: null,
+    },
+
+    resolvedAt: {
+      type: Date,
+      default: null,
+    },
+
+    resolutionEmailSentAt: {
       type: Date,
       default: null,
     },
