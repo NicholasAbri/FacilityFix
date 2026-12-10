@@ -82,3 +82,20 @@ Phase 0 documentation branch integration: **complete**.
 - Added zoom in/out controls, zoom percentage, reset, and responsive scrollable image viewport.
 - Added styling to `client/src/App.css`.
 - This feature is implemented in the remote development branch; local pull and browser testing are pending.
+
+## Phase 1 — ticket card readability
+
+- Updated ticket metadata markup and timestamp presentation across Manager, Reporter and Repairer ticket views.
+- Improved label/value hierarchy, contrast, spacing and responsive stacking.
+- Remote implementation is on `facilityfix-development`.
+- Local build, lint and role-by-role visual verification of this readability update are pending.
+
+## Baseline verification updates
+
+- User confirmed manager can open All Tickets, view existing tickets and open ticket photographs.
+- User confirmed the new zoom controls work locally in the ticket photo preview.
+- Local backend started successfully, connected to MongoDB, and `/health` returned `{ status: "ok" }`.
+- Local Vite frontend opened and manager login/dashboard worked.
+- Frontend production build passed before the image zoom and ticket readability changes.
+- Backend `node --check` syntax check passed.
+- Frontend lint still reports five `react-hooks/set-state-in-effect` errors that need deliberate review; the rule has not been suppressed.
