@@ -5,7 +5,7 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 
 async function main() {
-  const name = process.env.INITIAL_MANAGER_NAME;
+  const name = process.env.INITIAL_MANAGER_NAME?.trim();
   const email = process.env.INITIAL_MANAGER_EMAIL?.trim().toLowerCase();
   const password = process.env.INITIAL_MANAGER_PASSWORD;
 
@@ -17,11 +17,18 @@ async function main() {
     password.length < 12
   ) {
     throw new Error(
-      "Set the manager name, email, and password (at least 12 characters) in .env.",
+      "Set MONGODB_URI, INITIAL_MANAGER_NAME, INITIAL_MANAGER_EMAIL and INITIAL_MANAGER_PASSWORD (at least 12 characters) in .env.",
     );
   }
 
-  await mongoose.connect(process.env.MONGODB_URI);
+  // An explicit database override takes precedence over the database in the URI.
+  const mongoOptions = process.env.MONGODB_DB_NAME?.trim()
+    ? { dbName: process.env.MONGODB_DB_NAME.trim() }
+    : {};
+
+  await mongoose.connect(process.env.MONGODB_URI, mongoOptions);
+
+  console.log("Connected to database:", mongoose.connection.name);
 
   const existing = await User.findOne({ email });
 
