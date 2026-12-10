@@ -1,6 +1,6 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
-import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
 const API_URL = API_URLS.tickets;
@@ -242,6 +242,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         `${ticket.ticketNumber} successfully moved to ${targetStatus}.`,
       );
 
+      invalidateSessionCache(token, cacheKey);
       await loadTickets({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update ticket status.");
@@ -295,6 +296,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       setEditingTicket(null);
       setSuccess(`${data.ticket.ticketNumber} was updated successfully.`);
 
+      invalidateSessionCache(token, cacheKey);
       await loadTickets({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update ticket.");
