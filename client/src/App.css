@@ -1,6 +1,6 @@
-/* =========================
+/* ========================================
    1. Global styles
-========================= */
+======================================== */
 
 * {
   box-sizing: border-box;
@@ -20,10 +20,10 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  font-size: 16px;
-  line-height: 1.6;
   color: #1c1917;
   background: #f5f5f4;
+  font-size: 16px;
+  line-height: 1.6;
 }
 
 button,
@@ -79,12 +79,12 @@ h3 {
   font-weight: 700;
 }
 
-/* =========================
-   2. Main layout
-========================= */
+/* ========================================
+   2. Main layout and header
+======================================== */
 
 .app {
-  width: min(100% - 40px, 1000px);
+  width: min(calc(100% - 40px), 1000px);
   margin: 0 auto;
   padding: 48px 0;
 }
@@ -94,7 +94,7 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 32px;
+  margin-bottom: 28px;
 }
 
 .eyebrow {
@@ -130,9 +130,92 @@ h3 {
   font-weight: 700;
 }
 
-/* =========================
-   3. Sections and forms
-========================= */
+/* ========================================
+   3. Navigation
+======================================== */
+
+.top-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid #e7e5e4;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-bottom: 3px solid transparent;
+  color: #57534e;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.nav-link:hover {
+  color: #9a3412;
+}
+
+.nav-link.active {
+  border-bottom-color: #c2410c;
+  color: #9a3412;
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid #c2410c;
+  outline-offset: 2px;
+}
+
+/* ========================================
+   4. Session bar and authentication
+======================================== */
+
+.session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #44403c;
+  font-size: 0.9rem;
+}
+
+.auth-section {
+  max-width: 600px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.auth-footer {
+  margin-top: 22px;
+  margin-bottom: 0;
+  color: #57534e;
+  font-size: 0.95rem;
+}
+
+.text-link {
+  color: #9a3412;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-link:hover {
+  color: #7c2d12;
+}
+
+/* ========================================
+   5. Sections and forms
+======================================== */
 
 .form-section,
 .dashboard {
@@ -171,8 +254,8 @@ select {
   font-size: 1rem;
   line-height: 1.5;
   transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 input::placeholder,
@@ -197,9 +280,9 @@ form button {
   margin-top: 14px;
 }
 
-/* =========================
-   4. Buttons
-========================= */
+/* ========================================
+   6. Buttons
+======================================== */
 
 button {
   min-height: 44px;
@@ -211,8 +294,8 @@ button {
   font-size: 0.95rem;
   font-weight: 700;
   transition:
-    background 0.2s,
-    transform 0.2s;
+    background 0.2s ease,
+    transform 0.2s ease;
 }
 
 button:hover:not(:disabled) {
@@ -224,18 +307,34 @@ button:focus-visible {
   outline-offset: 3px;
 }
 
-.refresh-button {
+.refresh-button,
+.logout-button {
   flex-shrink: 0;
   background: #292524;
 }
 
-.refresh-button:hover:not(:disabled) {
+.refresh-button:hover:not(:disabled),
+.logout-button:hover:not(:disabled) {
   background: #44403c;
 }
 
-/* =========================
-   5. Dashboard
-========================= */
+.logout-button {
+  min-height: 38px;
+  padding: 8px 14px;
+}
+
+.revoke-button {
+  flex-shrink: 0;
+  background: #991b1b;
+}
+
+.revoke-button:hover:not(:disabled) {
+  background: #7f1d1d;
+}
+
+/* ========================================
+   7. Dashboard
+======================================== */
 
 .dashboard-heading {
   display: flex;
@@ -263,8 +362,8 @@ button:focus-visible {
   background: #ffffff;
   overflow-wrap: anywhere;
   transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .ticket-card:hover {
@@ -334,37 +433,110 @@ button:focus-visible {
   font-size: 1rem;
 }
 
-/* =========================
-   6. Feedback messages
-========================= */
+/* ========================================
+   8. Manager reporter management
+======================================== */
+
+.reporter-list {
+  display: grid;
+  gap: 14px;
+}
+
+.reporter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.reporter-info {
+  min-width: 0;
+}
+
+.reporter-info h3 {
+  margin-bottom: 4px;
+}
+
+.reporter-info > p {
+  margin-bottom: 12px;
+  color: #57534e;
+  overflow-wrap: anywhere;
+}
+
+.reporter-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: #57534e;
+  font-size: 0.85rem;
+}
+
+.reporter-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.reporter-status.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.reporter-status.revoked {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* ========================================
+   9. Feedback messages
+======================================== */
 
 .success-message {
-  margin: 18px 0 0;
-  padding: 12px 14px;
+  margin: 18px 0 20px;
+  padding: 16px 18px;
   border: 1px solid #86efac;
-  border-radius: 8px;
+  border-left: 5px solid #16a34a;
+  border-radius: 10px;
   background: #f0fdf4;
   color: #166534;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 8px rgba(22, 101, 52, 0.08);
+}
+
+.success-message p {
+  margin-bottom: 8px;
+  color: inherit;
   overflow-wrap: anywhere;
 }
 
 .error-message {
-  margin: 18px 0 0;
-  padding: 12px 14px;
+  margin: 18px 0 20px;
+  padding: 16px 18px;
   border: 1px solid #fca5a5;
-  border-radius: 8px;
-  background: #fef2f2;
+  border-left: 5px solid #dc2626;
+  border-radius: 10px;
+  background: #fff1f2;
   color: #991b1b;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.5;
   overflow-wrap: anywhere;
+  box-shadow: 0 2px 8px rgba(153, 27, 27, 0.08);
 }
 
-/* =========================
-   7. Footer
-========================= */
+/* ========================================
+   10. Footer
+======================================== */
 
 footer {
   padding: 16px 0;
@@ -373,13 +545,13 @@ footer {
   font-size: 0.875rem;
 }
 
-/* =========================
-   8. Responsive layout
-========================= */
+/* ========================================
+   11. Responsive layout
+======================================== */
 
 @media (max-width: 700px) {
   .app {
-    width: min(100% - 28px, 600px);
+    width: min(calc(100% - 28px), 600px);
     padding: 28px 0;
   }
 
@@ -403,6 +575,15 @@ footer {
   .dashboard-heading {
     align-items: flex-start;
   }
+
+  .reporter-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .revoke-button {
+    width: 100%;
+  }
 }
 
 @media (max-width: 420px) {
@@ -415,6 +596,21 @@ footer {
   .dashboard {
     padding: 17px;
     border-radius: 12px;
+  }
+
+  .top-nav {
+    gap: 0;
+  }
+
+  .nav-link {
+    padding-right: 12px;
+    padding-left: 12px;
+    font-size: 0.875rem;
+  }
+
+  .session-bar {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .dashboard-heading {
@@ -430,58 +626,1572 @@ footer {
   }
 }
 
+/* Reactivate reporter access */
 
-/* Main navigation */
-
-.top-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 28px;
-  border-bottom: 1px solid #e7e5e4;
+.reactivate-button {
+  flex-shrink: 0;
+  background: #166534;
 }
 
-.nav-link {
+.reactivate-button:hover:not(:disabled) {
+  background: #14532d;
+}
+
+/* My Tickets count and status summary */
+
+.nav-count {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
-  padding: 10px 16px;
-  border-bottom: 3px solid transparent;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: 8px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ticket-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e7e5e4;
+  border-radius: 12px;
+  background: #fafaf9;
+}
+
+.summary-card span {
   color: #57534e;
-  font-size: 0.95rem;
-  font-weight: 700;
-  text-decoration: none;
+  font-size: 0.85rem;
+  line-height: 1.4;
 }
 
-.nav-link:hover {
-  color: #9a3412;
+.summary-card strong {
+  font-size: 1.8rem;
+  line-height: 1.2;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
-.nav-link.active {
-  border-bottom-color: #c2410c;
-  color: #9a3412;
+.total-summary {
+  border-color: #fed7aa;
+  background: #fff7ed;
 }
 
-.text-link {
-  color: #9a3412;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (max-width: 800px) {
+  .ticket-summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
-.success-message p {
-  margin-bottom: 8px;
-  overflow-wrap: anywhere;
+@media (max-width: 500px) {
+  .ticket-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary-card {
+    padding: 14px;
+  }
+
+  .summary-card strong {
+    font-size: 1.5rem;
+  }
+}
+
+/* Reporter ticket editing */
+
+.ticket-actions {
+  margin-top: 18px;
+}
+
+.edit-ticket-button {
+  background: #292524;
+}
+
+.edit-ticket-button:hover:not(:disabled) {
+  background: #44403c;
+}
+
+.ticket-edit-form {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid #e7e5e4;
+}
+
+.ticket-edit-form h3 {
+  margin-bottom: 12px;
+}
+
+.ticket-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.ticket-edit-actions button {
+  margin-top: 0;
+}
+
+.cancel-edit-button {
+  background: #57534e;
+}
+
+.cancel-edit-button:hover:not(:disabled) {
+  background: #44403c;
 }
 
 @media (max-width: 420px) {
-  .top-nav {
-    gap: 0;
+  .ticket-edit-actions {
+    flex-direction: column;
   }
 
-  .nav-link {
-    padding-right: 12px;
-    padding-left: 12px;
-    font-size: 0.875rem;
+  .ticket-edit-actions button {
+    width: 100%;
+  }
+}
+
+/* Ticket assignment */
+
+.assignment-note {
+  margin-top: 18px;
+  font-size: 0.88rem;
+}
+
+.reporter-list {
+  margin-top: 20px;
+}
+
+/* Management sections */
+
+.form-section > .dashboard-heading {
+  margin-top: 28px;
+}
+
+.form-section > .dashboard-heading h3 {
+  margin-bottom: 0;
+}
+
+/* Repairer workspace */
+
+.repairer-workspace {
+  width: 100%;
+}
+
+.repairer-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+
+.repairer-heading h2 {
+  margin-bottom: 6px;
+}
+
+.repairer-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.repairer-empty-state {
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.repairer-empty-state p {
+  max-width: 450px;
+  margin: 0 auto;
+  color: #57534e;
+}
+
+.repairer-ticket-photo {
+  margin: 18px 0;
+}
+
+.repairer-ticket-photo img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+@media (max-width: 800px) {
+  .repairer-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .repairer-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .repairer-heading .refresh-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .repairer-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Registration name guidance */
+
+.field-help {
+  margin: -4px 0 8px;
+  color: #57534e;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+/* Manager: new and unassigned tickets */
+
+.new-tickets-section {
+  margin-bottom: 28px;
+  padding: 28px;
+  border: 1px solid #fed7aa;
+  border-left: 5px solid #c2410c;
+  border-radius: 14px;
+  background: #fffaf5;
+  box-shadow: 0 4px 15px rgb(28 25 23 / 4%);
+}
+
+.new-tickets-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.new-tickets-heading h2 {
+  margin-bottom: 6px;
+}
+
+.new-ticket-count {
+  flex-shrink: 0;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.auto-refresh-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 20px;
+  color: #57534e;
+  font-size: 0.82rem;
+}
+
+.live-indicator {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgb(22 163 74 / 12%);
+}
+
+.new-ticket-list {
+  display: grid;
+  gap: 14px;
+}
+
+.new-ticket-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e7e5e4;
+  border-radius: 12px;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.new-ticket-card h3 {
+  margin-top: 12px;
+}
+
+.new-ticket-card > p {
+  margin-bottom: 16px;
+  color: #44403c;
+  line-height: 1.7;
+}
+
+.quick-assignment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e7e5e4;
+}
+
+.quick-assignment label {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.quick-assignment select {
+  min-width: 0;
+}
+
+.quick-assignment button {
+  margin: 0;
+}
+
+.new-tickets-empty {
+  padding: 28px 16px;
+  border-radius: 10px;
+  background: #ffffff;
+  text-align: center;
+}
+
+.new-tickets-empty h3 {
+  margin-bottom: 6px;
+}
+
+.new-tickets-empty p {
+  margin-bottom: 0;
+  color: #57534e;
+}
+
+.assignment-unavailable {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.9rem;
+}
+
+/* Responsive manager dashboard */
+
+@media (max-width: 600px) {
+  .new-tickets-section {
+    padding: 18px;
+  }
+
+  .new-tickets-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .quick-assignment {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-assignment label {
+    grid-column: auto;
+  }
+
+  .quick-assignment button {
+    width: 100%;
+  }
+}
+
+
+
+/* ========================================
+   FACILITYFIX - SHARED DASHBOARD LAYOUT
+======================================== */
+
+.app {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+}
+
+.app-authenticated {
+  background: #f5f5f4;
+}
+
+/* Main two-column layout */
+
+.dashboard-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* ========================================
+   SIDEBAR
+======================================== */
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  height: 100vh;
+  padding: 28px 18px 20px;
+  overflow-y: auto;
+  background: #1c1917;
+  color: #ffffff;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px 28px;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 1.45rem;
+  font-weight: 850;
+}
+
+.sidebar-brand h1,
+.public-brand h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.sidebar-brand p,
+.public-brand p {
+  margin: 2px 0 0;
+  color: #a8a29e;
+  font-size: 0.75rem;
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 14px 10px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 6%);
+}
+
+.sidebar-avatar,
+.topbar-user-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #fed7aa;
+  color: #9a3412;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.sidebar-user-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.sidebar-user-info strong {
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-user-info span {
+  color: #a8a29e;
+  font-size: 0.75rem;
+}
+
+.sidebar-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sidebar-section-label {
+  margin: 0 10px 10px;
+  color: #a8a29e;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: #d6d3d1;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.sidebar-link:hover {
+  background: rgb(255 255 255 / 8%);
+  color: #ffffff;
+}
+
+.sidebar-link.active {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+.sidebar-link:focus-visible,
+.sidebar-logout:focus-visible {
+  outline: 2px solid #fdba74;
+  outline-offset: 3px;
+}
+
+.sidebar-link-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  flex-shrink: 0;
+  font-size: 1.15rem;
+}
+
+.sidebar-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 23px;
+  height: 23px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #9a3412;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.sidebar-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.sidebar-role-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px;
+  color: #a8a29e;
+  font-size: 0.78rem;
+}
+
+.sidebar-role-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.sidebar-logout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 9px;
+  background: transparent;
+  color: #e7e5e4;
+  text-align: left;
+}
+
+.sidebar-logout:hover:not(:disabled) {
+  background: rgb(255 255 255 / 9%);
+}
+
+/* ========================================
+   MAIN WORKSPACE
+======================================== */
+
+.workspace-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+}
+
+.workspace-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 94px;
+  padding: 18px 38px;
+  border-bottom: 1px solid #e7e5e4;
+  background: rgb(255 255 255 / 96%);
+  backdrop-filter: blur(12px);
+}
+
+.workspace-topbar h2 {
+  margin: 0;
+  color: #1c1917;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.topbar-eyebrow {
+  margin: 0 0 3px;
+  color: #9a3412;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar-user > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.topbar-user strong {
+  color: #292524;
+  font-size: 0.85rem;
+}
+
+.topbar-user span {
+  color: #78716c;
+  font-size: 0.75rem;
+}
+
+.topbar-user-avatar {
+  width: 38px;
+  height: 38px;
+}
+
+.workspace-content {
+  width: 100%;
+  max-width: 1500px;
+  flex: 1;
+  margin: 0 auto;
+  padding: 32px 38px;
+}
+
+.workspace-content > * {
+  min-width: 0;
+}
+
+.workspace-footer {
+  padding: 18px 38px;
+  border-top: 1px solid #e7e5e4;
+  color: #78716c;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.workspace-footer span {
+  padding: 0 4px;
+  color: #c2410c;
+}
+
+/* Existing page sections should use the workspace width */
+
+.workspace-content .form-section,
+.workspace-content .dashboard,
+.workspace-content .new-tickets-section {
+  width: 100%;
+}
+
+/* Ensure anchor navigation stops below the sticky top bar */
+
+.workspace-content [id] {
+  scroll-margin-top: 115px;
+}
+
+/* ========================================
+   PUBLIC LOGIN / REGISTRATION LAYOUT
+======================================== */
+
+.app-public {
+  background: #f5f5f4;
+}
+
+.public-layout {
+  width: min(calc(100% - 40px), 1100px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 34px 0 20px;
+}
+
+.public-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 48px;
+}
+
+.public-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.public-brand h1 {
+  color: #1c1917;
+}
+
+.public-brand p {
+  color: #78716c;
+}
+
+.public-tagline {
+  color: #78716c;
+  font-size: 0.85rem;
+}
+
+.public-content {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.public-footer {
+  margin-top: 55px;
+  padding: 18px 0;
+  color: #78716c;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+/* ========================================
+   RESPONSIVE SIDEBAR AND WORKSPACE
+======================================== */
+
+@media (max-width: 900px) {
+  .dashboard-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    width: 220px;
+    padding-right: 13px;
+    padding-left: 13px;
+  }
+
+  .workspace-topbar,
+  .workspace-content {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+
+  .workspace-footer {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
+}
+
+@media (max-width: 700px) {
+  .dashboard-layout {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    width: 100%;
+    height: auto;
+    padding: 12px 16px;
+    overflow: visible;
+  }
+
+  .sidebar-brand {
+    padding: 0 2px 12px;
+  }
+
+  .sidebar-brand .brand-mark {
+    width: 36px;
+    height: 36px;
+  }
+
+  .sidebar-user {
+    display: none;
+  }
+
+  .sidebar-navigation {
+    flex-direction: row;
+    gap: 7px;
+    padding-top: 12px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .sidebar-section-label {
+    display: none;
+  }
+
+  .sidebar-link {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 8px 11px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .sidebar-link-icon {
+    width: auto;
+  }
+
+  .sidebar-bottom {
+    position: absolute;
+    top: 10px;
+    right: 16px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .sidebar-role-note {
+    display: none;
+  }
+
+  .sidebar-logout {
+    width: auto;
+    min-height: 36px;
+    padding: 7px 11px;
+    border: 1px solid rgb(255 255 255 / 15%);
+    font-size: 0.78rem;
+  }
+
+  .workspace-topbar {
+    position: static;
+    min-height: 76px;
+    padding: 16px 20px;
+  }
+
+  .workspace-topbar h2 {
+    font-size: 1.2rem;
+  }
+
+  .workspace-content {
+    padding: 22px 16px;
+  }
+
+  .workspace-footer {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 450px) {
+  .public-layout {
+    width: calc(100% - 24px);
+    padding-top: 22px;
+  }
+
+  .public-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 30px;
+  }
+
+  .public-tagline {
+    font-size: 0.78rem;
+  }
+
+  .workspace-topbar {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .topbar-user > div:last-child {
+    display: none;
+  }
+
+  .workspace-content {
+    padding: 16px 12px;
+  }
+
+  .sidebar {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .sidebar-bottom {
+    right: 10px;
+  }
+
+  .sidebar-logout {
+    padding: 6px 9px;
+    font-size: 0.72rem;
+  }
+}
+
+
+
+.manager-screen,
+.manager-page,
+.role-overview {
+  width: 100%;
+  min-width: 0;
+}
+
+.screen-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.screen-intro h2 {
+  margin-bottom: 7px;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.screen-intro .eyebrow {
+  margin-bottom: 7px;
+}
+
+.record-count {
+  flex-shrink: 0;
+  padding: 8px 13px;
+  border: 1px solid #e7e5e4;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #57534e;
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+/* Overview statistics */
+.overview-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.overview-access-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.overview-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 19px;
+  border: 1px solid #e7e5e4;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgb(28 25 23 / 3%);
+}
+
+.overview-stat-card > span {
+  color: #57534e;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.overview-stat-card > strong {
+  color: #1c1917;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview-stat-card > small {
+  color: #78716c;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+/* Dashboard shortcuts */
+.overview-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.shortcut-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid #e7e5e4;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #1c1917;
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.shortcut-card:hover {
+  transform: translateY(-2px);
+  border-color: #fdba74;
+  box-shadow: 0 5px 16px rgb(28 25 23 / 5%);
+}
+
+.shortcut-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.shortcut-card strong {
+  font-size: 0.95rem;
+}
+
+.shortcut-card > span:last-child {
+  color: #78716c;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+/* Recent ticket rows */
+.overview-panel {
+  margin-top: 22px;
+}
+
+.recent-ticket-list {
+  display: grid;
+  gap: 0;
+}
+
+.recent-ticket-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 0;
+  border-bottom: 1px solid #e7e5e4;
+}
+
+.recent-ticket-row:last-child {
+  border-bottom: 0;
+}
+
+.recent-ticket-row > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+
+.recent-ticket-row strong {
+  color: #9a3412;
+  font-size: 0.85rem;
+}
+
+.recent-ticket-row > div > span {
+  overflow: hidden;
+  color: #44403c;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+}
+
+.manager-screen > .form-section,
+.manager-screen > .dashboard {
+  margin-bottom: 22px;
+}
+
+.manager-screen .dashboard-heading {
+  align-items: center;
+}
+
+.history-empty {
+  padding: 35px 20px;
+  text-align: center;
+}
+
+.history-empty p {
+  margin-bottom: 0;
+  color: #57534e;
+}
+
+@media (max-width: 1100px) {
+  .overview-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .overview-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .screen-intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .screen-intro .refresh-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 500px) {
+  .overview-stat-grid,
+  .overview-access-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-shortcuts {
+    grid-template-columns: 1fr;
+  }
+
+  .overview-stat-card {
+    padding: 14px;
+  }
+
+  .overview-stat-card > strong {
+    font-size: 1.65rem;
+  }
+
+  .recent-ticket-row {
+    align-items: flex-start;
+  }
+}
+
+
+
+/* Reporter photo upload */
+
+.photo-upload-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.photo-upload-field > label {
+  margin-top: 0;
+}
+
+.photo-upload-field input[type="file"] {
+  padding: 10px;
+  background: #fafaf9;
+  cursor: pointer;
+}
+
+.photo-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #e7e5e4;
+  border-radius: 12px;
+  background: #fafaf9;
+}
+
+.photo-preview img {
+  width: 110px;
+  height: 90px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.photo-preview-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 120px;
+  gap: 4px;
+}
+
+.photo-preview-details span {
+  overflow-wrap: anywhere;
+  color: #292524;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.photo-preview-details small {
+  color: #78716c;
+  font-size: 0.78rem;
+}
+
+.remove-photo-button {
+  background: #57534e;
+}
+
+.remove-photo-button:hover:not(:disabled) {
+  background: #44403c;
+}
+
+@media (max-width: 500px) {
+  .photo-preview {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .photo-preview img {
+    width: 100%;
+    height: 180px;
+  }
+
+  .remove-photo-button {
+    width: 100%;
+  }
+}
+
+
+
+/* ========================================
+   COLLAPSIBLE SIDEBAR
+   Hover the button to peek, click it to keep the menu open,
+   click again to hide it.
+======================================== */
+
+.dashboard-layout.collapsible {
+  --sidebar-width: 272px;
+  --sidebar-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  display: block;
+  position: relative;
+  min-height: 100vh;
+}
+
+/* ---------- The button ---------- */
+
+.sidebar-toggle {
+  position: fixed;
+  top: 27px;
+  left: 16px;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #e7e5e4;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #44403c;
+  box-shadow:
+    0 1px 2px rgb(28 25 23 / 6%),
+    0 4px 12px rgb(28 25 23 / 7%);
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.2s ease;
+}
+
+.sidebar-toggle:hover {
+  border-color: #fdba74;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.sidebar-toggle:active {
+  transform: scale(0.93);
+}
+
+.sidebar-toggle:focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: 3px;
+}
+
+.sidebar-toggle-pane {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+/* While the menu is open, the button sits on the dark sidebar. */
+.dashboard-layout.collapsible.is-open .sidebar-toggle {
+  border-color: rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 8%);
+  color: #e7e5e4;
+  box-shadow: none;
+}
+
+.dashboard-layout.collapsible.is-open .sidebar-toggle:hover {
+  background: rgb(255 255 255 / 16%);
+  color: #ffffff;
+}
+
+.dashboard-layout.collapsible.is-open .sidebar-toggle-pane {
+  opacity: 1;
+}
+
+/* Kept open: the icon turns orange. */
+.dashboard-layout.collapsible.is-pinned .sidebar-toggle {
+  color: #fb923c;
+}
+
+.dashboard-layout.collapsible.is-pinned .sidebar-toggle:hover {
+  color: #fdba74;
+}
+
+/* ---------- The sidebar ---------- */
+
+.dashboard-layout.collapsible .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: var(--sidebar-width);
+  height: 100vh;
+  padding: 26px 18px 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-shadow: none;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform 0.45s var(--sidebar-ease),
+    box-shadow 0.45s ease,
+    visibility 0s linear 0.45s;
+}
+
+.dashboard-layout.collapsible.is-open .sidebar {
+  pointer-events: auto;
+  visibility: visible;
+  transform: translateX(0);
+  box-shadow: 24px 0 60px rgb(28 25 23 / 28%);
+  transition:
+    transform 0.45s var(--sidebar-ease),
+    box-shadow 0.45s ease,
+    visibility 0s;
+}
+
+/* Kept open: it pushes the page instead of floating over it. */
+.dashboard-layout.collapsible.is-pinned .sidebar {
+  box-shadow: none;
+}
+
+/* Leave room for the button at the far left of the header row. */
+.dashboard-layout.collapsible .sidebar-brand {
+  padding: 0 0 28px 48px;
+}
+
+.dashboard-layout.collapsible .sidebar-brand p {
+  white-space: nowrap;
+}
+
+/* Sidebar content fades and slides in one piece at a time. */
+.dashboard-layout.collapsible .sidebar > * {
+  opacity: 0;
+  transform: translateX(-12px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.dashboard-layout.collapsible.is-open .sidebar > * {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.4s ease,
+    transform 0.45s var(--sidebar-ease);
+}
+
+.dashboard-layout.collapsible.is-open .sidebar > :nth-child(1) {
+  transition-delay: 0.06s;
+}
+
+.dashboard-layout.collapsible.is-open .sidebar > :nth-child(2) {
+  transition-delay: 0.1s;
+}
+
+.dashboard-layout.collapsible.is-open .sidebar > :nth-child(3) {
+  transition-delay: 0.14s;
+}
+
+.dashboard-layout.collapsible.is-open .sidebar > :nth-child(4) {
+  transition-delay: 0.18s;
+}
+
+/* ---------- The page ---------- */
+
+.dashboard-layout.collapsible .workspace-main {
+  margin-left: 0;
+  transition: margin-left 0.45s var(--sidebar-ease);
+}
+
+.dashboard-layout.collapsible.is-pinned .workspace-main {
+  margin-left: var(--sidebar-width);
+}
+
+.dashboard-layout.collapsible .workspace-topbar {
+  transition: padding-left 0.45s var(--sidebar-ease);
+}
+
+/* Keep the page title clear of the button while the menu is not kept open. */
+.dashboard-layout.collapsible:not(.is-pinned) .workspace-topbar {
+  padding-left: 76px;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+/* ---------- Phones: the menu becomes a drawer ---------- */
+
+@media (max-width: 700px) {
+  .sidebar-toggle {
+    top: 18px;
+  }
+
+  .dashboard-layout.collapsible .sidebar {
+    width: min(var(--sidebar-width), 86vw);
+    padding-top: 17px;
+  }
+
+  .dashboard-layout.collapsible.is-pinned .workspace-main {
+    margin-left: 0;
+  }
+
+  .dashboard-layout.collapsible .workspace-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding-left: 76px;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgb(28 25 23 / 55%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+
+  .dashboard-layout.collapsible.is-open .sidebar-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Undo the old "top bar" look of the sidebar on phones. */
+  .dashboard-layout.collapsible .sidebar-brand .brand-mark {
+    width: 42px;
+    height: 42px;
+  }
+
+  .dashboard-layout.collapsible .sidebar-user {
+    display: flex;
+  }
+
+  .dashboard-layout.collapsible .sidebar-navigation {
+    flex-direction: column;
+    gap: 7px;
+    padding-top: 0;
+    overflow-x: visible;
+  }
+
+  .dashboard-layout.collapsible .sidebar-section-label {
+    display: block;
+  }
+
+  .dashboard-layout.collapsible .sidebar-link {
+    flex: initial;
+    min-height: 46px;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    white-space: normal;
+  }
+
+  .dashboard-layout.collapsible .sidebar-link-icon {
+    width: 22px;
+  }
+
+  .dashboard-layout.collapsible .sidebar-bottom {
+    position: static;
+    margin-top: auto;
+    padding-top: 24px;
+  }
+
+  .dashboard-layout.collapsible .sidebar-role-note {
+    display: flex;
+  }
+
+  .dashboard-layout.collapsible .sidebar-logout {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid rgb(255 255 255 / 12%);
+  }
+}
+
+/* People who prefer less motion get instant changes. */
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-layout.collapsible,
+  .dashboard-layout.collapsible * {
+    transition: none !important;
   }
 }

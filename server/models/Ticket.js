@@ -22,13 +22,42 @@ const ticketSchema = new mongoose.Schema(
 
     urgency: {
       type: String,
-      enum: ["Routine", "Needs attention soon", "Urgent or safety concern"],
-      default: "Routine",
+      enum: [
+        "Not urgent",
+        "Needs attention soon",
+        "Urgent",
+        "Routine",
+        "Urgent or safety concern",
+      ],
+      default: "Not urgent",
     },
 
     priority: {
       type: String,
       enum: ["Low", "Medium", "High"],
+      default: null,
+    },
+
+    assignmentNotes: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+
+    // Repairer notification tracking.
+    assignmentNotificationPending: {
+      type: Boolean,
+      default: false,
+    },
+
+    assignmentNotificationAt: {
+      type: Date,
+      default: null,
+    },
+
+    assignmentNotificationAcknowledgedAt: {
+      type: Date,
       default: null,
     },
 

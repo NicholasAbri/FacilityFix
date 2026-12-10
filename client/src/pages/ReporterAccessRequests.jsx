@@ -1,0 +1,230 @@
+import { useCallback, useEffect, useState } from "react";
+
+const API = "http://localhost:5000/api";
+
+const TABS = [
+  { key: "pending", label: "Pending" },
+  { key: "approved", label: "Approved" },
+  { key: "rejected", label: "Rejected" },
+];
+
+async function readJson(response) {
+  const text = await response.text();
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      message:
+        "The server sent an unexpected response. Make sure the backend is running the latest code.",
+    };
+  }
+}
+
+function formatDate(value) {
+  if (!value) return "";
+
+  return new Date(value).toLocaleString();
+}
+
+function ReporterAccessRequests({ token, onUpdated }) {
+  const [status, setStatus] = useState("pending");
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [actingId, setActingId] = useState(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadRequests = useCallback(
+    async (showLoading = true) => {
+      if (showLoading) setLoading(true);
+
+      try {
+        const response = await fetch(
+          `${API}/manager/access-requests?status=${status}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const data = await readJson(response);
+
+        if (!response.ok) {
+          throw new Error(data.message || "Could not load access requests.");
+        }
+
+        setRequests(Array.isArray(data) ? data : []);
+        setError("");
+      } catch (err) {
+        setError(err.message || "Could not load access requests.");
+      } finally {
+        if (showLoading) setLoading(false);
+      }
+    },
+    [token, status],
+  );
+
+  useEffect(() => {
+    loadRequests();
+
+    const interval = setInterval(() => loadRequests(false), 15000);
+
+    return () => clearInterval(interval);
+  }, [loadRequests]);
+
+  async function handleDecision(request, action) {
+    const confirmed = window.confirm(
+      action === "approve"
+        ? `Approve ${request.name} as a Reporter?`
+        : `Reject the access request from ${request.name}?`,
+    );
+
+    if (!confirmed) return;
+
+    setActingId(request.id);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch(
+        `${API}/manager/access-requests/${request.id}/${action}`,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      const data = await readJson(response);
+
+      if (!response.ok) {
+        throw new Error(data.message || `Could not ${action} this request.`);
+      }
+
+      setMessage(data.message || "Request updated.");
+
+      await loadRequests(false);
+
+      if (onUpdated) onUpdated();
+    } catch (err) {
+      setError(err.message || `Could not ${action} this request.`);
+    } finally {
+      setActingId(null);
+    }
+  }
+
+  const currentLabel = status.charAt(0).toUpperCase() + status.slice(1);
+
+  return (
+    <section className="dashboard">
+      <div className="dashboard-heading">
+        <div>
+          <h3>{currentLabel} Access Requests</h3>
+          <p className="section-description">
+            Review people requesting permission to use FacilityFix as Reporters.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="refresh-button"
+          onClick={() => loadRequests()}
+          disabled={loading}
+        >
+          {loading ? "Loading..." : "Refresh"}
+        </button>
+      </div>
+
+      <div style={{ display: "flex", gap: "8px", marginBottom: "14px" }}>
+        {TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            className={
+              status === tab.key ? "reactivate-button" : "refresh-button"
+            }
+            onClick={() => {
+              setStatus(tab.key);
+              setMessage("");
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <p className="success-message" role="status">
+          {message}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="empty-state">Loading access requests...</p>
+      ) : requests.length === 0 ? (
+        <p className="empty-state">
+          There are no {status} Reporter access requests.
+        </p>
+      ) : (
+        <div className="reporter-list">
+          {requests.map((request) => (
+            <article className="reporter-row" key={request.id}>
+              <div className="reporter-info">
+                <h3>{request.name}</h3>
+                <p>{request.email}</p>
+
+                <div className="reporter-meta">
+                  <span>Requested: {formatDate(request.createdAt)}</span>
+
+                  {request.reviewedAt && (
+                    <span>Reviewed: {formatDate(request.reviewedAt)}</span>
+                  )}
+
+                  <span
+                    className={
+                      request.status === "approved"
+                        ? "reporter-status active"
+                        : request.status === "rejected"
+                          ? "reporter-status revoked"
+                          : "reporter-status"
+                    }
+                  >
+                    {request.status.charAt(0).toUpperCase() +
+                      request.status.slice(1)}
+                  </span>
+                </div>
+              </div>
+
+              {request.status === "pending" && (
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button
+                    type="button"
+                    className="reactivate-button"
+                    disabled={actingId === request.id}
+                    onClick={() => handleDecision(request, "approve")}
+                  >
+                    {actingId === request.id ? "Working..." : "Approve"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="revoke-button"
+                    disabled={actingId === request.id}
+                    onClick={() => handleDecision(request, "reject")}
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default ReporterAccessRequests;

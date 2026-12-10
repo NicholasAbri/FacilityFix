@@ -1,18 +1,247 @@
 const express = require("express");
+const mongoose = require("mongoose");
+
 const Ticket = require("../models/Ticket");
 const Counter = require("../models/Counter");
+const User = require("../models/User");
+
+const ReporterAuthorization = require("../models/ReporterAuthorization");
+const RepairerAuthorization = require("../models/RepairerAuthorization");
+
+const { requireAuth, requireRole } = require("../middleware/auth");
+const uploadTicketPhoto = require("../middleware/upload");
+
+const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
 
 const router = express.Router();
 
-const validUrgencies = [
-  "Routine",
-  "Needs attention soon",
-  "Urgent or safety concern",
+const validUrgencies = ["Not urgent", "Needs attention soon", "Urgent"];
+const validPriorities = ["Low", "Medium", "High"];
+
+const validStatuses = [
+  "Submitted",
+  "In Progress",
+  "Work Completed",
+  "Resolved",
 ];
 
-// Create a ticket
-router.post("/", async (req, res) => {
+const nextStatus = {
+  Submitted: "In Progress",
+  "In Progress": "Work Completed",
+  "Work Completed": "Resolved",
+  Resolved: null,
+};
+
+// Remove private assignment information from reporter responses.
+function removePrivateNotes(ticket) {
+  const safeTicket = ticket.toObject();
+
+  delete safeTicket.assignmentNotes;
+  delete safeTicket.assignmentNotificationPending;
+  delete safeTicket.assignmentNotificationAt;
+  delete safeTicket.assignmentNotificationAcknowledgedAt;
+
+  return safeTicket;
+}
+
+// ========================================
+// HELPER: UPLOAD PHOTO BUFFER TO CLOUDINARY
+// ========================================
+
+function uploadPhotoBuffer(buffer) {
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: "facilityfix/tickets",
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
+      },
+      (error, result) => {
+        if (error) return reject(error);
+
+        if (!result || !result.secure_url) {
+          return reject(new Error("Cloudinary did not return an image URL."));
+        }
+
+        resolve(result);
+      },
+    );
+
+    uploadStream.end(buffer);
+  });
+}
+
+// ========================================
+// REPORTER: CREATE TICKET
+// ========================================
+
+router.post(
+  "/",
+  requireAuth,
+  requireRole("reporter"),
+  uploadTicketPhoto,
+  async (req, res) => {
+    let uploadedPhotoPublicId = null;
+
+    try {
+      const { location, description, urgency } = req.body;
+
+      const authorization = await ReporterAuthorization.findOne({
+        email: req.user.email,
+        registeredUser: req.user._id,
+        isActive: true,
+      });
+
+      if (!authorization) {
+        return res.status(403).json({
+          message:
+            "Your reporting access has been revoked. You cannot submit new tickets.",
+        });
+      }
+
+      if (
+        typeof location !== "string" ||
+        !location.trim() ||
+        typeof description !== "string" ||
+        !description.trim()
+      ) {
+        return res.status(400).json({
+          message: "Location and description are required.",
+        });
+      }
+
+      if (!validUrgencies.includes(urgency)) {
+        return res.status(400).json({
+          message: "Please select a valid urgency.",
+        });
+      }
+
+      let photoUrl = "";
+
+      if (req.file) {
+        if (!cloudinaryConfigured) {
+          return res.status(503).json({
+            message:
+              "Photo uploads are not configured. Please contact the facility manager or submit the ticket without a photo.",
+          });
+        }
+
+        try {
+          const uploadedPhoto = await uploadPhotoBuffer(req.file.buffer);
+
+          photoUrl = uploadedPhoto.secure_url;
+          uploadedPhotoPublicId = uploadedPhoto.public_id;
+        } catch (uploadError) {
+          console.error("Cloudinary photo upload failed:", uploadError.message);
+
+          return res.status(502).json({
+            message: "The photo could not be uploaded. Please try again.",
+          });
+        }
+      }
+
+      const counter = await Counter.findOneAndUpdate(
+        { _id: "ticketSequence" },
+        { $inc: { seq: 1 } },
+        {
+          new: true,
+          upsert: true,
+          setDefaultsOnInsert: true,
+        },
+      );
+
+      const year = String(new Date().getFullYear()).slice(-2);
+
+      const ticketNumber = `#FFX-${year}-${String(counter.seq).padStart(6, "0")}`;
+
+      const ticket = await Ticket.create({
+        ticketNumber,
+        location: location.trim(),
+        description: description.trim(),
+        urgency,
+        photoUrl,
+        reporter: req.user._id,
+      });
+
+      return res.status(201).json({
+        message: "Ticket submitted successfully.",
+        ticket: removePrivateNotes(ticket),
+      });
+    } catch (error) {
+      console.error("Ticket creation failed:", error.message);
+
+      if (uploadedPhotoPublicId) {
+        try {
+          await cloudinary.uploader.destroy(uploadedPhotoPublicId);
+        } catch (cleanupError) {
+          console.error("Cloudinary cleanup failed:", cleanupError.message);
+        }
+      }
+
+      return res.status(500).json({
+        message: "Unable to create ticket.",
+      });
+    }
+  },
+);
+
+// ========================================
+// REPORTER: EDIT OWN SUBMITTED TICKET
+// ========================================
+
+router.patch("/:id", requireAuth, requireRole("reporter"), async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid ticket ID.",
+      });
+    }
+
+    const ticket = await Ticket.findById(req.params.id);
+
+    if (!ticket) {
+      return res.status(404).json({
+        message: "Ticket not found.",
+      });
+    }
+
+    if (
+      !ticket.reporter ||
+      ticket.reporter.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({
+        message: "You cannot edit another reporter's ticket.",
+      });
+    }
+
+    // A reporter cannot edit a ticket after a repairer is assigned.
+    if (ticket.assignedRepairer) {
+      return res.status(409).json({
+        message:
+          "This ticket can no longer be edited because it has been assigned to a repairer.",
+      });
+    }
+
+    if (ticket.status !== "Submitted") {
+      return res.status(409).json({
+        message:
+          "This ticket can no longer be edited because work has started or its status has changed.",
+      });
+    }
+
+    const authorization = await ReporterAuthorization.findOne({
+      email: req.user.email,
+      registeredUser: req.user._id,
+      isActive: true,
+    });
+
+    if (!authorization) {
+      return res.status(403).json({
+        message:
+          "Your reporting access has been revoked. You cannot edit tickets.",
+      });
+    }
+
     const { location, description, urgency } = req.body;
 
     if (
@@ -26,50 +255,338 @@ router.post("/", async (req, res) => {
       });
     }
 
-    if (urgency !== undefined && !validUrgencies.includes(urgency)) {
+    if (!validUrgencies.includes(urgency)) {
       return res.status(400).json({
-        message: "Invalid urgency value.",
+        message: "Please select a valid urgency.",
       });
     }
 
-    const counter = await Counter.findOneAndUpdate(
-      { _id: "ticketSequence" },
-      { $inc: { seq: 1 } },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
-    );
+    ticket.location = location.trim();
+    ticket.description = description.trim();
+    ticket.urgency = urgency;
 
-    const year = String(new Date().getFullYear()).slice(-2);
-    const ticketNumber = `#FFX-${year}-${String(counter.seq).padStart(6, "0")}`;
+    await ticket.save();
 
-    const ticket = await Ticket.create({
-      ticketNumber,
-      location: location.trim(),
-      description: description.trim(),
-      urgency: urgency || "Routine",
-    });
-
-    res.status(201).json({
-      message: "Ticket submitted successfully.",
-      ticket,
+    return res.status(200).json({
+      message: "Ticket updated successfully.",
+      ticket: removePrivateNotes(ticket),
     });
   } catch (error) {
-    console.error("Ticket creation failed:", error.message);
+    console.error("Ticket update failed:", error.message);
 
-    res.status(500).json({
-      message: "Unable to create ticket.",
+    return res.status(500).json({
+      message: "Unable to update ticket.",
     });
   }
 });
 
-// Retrieve all tickets
-router.get("/", async (req, res) => {
+// ========================================
+// MANAGER: ASSIGN OR REASSIGN TICKET
+// ========================================
+
+router.patch(
+  "/:id/assign",
+  requireAuth,
+  requireRole("manager"),
+  async (req, res) => {
+    try {
+      const body = req.body || {};
+      const { repairerId } = body;
+      const assignmentNotes = body.assignmentNotes;
+
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({
+          message: "Invalid ticket ID.",
+        });
+      }
+
+      if (
+        typeof repairerId !== "string" ||
+        !mongoose.Types.ObjectId.isValid(repairerId)
+      ) {
+        return res.status(400).json({
+          message: "A valid repairer ID is required.",
+        });
+      }
+
+      if (
+        assignmentNotes !== undefined &&
+        typeof assignmentNotes !== "string"
+      ) {
+        return res.status(400).json({
+          message: "Assignment notes must be text.",
+        });
+      }
+
+      if (assignmentNotes && assignmentNotes.length > 500) {
+        return res.status(400).json({
+          message: "Assignment notes cannot exceed 500 characters.",
+        });
+      }
+
+      const ticket = await Ticket.findById(req.params.id);
+
+      if (!ticket) {
+        return res.status(404).json({
+          message: "Ticket not found.",
+        });
+      }
+
+      if (ticket.status !== "Submitted") {
+        return res.status(409).json({
+          message:
+            "Only tickets with Submitted status can be assigned or reassigned.",
+        });
+      }
+
+      const authorization = await RepairerAuthorization.findOne({
+        registeredUser: repairerId,
+        isActive: true,
+      });
+
+      if (!authorization) {
+        return res.status(400).json({
+          message:
+            "This repairer is not authorized or their access has been revoked.",
+        });
+      }
+
+      const repairer = await User.findOne({
+        _id: repairerId,
+        email: authorization.email,
+        role: "repairer",
+        isActive: true,
+      });
+
+      if (!repairer) {
+        return res.status(400).json({
+          message: "This repairer does not have an active registered account.",
+        });
+      }
+
+      const previousRepairer = ticket.assignedRepairer;
+
+      ticket.assignedRepairer = repairer._id;
+      ticket.assignmentNotes = (assignmentNotes || "").trim();
+
+      // Trigger a fresh notification for the newly assigned repairer.
+      ticket.assignmentNotificationPending = true;
+      ticket.assignmentNotificationAt = new Date();
+      ticket.assignmentNotificationAcknowledgedAt = null;
+
+      await ticket.save();
+
+      await ticket.populate("assignedRepairer", "name email");
+
+      return res.status(200).json({
+        message: previousRepairer
+          ? "Ticket reassigned successfully."
+          : "Ticket assigned successfully.",
+        ticket,
+      });
+    } catch (error) {
+      console.error("Ticket assignment failed:", error.message);
+
+      return res.status(500).json({
+        message: "Unable to assign ticket.",
+      });
+    }
+  },
+);
+
+// ========================================
+// REPAIRER: ACKNOWLEDGE ASSIGNMENT
+// ========================================
+
+router.patch(
+  "/:id/assignment-acknowledge",
+  requireAuth,
+  requireRole("repairer"),
+  async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({
+          message: "Invalid ticket ID.",
+        });
+      }
+
+      const ticket = await Ticket.findById(req.params.id);
+
+      if (!ticket) {
+        return res.status(404).json({
+          message: "Ticket not found.",
+        });
+      }
+
+      if (
+        !ticket.assignedRepairer ||
+        ticket.assignedRepairer.toString() !== req.user._id.toString()
+      ) {
+        return res.status(403).json({
+          message: "You can only acknowledge jobs assigned to you.",
+        });
+      }
+
+      if (!ticket.assignmentNotificationPending) {
+        return res.status(200).json({
+          message:
+            "This assignment notification has already been acknowledged.",
+        });
+      }
+
+      ticket.assignmentNotificationPending = false;
+      ticket.assignmentNotificationAcknowledgedAt = new Date();
+
+      await ticket.save();
+
+      return res.status(200).json({
+        message: "Assignment acknowledged successfully.",
+      });
+    } catch (error) {
+      console.error("Assignment acknowledgement failed:", error.message);
+
+      return res.status(500).json({
+        message: "Unable to acknowledge assignment.",
+      });
+    }
+  },
+);
+
+// ========================================
+// MANAGER: UPDATE TICKET STATUS AND PRIORITY
+// ========================================
+
+router.patch(
+  "/:id/manage",
+  requireAuth,
+  requireRole("manager"),
+  async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({
+          message: "Invalid ticket ID.",
+        });
+      }
+
+      const body = req.body || {};
+
+      const hasStatus = Object.prototype.hasOwnProperty.call(body, "status");
+
+      const hasPriority = Object.prototype.hasOwnProperty.call(
+        body,
+        "priority",
+      );
+
+      if (!hasStatus && !hasPriority) {
+        return res.status(400).json({
+          message: "Provide a status or priority to update.",
+        });
+      }
+
+      if (hasStatus && !validStatuses.includes(body.status)) {
+        return res.status(400).json({
+          message: "Please select a valid ticket status.",
+        });
+      }
+
+      if (
+        hasPriority &&
+        body.priority !== null &&
+        body.priority !== "" &&
+        !validPriorities.includes(body.priority)
+      ) {
+        return res.status(400).json({
+          message: "Please select a valid ticket priority.",
+        });
+      }
+
+      const ticket = await Ticket.findById(req.params.id);
+
+      if (!ticket) {
+        return res.status(404).json({
+          message: "Ticket not found.",
+        });
+      }
+
+      if (hasStatus && body.status !== ticket.status) {
+        const expectedNextStatus = nextStatus[ticket.status];
+
+        if (body.status !== expectedNextStatus) {
+          return res.status(409).json({
+            message: expectedNextStatus
+              ? `This ticket must move from ${ticket.status} to ${expectedNextStatus} next.`
+              : "This ticket has already reached its final status.",
+          });
+        }
+
+        if (body.status !== "Submitted" && !ticket.assignedRepairer) {
+          return res.status(409).json({
+            message:
+              "Assign this ticket to a repairer before progressing its status.",
+          });
+        }
+
+        ticket.status = body.status;
+      }
+
+      if (hasPriority) {
+        ticket.priority = body.priority === "" ? null : body.priority;
+      }
+
+      await ticket.save();
+
+      await ticket.populate("assignedRepairer", "name email");
+
+      return res.status(200).json({
+        message: "Ticket updated successfully.",
+        ticket,
+      });
+    } catch (error) {
+      console.error("Manager ticket update failed:", error.message);
+
+      return res.status(500).json({
+        message: "Unable to update ticket.",
+      });
+    }
+  },
+);
+
+// ========================================
+// USERS: RETRIEVE PERMITTED TICKETS
+// ========================================
+
+router.get("/", requireAuth, async (req, res) => {
   try {
-    const tickets = await Ticket.find().sort({ createdAt: -1 });
-    res.json(tickets);
+    let filter = {};
+
+    if (req.user.role === "reporter") {
+      filter = { reporter: req.user._id };
+    } else if (req.user.role === "repairer") {
+      filter = { assignedRepairer: req.user._id };
+    } else if (req.user.role !== "manager") {
+      return res.status(403).json({
+        message: "You do not have permission to view tickets.",
+      });
+    }
+
+    let ticketQuery = Ticket.find(filter)
+      .populate("assignedRepairer", "name email")
+      .sort({ createdAt: -1 });
+
+    // Reporters must never receive private assignment information.
+    if (req.user.role === "reporter") {
+      ticketQuery = ticketQuery.select(
+        "-assignmentNotes -assignmentNotificationPending -assignmentNotificationAt -assignmentNotificationAcknowledgedAt",
+      );
+    }
+
+    const tickets = await ticketQuery;
+
+    return res.json(tickets);
   } catch (error) {
     console.error("Fetching tickets failed:", error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Unable to retrieve tickets.",
     });
   }

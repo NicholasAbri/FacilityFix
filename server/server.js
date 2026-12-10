@@ -1,18 +1,48 @@
 const express = require("express");
 const mongoose = require("mongoose");
-const cors = require("cors");
 
 require("dotenv").config();
 
+const {
+  corsMiddleware,
+  helmetMiddleware,
+  loginLimiter,
+  registerLimiter,
+  apiLimiter,
+} = require("./middleware/security");
+
+const requestStatus = require("./middleware/requestStatus");
+
 const app = express();
 
-app.use(cors());
+// Render sits behind a proxy, so this lets the rate limiter see real visitor IPs.
+app.set("trust proxy", 1);
+
+app.use(helmetMiddleware);
+app.use(corsMiddleware);
 app.use(express.json());
 
+// Rate limits (these must come before the routes).
+app.use("/api", apiLimiter);
+app.use("/api/auth/login", loginLimiter);
+app.use("/api/auth/login", requestStatus);
+app.use("/api/auth/register", registerLimiter);
+app.use("/api/auth/reporter-requests", registerLimiter);
+
 app.use("/api/tickets", require("./routes/tickets"));
+app.use("/api/auth", require("./routes/auth"));
+
+// Access requests must be mounted before the general manager router.
+app.use("/api/manager/access-requests", require("./routes/accessRequests"));
+app.use("/api/manager", require("./routes/manager"));
 
 app.get("/", (req, res) => {
   res.send("FacilityFix API is running!");
+});
+
+// Used by Render to check that the server is alive.
+app.get("/health", (req, res) => {
+  res.json({ status: "ok" });
 });
 
 const PORT = process.env.PORT || 5000;

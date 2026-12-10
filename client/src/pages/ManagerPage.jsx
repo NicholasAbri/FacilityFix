@@ -1,0 +1,1359 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import TicketsPage from "./TicketsPage";
+import ReporterAccessRequests from "./ReporterAccessRequests";
+
+const API = "http://localhost:5000/api";
+
+function displayUrgency(urgency) {
+  const labels = {
+    Routine: "Not urgent",
+    "Urgent or safety concern": "Urgent",
+  };
+
+  return labels[urgency] || urgency;
+}
+
+function SummaryCard({ label, value, description }) {
+  return (
+    <article className="overview-stat-card">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{description}</small>
+    </article>
+  );
+}
+
+function ManagerPage({ token, view = "overview" }) {
+  const [reporters, setReporters] = useState([]);
+  const [repairers, setRepairers] = useState([]);
+  const [tickets, setTickets] = useState([]);
+
+  const [reporterName, setReporterName] = useState("");
+  const [reporterEmail, setReporterEmail] = useState("");
+  const [repairerName, setRepairerName] = useState("");
+  const [repairerEmail, setRepairerEmail] = useState("");
+
+  const [ticketId, setTicketId] = useState("");
+  const [repairerId, setRepairerId] = useState("");
+  const [assignmentNotes, setAssignmentNotes] = useState("");
+
+  const [assignmentSelections, setAssignmentSelections] = useState({});
+  const [assignmentNotesSelections, setAssignmentNotesSelections] = useState(
+    {},
+  );
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const [previewImage, setPreviewImage] = useState(null);
+
+  // Stores successful assignment details for the confirmation popup.
+  const [assignmentConfirmation, setAssignmentConfirmation] = useState(null);
+
+  const loadData = useCallback(
+    async (showLoading = true) => {
+      if (showLoading) setLoading(true);
+      setError("");
+
+      try {
+        const headers = { Authorization: `Bearer ${token}` };
+
+        const [reporterResponse, repairerResponse, ticketResponse] =
+          await Promise.all([
+            fetch(`${API}/manager/reporters`, { headers }),
+            fetch(`${API}/manager/repairers`, { headers }),
+            fetch(`${API}/tickets`, { headers }),
+          ]);
+
+        const [reporterData, repairerData, ticketData] = await Promise.all([
+          reporterResponse.json(),
+          repairerResponse.json(),
+          ticketResponse.json(),
+        ]);
+
+        if (!reporterResponse.ok) {
+          throw new Error(reporterData.message || "Could not load reporters.");
+        }
+
+        if (!repairerResponse.ok) {
+          throw new Error(repairerData.message || "Could not load repairers.");
+        }
+
+        if (!ticketResponse.ok) {
+          throw new Error(ticketData.message || "Could not load tickets.");
+        }
+
+        setReporters(Array.isArray(reporterData) ? reporterData : []);
+        setRepairers(Array.isArray(repairerData) ? repairerData : []);
+        setTickets(Array.isArray(ticketData) ? ticketData : []);
+      } catch (err) {
+        setError(err.message || "Could not load management data.");
+      } finally {
+        if (showLoading) setLoading(false);
+      }
+    },
+    [token],
+  );
+
+  useEffect(() => {
+    loadData();
+
+    const interval = setInterval(() => loadData(false), 15000);
+
+    return () => clearInterval(interval);
+  }, [loadData]);
+
+  function handleOpenImage(ticket) {
+    if (!ticket.photoUrl) return;
+
+    setPreviewImage({
+      photoUrl: ticket.photoUrl,
+      ticketNumber: ticket.ticketNumber,
+    });
+  }
+
+  function handleCloseImage() {
+    setPreviewImage(null);
+  }
+
+  useEffect(() => {
+    if (!previewImage) return;
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setPreviewImage(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [previewImage]);
+
+  // Close assignment confirmation using Escape.
+  useEffect(() => {
+    if (!assignmentConfirmation) return;
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setAssignmentConfirmation(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [assignmentConfirmation]);
+
+  async function handleAuthorize(event, role) {
+    event.preventDefault();
+
+    setError("");
+    setMessage("");
+    setSaving(true);
+
+    const isReporter = role === "reporter";
+    const name = isReporter ? reporterName : repairerName;
+    const email = isReporter ? reporterEmail : repairerEmail;
+
+    try {
+      const response = await fetch(`${API}/manager/${role}s`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: name.trim().replace(/\s+/g, " "),
+          email: email.trim().toLowerCase(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || `Could not authorize ${role}.`);
+      }
+
+      setMessage(data.message || `${role} authorization saved successfully.`);
+
+      if (isReporter) {
+        setReporterName("");
+        setReporterEmail("");
+      } else {
+        setRepairerName("");
+        setRepairerEmail("");
+      }
+
+      await loadData(false);
+    } catch (err) {
+      setError(err.message || "Could not complete authorization.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleAccessChange(record, role) {
+    const action = record.isActive ? "revoke" : "reactivate";
+
+    const confirmed = window.confirm(
+      record.isActive
+        ? `Revoke access for ${record.name}?`
+        : `Reactivate access for ${record.name}?`,
+    );
+
+    if (!confirmed) return;
+
+    const key = `${role}-${record.id}`;
+
+    setUpdatingId(key);
+    setError("");
+    setMessage("");
+
+    try {
+      let response;
+
+      if (action === "revoke") {
+        response = await fetch(`${API}/manager/${role}s/${record.id}/revoke`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } else {
+        response = await fetch(`${API}/manager/${role}s`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            name: record.name,
+            email: record.email,
+          }),
+        });
+      }
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || `Could not ${action} access.`);
+      }
+
+      setMessage(
+        `${record.name}'s access ${
+          action === "revoke" ? "was revoked" : "was restored"
+        } successfully.`,
+      );
+
+      await loadData(false);
+    } catch (err) {
+      setError(err.message || "Could not update access.");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  // Assign or reassign a ticket, including optional manager instructions.
+  async function submitAssignment(
+    targetTicketId,
+    targetRepairerId,
+    notes = "",
+  ) {
+    if (!targetTicketId || !targetRepairerId) {
+      setError("Please select a ticket and a repairer.");
+      return false;
+    }
+
+    if (notes.length > 500) {
+      setError("Assignment notes cannot exceed 500 characters.");
+      return false;
+    }
+
+    setError("");
+    setMessage("");
+    setAssignmentConfirmation(null);
+    setSaving(true);
+
+    try {
+      const response = await fetch(`${API}/tickets/${targetTicketId}/assign`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          repairerId: targetRepairerId,
+          assignmentNotes: notes.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not assign ticket.");
+      }
+
+      const assignedTicket = data.ticket;
+
+      if (!assignedTicket) {
+        throw new Error(
+          "Assignment response did not include ticket details. Please refresh and verify the assignment.",
+        );
+      }
+
+      const assignedRepairer = assignedTicket.assignedRepairer;
+
+      const repairerName =
+        assignedRepairer && typeof assignedRepairer === "object"
+          ? assignedRepairer.name
+          : activeRepairers.find(
+              (repairer) => repairer.registeredUser === targetRepairerId,
+            )?.name;
+
+      if (!repairerName || !assignedTicket.ticketNumber) {
+        throw new Error(
+          "Assignment succeeded, but confirmation details could not be retrieved. Please refresh and verify the assignment.",
+        );
+      }
+
+      setAssignmentConfirmation({
+        title: data.message?.toLowerCase().includes("reassigned")
+          ? "Ticket Reassigned Successfully!"
+          : "Repairer Assigned Successfully!",
+        ticketNumber: assignedTicket.ticketNumber,
+        repairerName,
+        assignmentNotes: assignedTicket.assignmentNotes || "",
+      });
+
+      await loadData(false);
+
+      return true;
+    } catch (err) {
+      setError(err.message || "Could not assign ticket.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleQuickAssign(targetTicketId) {
+    const succeeded = await submitAssignment(
+      targetTicketId,
+      assignmentSelections[targetTicketId],
+      assignmentNotesSelections[targetTicketId] || "",
+    );
+
+    if (succeeded) {
+      setAssignmentSelections((previous) => {
+        const updated = { ...previous };
+        delete updated[targetTicketId];
+        return updated;
+      });
+
+      setAssignmentNotesSelections((previous) => {
+        const updated = { ...previous };
+        delete updated[targetTicketId];
+        return updated;
+      });
+    }
+  }
+
+  async function handleAssign(event) {
+    event.preventDefault();
+
+    const succeeded = await submitAssignment(
+      ticketId,
+      repairerId,
+      assignmentNotes,
+    );
+
+    if (succeeded) {
+      setTicketId("");
+      setRepairerId("");
+      setAssignmentNotes("");
+    }
+  }
+
+  function handleAssignmentTicketChange(selectedTicketId) {
+    setTicketId(selectedTicketId);
+
+    const selectedTicket = tickets.find(
+      (ticket) => ticket._id === selectedTicketId,
+    );
+
+    setAssignmentNotes(selectedTicket?.assignmentNotes || "");
+  }
+
+  const activeRepairers = repairers.filter(
+    (repairer) =>
+      repairer.isActive && repairer.registered && repairer.registeredUser,
+  );
+
+  const submittedTickets = tickets.filter(
+    (ticket) => ticket.status === "Submitted",
+  );
+
+  const newUnassignedTickets = tickets
+    .filter(
+      (ticket) => ticket.status === "Submitted" && !ticket.assignedRepairer,
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+  const inProgressTickets = tickets.filter(
+    (ticket) => ticket.status === "In Progress",
+  );
+
+  const completedTickets = tickets.filter(
+    (ticket) => ticket.status === "Work Completed",
+  );
+
+  const resolvedTickets = tickets.filter(
+    (ticket) => ticket.status === "Resolved",
+  );
+
+  const overviewScreen = (
+    <div className="manager-screen">
+      <div className="screen-intro">
+        <div>
+          <p className="eyebrow">MANAGER WORKSPACE</p>
+          <h2>Welcome back</h2>
+          <p className="section-description">
+            Here's an overview of maintenance activity and facility access.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          className="refresh-button"
+          onClick={() => loadData()}
+          disabled={loading}
+        >
+          {loading ? "Refreshing..." : "Refresh dashboard"}
+        </button>
+      </div>
+
+      {loading ? (
+        <p className="empty-state">Loading your dashboard...</p>
+      ) : (
+        <>
+          <div className="overview-stat-grid">
+            <SummaryCard
+              label="Total tickets"
+              value={tickets.length}
+              description="All maintenance reports"
+            />
+            <SummaryCard
+              label="Awaiting assignment"
+              value={newUnassignedTickets.length}
+              description="New and unassigned"
+            />
+            <SummaryCard
+              label="In progress"
+              value={inProgressTickets.length}
+              description="Currently being handled"
+            />
+            <SummaryCard
+              label="Work completed"
+              value={completedTickets.length}
+              description="Awaiting final resolution"
+            />
+            <SummaryCard
+              label="Resolved"
+              value={resolvedTickets.length}
+              description="Closed maintenance issues"
+            />
+          </div>
+
+          <div className="overview-stat-grid overview-access-grid">
+            <SummaryCard
+              label="Authorized reporters"
+              value={reporters.filter((item) => item.isActive).length}
+              description="Active reporter authorizations"
+            />
+            <SummaryCard
+              label="Registered repairers"
+              value={activeRepairers.length}
+              description="Active and registered repairers"
+            />
+          </div>
+
+          <section className="dashboard overview-panel">
+            <div className="dashboard-heading">
+              <div>
+                <h3>New tickets requiring attention</h3>
+                <p className="section-description">
+                  The latest submissions that have not been assigned.
+                </p>
+              </div>
+
+              <Link className="text-link" to="/manager/new-tickets">
+                View all
+              </Link>
+            </div>
+
+            {newUnassignedTickets.length === 0 ? (
+              <p className="empty-state">
+                There are no unassigned tickets right now.
+              </p>
+            ) : (
+              <div className="recent-ticket-list">
+                {newUnassignedTickets.slice(0, 5).map((ticket) => (
+                  <article className="recent-ticket-row" key={ticket._id}>
+                    <div>
+                      <strong>{ticket.ticketNumber}</strong>
+                      <span>{ticket.location}</span>
+                    </div>
+                    <span className="status">{ticket.status}</span>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="overview-shortcuts">
+            <Link to="/manager/tickets" className="shortcut-card">
+              <span className="shortcut-icon">▤</span>
+              <strong>Manage all tickets</strong>
+              <span>Review, assign and track maintenance reports.</span>
+            </Link>
+
+            <Link to="/manager/reporters" className="shortcut-card">
+              <span className="shortcut-icon">♙</span>
+              <strong>Manage reporters</strong>
+              <span>Control who is authorized to submit reports.</span>
+            </Link>
+
+            <Link to="/manager/repairers" className="shortcut-card">
+              <span className="shortcut-icon">⚒</span>
+              <strong>Manage repairers</strong>
+              <span>Authorize repairers and manage their access.</span>
+            </Link>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  const newTicketsScreen = (
+    <div className="manager-screen">
+      <div className="screen-intro">
+        <div>
+          <p className="eyebrow">INCOMING MAINTENANCE REPORTS</p>
+          <h2>New &amp; Unassigned Tickets</h2>
+          <p className="section-description">
+            Review new submissions and assign them to an active repairer.
+          </p>
+        </div>
+
+        <span className="new-ticket-count">
+          {newUnassignedTickets.length}{" "}
+          {newUnassignedTickets.length === 1 ? "New ticket" : "New tickets"}
+        </span>
+      </div>
+
+      <p className="auto-refresh-note">
+        <span className="live-indicator" />
+        This screen refreshes automatically every 15 seconds.
+      </p>
+
+      {loading ? (
+        <p className="empty-state">Loading new maintenance tickets...</p>
+      ) : newUnassignedTickets.length === 0 ? (
+        <div className="dashboard new-tickets-empty">
+          <h3>You're all caught up!</h3>
+          <p>There are currently no new unassigned maintenance tickets.</p>
+        </div>
+      ) : (
+        <div className="new-ticket-list">
+          {newUnassignedTickets.map((ticket) => (
+            <article className="new-ticket-card" key={ticket._id}>
+              <div className="ticket-heading">
+                <strong>{ticket.ticketNumber}</strong>
+                <span className="status">{ticket.status}</span>
+              </div>
+
+              <h3>{ticket.location}</h3>
+              <p>{ticket.description}</p>
+
+              {ticket.photoUrl && (
+                <div className="ticket-photo">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenImage(ticket)}
+                    aria-label={`View image for ${ticket.ticketNumber}`}
+                    title="View full image"
+                    style={{
+                      display: "block",
+                      position: "relative",
+                      width: "100%",
+                      maxWidth: "420px",
+                      padding: 0,
+                      marginTop: "12px",
+                      border: "none",
+                      borderRadius: "12px",
+                      overflow: "hidden",
+                      background: "#111827",
+                      cursor: "zoom-in",
+                    }}
+                  >
+                    <img
+                      src={ticket.photoUrl}
+                      alt={`Maintenance issue for ${ticket.ticketNumber}`}
+                      loading="lazy"
+                      style={{
+                        display: "block",
+                        width: "100%",
+                        minHeight: "150px",
+                        maxHeight: "280px",
+                        objectFit: "contain",
+                        borderRadius: "12px",
+                      }}
+                    />
+
+                    <span
+                      style={{
+                        position: "absolute",
+                        left: "50%",
+                        bottom: "14px",
+                        transform: "translateX(-50%)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        padding: "10px 18px",
+                        borderRadius: "30px",
+                        backgroundColor: "rgba(17, 24, 39, 0.92)",
+                        color: "#ffffff",
+                        fontSize: "14px",
+                        fontWeight: "700",
+                        whiteSpace: "nowrap",
+                        boxShadow: "0 3px 12px rgba(0,0,0,0.3)",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      <span aria-hidden="true">⌕</span>
+                      View image
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              <div className="ticket-details">
+                <span>Urgency: {displayUrgency(ticket.urgency)}</span>
+                <span>Priority: {ticket.priority || "Not assigned"}</span>
+              </div>
+
+              <small>
+                Submitted: {new Date(ticket.createdAt).toLocaleString()}
+              </small>
+
+              {activeRepairers.length > 0 ? (
+                <div className="quick-assignment">
+                  <label htmlFor={`quick-repairer-${ticket._id}`}>
+                    Assign to repairer
+                  </label>
+
+                  <select
+                    id={`quick-repairer-${ticket._id}`}
+                    value={assignmentSelections[ticket._id] || ""}
+                    onChange={(event) =>
+                      setAssignmentSelections((previous) => ({
+                        ...previous,
+                        [ticket._id]: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Select a repairer</option>
+
+                    {activeRepairers.map((repairer) => (
+                      <option key={repairer.id} value={repairer.registeredUser}>
+                        {repairer.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <label htmlFor={`quick-notes-${ticket._id}`}>
+                    Instructions for repairer (optional)
+                  </label>
+
+                  <textarea
+                    id={`quick-notes-${ticket._id}`}
+                    value={assignmentNotesSelections[ticket._id] || ""}
+                    onChange={(event) =>
+                      setAssignmentNotesSelections((previous) => ({
+                        ...previous,
+                        [ticket._id]: event.target.value,
+                      }))
+                    }
+                    placeholder="Add instructions for the assigned repairer..."
+                    maxLength={500}
+                    rows={3}
+                  />
+
+                  <small>
+                    {(assignmentNotesSelections[ticket._id] || "").length}/500
+                    characters
+                  </small>
+
+                  <button
+                    type="button"
+                    onClick={() => handleQuickAssign(ticket._id)}
+                    disabled={saving || !assignmentSelections[ticket._id]}
+                  >
+                    {saving ? "Assigning..." : "Assign Ticket"}
+                  </button>
+                </div>
+              ) : (
+                <p className="assignment-unavailable">
+                  No active registered repairers are available.
+                </p>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const ticketsScreen = (
+    <div className="manager-screen">
+      <div className="screen-intro">
+        <div>
+          <p className="eyebrow">MAINTENANCE RECORDS</p>
+          <h2>All Maintenance Tickets</h2>
+          <p className="section-description">
+            Review all reports and manage ticket assignments.
+          </p>
+        </div>
+      </div>
+
+      <section className="form-section">
+        <h3>Assign or reassign a ticket</h3>
+        <p className="section-description">
+          Select a submitted ticket, choose a repairer and provide optional
+          assignment instructions.
+        </p>
+
+        {activeRepairers.length === 0 ? (
+          <p className="empty-state">
+            No registered active repairers are available.
+          </p>
+        ) : submittedTickets.length === 0 ? (
+          <p className="empty-state">
+            There are no submitted tickets available for assignment.
+          </p>
+        ) : (
+          <form onSubmit={handleAssign}>
+            <label htmlFor="assignment-ticket">Select maintenance ticket</label>
+
+            <select
+              id="assignment-ticket"
+              value={ticketId}
+              onChange={(event) =>
+                handleAssignmentTicketChange(event.target.value)
+              }
+              required
+            >
+              <option value="">Choose a ticket</option>
+
+              {submittedTickets.map((ticket) => (
+                <option key={ticket._id} value={ticket._id}>
+                  {ticket.ticketNumber} — {ticket.location}
+                  {ticket.assignedRepairer
+                    ? ` (Assigned to ${ticket.assignedRepairer.name})`
+                    : " (Unassigned)"}
+                </option>
+              ))}
+            </select>
+
+            <label htmlFor="assignment-repairer">Assign to repairer</label>
+
+            <select
+              id="assignment-repairer"
+              value={repairerId}
+              onChange={(event) => setRepairerId(event.target.value)}
+              required
+            >
+              <option value="">Choose a repairer</option>
+
+              {activeRepairers.map((repairer) => (
+                <option key={repairer.id} value={repairer.registeredUser}>
+                  {repairer.name}
+                </option>
+              ))}
+            </select>
+
+            <label htmlFor="assignment-notes">
+              Instructions for repairer (optional)
+            </label>
+
+            <textarea
+              id="assignment-notes"
+              value={assignmentNotes}
+              onChange={(event) => setAssignmentNotes(event.target.value)}
+              placeholder="Add instructions, access information or specific areas to inspect..."
+              maxLength={500}
+              rows={4}
+            />
+
+            <small>{assignmentNotes.length}/500 characters</small>
+
+            <button type="submit" disabled={saving || loading}>
+              {saving ? "Assigning..." : "Assign / Reassign Ticket"}
+            </button>
+          </form>
+        )}
+      </section>
+
+      <TicketsPage token={token} title="All Maintenance Tickets" />
+    </div>
+  );
+
+  const reportersScreen = (
+    <div className="manager-screen">
+      <div className="screen-intro">
+        <div>
+          <p className="eyebrow">ACCESS CONTROL</p>
+          <h2>Manage Reporters</h2>
+          <p className="section-description">
+            Review access requests and manage people authorised to submit
+            maintenance reports.
+          </p>
+        </div>
+
+        <span className="record-count">
+          {reporters.length} {reporters.length === 1 ? "record" : "records"}
+        </span>
+      </div>
+
+      {/* NEW REPORTER APPROVAL SYSTEM */}
+      <ReporterAccessRequests token={token} onUpdated={() => loadData(false)} />
+
+      {/* EXISTING REPORTER AUTHORIZATION RECORDS */}
+      <section className="dashboard">
+        <div className="dashboard-heading">
+          <div>
+            <h3>Reporter Records</h3>
+            <p className="section-description">
+              View existing Reporter accounts and manage their access.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="refresh-button"
+            onClick={() => loadData()}
+            disabled={loading}
+          >
+            {loading ? "Loading..." : "Refresh"}
+          </button>
+        </div>
+
+        {loading ? (
+          <p className="empty-state">Loading reporters...</p>
+        ) : reporters.length === 0 ? (
+          <p className="empty-state">
+            No Reporter accounts or authorisation records found.
+          </p>
+        ) : (
+          <div className="reporter-list">
+            {reporters.map((reporter) => (
+              <article className="reporter-row" key={reporter.id}>
+                <div className="reporter-info">
+                  <h3>{reporter.name}</h3>
+                  <p>{reporter.email}</p>
+
+                  <div className="reporter-meta">
+                    <span>
+                      {reporter.registered ? "Registered" : "Not registered"}
+                    </span>
+
+                    <span
+                      className={
+                        reporter.isActive
+                          ? "reporter-status active"
+                          : "reporter-status revoked"
+                      }
+                    >
+                      {reporter.isActive ? "Access active" : "Access revoked"}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className={
+                    reporter.isActive ? "revoke-button" : "reactivate-button"
+                  }
+                  disabled={updatingId === `reporter-${reporter.id}`}
+                  onClick={() => handleAccessChange(reporter, "reporter")}
+                >
+                  {updatingId === `reporter-${reporter.id}`
+                    ? "Updating..."
+                    : reporter.isActive
+                      ? "Revoke Access"
+                      : "Reactivate Access"}
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+
+  const repairersScreen = (
+    <div className="manager-screen">
+      <div className="screen-intro">
+        <div>
+          <p className="eyebrow">MAINTENANCE TEAM</p>
+          <h2>Manage Repairers</h2>
+          <p className="section-description">
+            Authorize maintenance personnel to register and receive assigned
+            jobs. Their authorized names are visible to reporters.
+          </p>
+        </div>
+
+        <span className="record-count">
+          {repairers.length} {repairers.length === 1 ? "record" : "records"}
+        </span>
+      </div>
+
+      <section className="form-section">
+        <h3>Authorize a repairer</h3>
+
+        <form onSubmit={(event) => handleAuthorize(event, "repairer")}>
+          <label htmlFor="repairer-name">Repairer's full name</label>
+
+          <input
+            id="repairer-name"
+            value={repairerName}
+            onChange={(event) => setRepairerName(event.target.value)}
+            placeholder="Enter the repairer's full name"
+            maxLength={100}
+            required
+          />
+
+          <label htmlFor="repairer-email">Repairer email</label>
+
+          <input
+            id="repairer-email"
+            type="email"
+            value={repairerEmail}
+            onChange={(event) => setRepairerEmail(event.target.value)}
+            placeholder="repairer@example.com"
+            required
+          />
+
+          <button type="submit" disabled={saving}>
+            {saving ? "Saving..." : "Authorize Repairer"}
+          </button>
+        </form>
+      </section>
+
+      <section className="dashboard">
+        <div className="dashboard-heading">
+          <div>
+            <h3>Repairer Records</h3>
+            <p className="section-description">
+              View registration status and manage repairer access.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="refresh-button"
+            onClick={() => loadData()}
+            disabled={loading}
+          >
+            {loading ? "Loading..." : "Refresh"}
+          </button>
+        </div>
+
+        {loading ? (
+          <p className="empty-state">Loading repairers...</p>
+        ) : repairers.length === 0 ? (
+          <p className="empty-state">No repairers have been authorized yet.</p>
+        ) : (
+          <div className="reporter-list">
+            {repairers.map((repairer) => (
+              <article className="reporter-row" key={repairer.id}>
+                <div className="reporter-info">
+                  <h3>{repairer.name}</h3>
+                  <p>{repairer.email}</p>
+
+                  <div className="reporter-meta">
+                    <span>
+                      {repairer.registered ? "Registered" : "Not registered"}
+                    </span>
+
+                    <span
+                      className={
+                        repairer.isActive
+                          ? "reporter-status active"
+                          : "reporter-status revoked"
+                      }
+                    >
+                      {repairer.isActive ? "Access active" : "Access revoked"}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className={
+                    repairer.isActive ? "revoke-button" : "reactivate-button"
+                  }
+                  disabled={updatingId === `repairer-${repairer.id}`}
+                  onClick={() => handleAccessChange(repairer, "repairer")}
+                >
+                  {updatingId === `repairer-${repairer.id}`
+                    ? "Updating..."
+                    : repairer.isActive
+                      ? "Revoke Access"
+                      : "Reactivate Access"}
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+
+  const screens = {
+    overview: overviewScreen,
+    "new-tickets": newTicketsScreen,
+    tickets: ticketsScreen,
+    reporters: reportersScreen,
+    repairers: repairersScreen,
+  };
+
+  return (
+    <div className="manager-page">
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <p className="success-message" role="status">
+          {message}
+        </p>
+      )}
+
+      {screens[view] || overviewScreen}
+
+      {/* ASSIGNMENT CONFIRMATION */}
+      {assignmentConfirmation && (
+        <div
+          role="presentation"
+          onClick={() => setAssignmentConfirmation(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 2000,
+            backgroundColor: "rgba(15, 23, 42, 0.78)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            backdropFilter: "blur(5px)",
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assignment-success-title"
+            aria-describedby="assignment-success-description"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "480px",
+              backgroundColor: "#ffffff",
+              borderRadius: "20px",
+              padding: "32px 26px",
+              textAlign: "center",
+              boxShadow: "0 25px 70px rgba(0,0,0,0.3)",
+              position: "relative",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setAssignmentConfirmation(null)}
+              aria-label="Close assignment confirmation"
+              style={{
+                position: "absolute",
+                top: "16px",
+                right: "16px",
+                border: "none",
+                background: "#f1f5f9",
+                color: "#475569",
+                width: "34px",
+                height: "34px",
+                borderRadius: "50%",
+                cursor: "pointer",
+                fontSize: "20px",
+              }}
+            >
+              ×
+            </button>
+
+            <div
+              style={{
+                width: "76px",
+                height: "76px",
+                borderRadius: "50%",
+                backgroundColor: "#dcfce7",
+                color: "#15803d",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 20px",
+                fontSize: "42px",
+                fontWeight: 700,
+              }}
+            >
+              ✓
+            </div>
+
+            <p
+              style={{
+                color: "#15803d",
+                fontSize: "12px",
+                fontWeight: 800,
+                letterSpacing: "1.5px",
+                marginBottom: "10px",
+              }}
+            >
+              ASSIGNMENT CONFIRMED
+            </p>
+
+            <h2
+              id="assignment-success-title"
+              style={{
+                color: "#0f172a",
+                fontSize: "25px",
+                fontWeight: 800,
+                margin: "0 0 12px",
+              }}
+            >
+              {assignmentConfirmation.title}
+            </h2>
+
+            <p
+              id="assignment-success-description"
+              style={{
+                color: "#64748b",
+                fontSize: "14px",
+                lineHeight: 1.7,
+                marginBottom: "24px",
+              }}
+            >
+              The maintenance assignment has been successfully saved in
+              FacilityFix.
+            </p>
+
+            <div
+              style={{
+                backgroundColor: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: "13px",
+                padding: "18px",
+                marginBottom: "18px",
+                textAlign: "left",
+              }}
+            >
+              <p
+                style={{
+                  color: "#64748b",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  marginBottom: "7px",
+                  textTransform: "uppercase",
+                  letterSpacing: "1px",
+                }}
+              >
+                Ticket Reference
+              </p>
+
+              <strong
+                style={{
+                  display: "block",
+                  color: "#ea580c",
+                  fontSize: "23px",
+                  fontWeight: 800,
+                  marginBottom: "18px",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {assignmentConfirmation.ticketNumber}
+              </strong>
+
+              <p
+                style={{
+                  color: "#64748b",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  marginBottom: "5px",
+                  textTransform: "uppercase",
+                  letterSpacing: "1px",
+                }}
+              >
+                Assigned Repairer
+              </p>
+
+              <strong
+                style={{
+                  display: "block",
+                  color: "#0f172a",
+                  fontSize: "16px",
+                  marginBottom: "18px",
+                }}
+              >
+                {assignmentConfirmation.repairerName}
+              </strong>
+
+              <p
+                style={{
+                  color: "#64748b",
+                  fontSize: "11px",
+                  fontWeight: 700,
+                  marginBottom: "6px",
+                  textTransform: "uppercase",
+                  letterSpacing: "1px",
+                }}
+              >
+                Assignment Instructions
+              </p>
+
+              <p
+                style={{
+                  color: "#334155",
+                  fontSize: "13px",
+                  lineHeight: 1.6,
+                  margin: 0,
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {assignmentConfirmation.assignmentNotes.trim()
+                  ? assignmentConfirmation.assignmentNotes
+                  : "No additional instructions were provided."}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setAssignmentConfirmation(null)}
+              style={{
+                display: "block",
+                width: "100%",
+                padding: "14px 18px",
+                border: "none",
+                borderRadius: "10px",
+                backgroundColor: "#ea580c",
+                color: "#ffffff",
+                fontWeight: 700,
+                fontSize: "14px",
+                cursor: "pointer",
+              }}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* FULL-SIZE PHOTO PREVIEW */}
+      {previewImage && (
+        <div
+          role="presentation"
+          onClick={handleCloseImage}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            backgroundColor: "rgba(0, 0, 0, 0.88)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Photo for ${previewImage.ticketNumber}`}
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              backgroundColor: "#ffffff",
+              borderRadius: "14px",
+              padding: "14px",
+              width: "100%",
+              maxWidth: "1000px",
+              maxHeight: "95vh",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                width: "100%",
+                marginBottom: "12px",
+              }}
+            >
+              <strong>{previewImage.ticketNumber}</strong>
+
+              <button
+                type="button"
+                onClick={handleCloseImage}
+                aria-label="Close image preview"
+                style={{
+                  border: "none",
+                  borderRadius: "8px",
+                  padding: "9px 16px",
+                  backgroundColor: "#1f2937",
+                  color: "#ffffff",
+                  cursor: "pointer",
+                  fontSize: "14px",
+                }}
+              >
+                Close ✕
+              </button>
+            </div>
+
+            <img
+              src={previewImage.photoUrl}
+              alt={`Full maintenance issue photo for ${previewImage.ticketNumber}`}
+              style={{
+                display: "block",
+                maxWidth: "100%",
+                maxHeight: "82vh",
+                objectFit: "contain",
+                borderRadius: "8px",
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default ManagerPage;

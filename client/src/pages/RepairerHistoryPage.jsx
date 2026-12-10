@@ -1,0 +1,425 @@
+import { useEffect, useState } from "react";
+
+const API = "http://localhost:5000/api/tickets";
+
+function statusColors(status) {
+  const styles = {
+    "Work Completed": {
+      backgroundColor: "#f0fdf4",
+      color: "#15803d",
+    },
+    Resolved: {
+      backgroundColor: "#ecfdf5",
+      color: "#047857",
+    },
+  };
+
+  return (
+    styles[status] || {
+      backgroundColor: "#f1f5f9",
+      color: "#475569",
+    }
+  );
+}
+
+function RepairerHistoryPage({ token }) {
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Stores the photo currently being viewed.
+  const [previewImage, setPreviewImage] = useState(null);
+
+  // Stores the selected history filter.
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadHistory() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await fetch(API, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Could not load work history.");
+        }
+
+        const completedJobs = (Array.isArray(data) ? data : [])
+          .filter(
+            (ticket) =>
+              ticket.status === "Work Completed" ||
+              ticket.status === "Resolved",
+          )
+          .sort(
+            (a, b) =>
+              new Date(b.updatedAt || b.createdAt).getTime() -
+              new Date(a.updatedAt || a.createdAt).getTime(),
+          );
+
+        setTickets(completedJobs);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Could not load work history.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    loadHistory();
+
+    return () => controller.abort();
+  }, [token]);
+
+  // Open the selected ticket photo.
+  function handleOpenImage(ticket) {
+    if (!ticket.photoUrl) return;
+
+    setPreviewImage({
+      photoUrl: ticket.photoUrl,
+      ticketNumber: ticket.ticketNumber,
+    });
+  }
+
+  // Close the image preview.
+  function handleCloseImage() {
+    setPreviewImage(null);
+  }
+
+  // Allow the repairer to close the image using the Escape key.
+  useEffect(() => {
+    if (!previewImage) return;
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setPreviewImage(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [previewImage]);
+
+  // Calculate the number of jobs in each status.
+  const workCompletedCount = tickets.filter(
+    (ticket) => ticket.status === "Work Completed",
+  ).length;
+
+  const resolvedCount = tickets.filter(
+    (ticket) => ticket.status === "Resolved",
+  ).length;
+
+  // Available history filters.
+  const filters = [
+    {
+      value: "All",
+      label: "All",
+      count: tickets.length,
+    },
+    {
+      value: "Work Completed",
+      label: "Work Completed",
+      count: workCompletedCount,
+    },
+    {
+      value: "Resolved",
+      label: "Resolved",
+      count: resolvedCount,
+    },
+  ];
+
+  // Display jobs according to the selected filter.
+  const filteredTickets =
+    statusFilter === "All"
+      ? tickets
+      : tickets.filter((ticket) => ticket.status === statusFilter);
+
+  return (
+    <div className="manager-screen">
+      {/* PAGE HEADING */}
+      <div className="screen-intro">
+        <div>
+          <p className="eyebrow">REPAIRER WORKSPACE</p>
+          <h2>Work History</h2>
+          <p className="section-description">
+            Review maintenance jobs you have completed.
+          </p>
+        </div>
+
+        <span className="record-count">
+          {tickets.length} {tickets.length === 1 ? "record" : "records"}
+        </span>
+      </div>
+
+      {error && (
+        <p className="error-message" role="alert">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <p className="empty-state">Loading work history...</p>
+      ) : tickets.length === 0 ? (
+        <section className="dashboard history-empty">
+          <h3>No completed jobs yet</h3>
+          <p>
+            Jobs will appear here after their status changes to Work Completed
+            or Resolved.
+          </p>
+        </section>
+      ) : (
+        <>
+          {/* OVAL HISTORY FILTERS */}
+          <div
+            className="repairer-history-filters"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "9px",
+              margin: "20px 0",
+            }}
+            aria-label="Filter work history by status"
+          >
+            {filters.map((filter) => {
+              const selected = statusFilter === filter.value;
+
+              return (
+                <button
+                  key={filter.value}
+                  type="button"
+                  onClick={() => setStatusFilter(filter.value)}
+                  aria-pressed={selected}
+                  style={{
+                    padding: "9px 16px",
+                    borderRadius: "999px",
+                    border: selected
+                      ? "1px solid #ea580c"
+                      : "1px solid #e2e8f0",
+                    backgroundColor: selected ? "#ea580c" : "#ffffff",
+                    color: selected ? "#ffffff" : "#475569",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    transition: "all 0.2s ease",
+                  }}
+                >
+                  {filter.label}
+
+                  <span
+                    style={{
+                      marginLeft: "6px",
+                      opacity: selected ? 0.9 : 0.7,
+                    }}
+                  >
+                    {filter.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* FILTERED WORK HISTORY */}
+          {filteredTickets.length === 0 ? (
+            <section className="dashboard history-empty">
+              <h3>No {statusFilter.toLowerCase()} jobs</h3>
+              <p>
+                There are currently no jobs with this status in your work
+                history.
+              </p>
+            </section>
+          ) : (
+            <div className="ticket-list">
+              {filteredTickets.map((ticket) => (
+                <article className="ticket-card" key={ticket._id}>
+                  <div className="ticket-heading">
+                    <strong>{ticket.ticketNumber}</strong>
+
+                    <span
+                      className="status"
+                      style={{
+                        ...statusColors(ticket.status),
+                        padding: "6px 12px",
+                        borderRadius: "999px",
+                        fontWeight: 700,
+                      }}
+                    >
+                      {ticket.status}
+                    </span>
+                  </div>
+
+                  <h3>{ticket.location}</h3>
+
+                  <p>{ticket.description}</p>
+
+                  <div className="ticket-details">
+                    <span>Urgency: {ticket.urgency || "Not specified"}</span>
+                  </div>
+
+                  {/* PHOTO WITH VISIBLE VIEW IMAGE OVERLAY */}
+                  {ticket.photoUrl && (
+                    <div className="repairer-ticket-photo">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenImage(ticket)}
+                        aria-label={`View image for ${ticket.ticketNumber}`}
+                        title="View full image"
+                        style={{
+                          display: "block",
+                          position: "relative",
+                          width: "100%",
+                          maxWidth: "360px",
+                          padding: 0,
+                          marginTop: "12px",
+                          border: "none",
+                          borderRadius: "12px",
+                          overflow: "hidden",
+                          background: "#111827",
+                          cursor: "zoom-in",
+                        }}
+                      >
+                        <img
+                          src={ticket.photoUrl}
+                          alt={`Maintenance issue at ${ticket.location}`}
+                          loading="lazy"
+                          style={{
+                            display: "block",
+                            width: "100%",
+                            minHeight: "150px",
+                            maxHeight: "240px",
+                            objectFit: "cover",
+                          }}
+                        />
+
+                        <span
+                          style={{
+                            position: "absolute",
+                            left: "50%",
+                            bottom: "14px",
+                            transform: "translateX(-50%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: "8px",
+                            padding: "10px 18px",
+                            borderRadius: "999px",
+                            backgroundColor: "rgba(17, 24, 39, 0.92)",
+                            color: "#ffffff",
+                            fontSize: "14px",
+                            fontWeight: 700,
+                            whiteSpace: "nowrap",
+                            boxShadow: "0 3px 12px rgba(0,0,0,0.3)",
+                            pointerEvents: "none",
+                          }}
+                        >
+                          View image
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
+                  <small>
+                    Last updated:{" "}
+                    {new Date(
+                      ticket.updatedAt || ticket.createdAt,
+                    ).toLocaleString()}
+                  </small>
+                </article>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* FULL-SIZE PHOTO PREVIEW */}
+      {previewImage && (
+        <div
+          role="presentation"
+          onClick={handleCloseImage}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            backgroundColor: "rgba(0, 0, 0, 0.88)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Photo for ${previewImage.ticketNumber}`}
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              backgroundColor: "#ffffff",
+              borderRadius: "14px",
+              padding: "14px",
+              width: "100%",
+              maxWidth: "1000px",
+              maxHeight: "95vh",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                width: "100%",
+                marginBottom: "12px",
+              }}
+            >
+              <strong>{previewImage.ticketNumber}</strong>
+
+              <button
+                type="button"
+                onClick={handleCloseImage}
+                aria-label="Close image preview"
+                style={{
+                  border: "none",
+                  borderRadius: "8px",
+                  padding: "9px 16px",
+                  backgroundColor: "#1f2937",
+                  color: "#ffffff",
+                  cursor: "pointer",
+                  fontSize: "14px",
+                }}
+              >
+                Close ✕
+              </button>
+            </div>
+
+            <img
+              src={previewImage.photoUrl}
+              alt={`Full maintenance issue photo for ${previewImage.ticketNumber}`}
+              style={{
+                display: "block",
+                maxWidth: "100%",
+                maxHeight: "82vh",
+                objectFit: "contain",
+                borderRadius: "8px",
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default RepairerHistoryPage;

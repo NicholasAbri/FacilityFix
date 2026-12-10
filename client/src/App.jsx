@@ -1,53 +1,602 @@
-import { Navigate, NavLink, Route, Routes } from "react-router-dom";
-import ReportPage from "./pages/ReporterPage.jsx";
-import TicketsPage from "./pages/TicketsPage.jsx";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
+
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+import ReporterPage from "./pages/ReporterPage";
+import TicketsPage from "./pages/TicketsPage";
+import ManagerPage from "./pages/ManagerPage";
+import RepairerPage from "./pages/RepairerPage";
+import OverviewPage from "./pages/OverviewPage";
+import RepairerHistoryPage from "./pages/RepairerHistoryPage";
+
 import "./App.css";
 
-function App() {
-  return (
-    <main className="app">
-      <header className="header">
-        <div>
-          <p className="eyebrow">BUILDING MAINTENANCE</p>
-          <h1>FacilityFix</h1>
+const TICKETS_API = "http://localhost:5000/api/tickets";
 
-          <p className="subtitle">
-            Report issues. Track repairs. Keep facilities running.
-          </p>
+// Set to true if you want the menu kept open the first time someone visits.
+const DEFAULT_PINNED = false;
+const SIDEBAR_KEY = "facilityfix_sidebar_pinned";
+
+function homeFor(role) {
+  if (role === "manager") return "/manager/overview";
+  if (role === "repairer") return "/repairer/overview";
+  if (role === "reporter") return "/report/overview";
+
+  return "/login";
+}
+
+function roleLabel(role) {
+  const labels = {
+    manager: "Facility Manager",
+    reporter: "Reporter",
+    repairer: "Repairer",
+  };
+
+  return labels[role] || "User";
+}
+
+function pageTitle(pathname) {
+  const titles = {
+    "/manager/overview": "Overview",
+    "/manager/new-tickets": "New Tickets",
+    "/manager/tickets": "All Tickets",
+    "/manager/reporters": "Reporter Management",
+    "/manager/repairers": "Repairer Management",
+    "/report/overview": "Overview",
+    "/report/new": "Report an Issue",
+    "/report/tickets": "My Tickets",
+    "/repairer/overview": "Overview",
+    "/repairer/jobs": "Assigned Jobs",
+    "/repairer/history": "Work History",
+  };
+
+  return titles[pathname] || "Workspace";
+}
+
+function getNavigation(role, ticketCount) {
+  if (role === "manager") {
+    return [
+      { label: "Overview", to: "/manager/overview", icon: "⌂" },
+      { label: "New Tickets", to: "/manager/new-tickets", icon: "✦" },
+      { label: "All Tickets", to: "/manager/tickets", icon: "▤" },
+      { label: "Reporters", to: "/manager/reporters", icon: "♙" },
+      { label: "Repairers", to: "/manager/repairers", icon: "⚒" },
+    ];
+  }
+
+  if (role === "reporter") {
+    return [
+      { label: "Overview", to: "/report/overview", icon: "⌂" },
+      { label: "Report an Issue", to: "/report/new", icon: "+" },
+      {
+        label: "My Tickets",
+        to: "/report/tickets",
+        icon: "▤",
+        count: ticketCount,
+      },
+    ];
+  }
+
+  if (role === "repairer") {
+    return [
+      { label: "Overview", to: "/repairer/overview", icon: "⌂" },
+      { label: "Assigned Jobs", to: "/repairer/jobs", icon: "⚒" },
+      { label: "Work History", to: "/repairer/history", icon: "◷" },
+    ];
+  }
+
+  return [];
+}
+
+function RequireAuth({ user, allowedRoles, children }) {
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!allowedRoles.includes(user.role)) {
+    return <Navigate to={homeFor(user.role)} replace />;
+  }
+
+  return children;
+}
+
+function isMobileScreen() {
+  return window.matchMedia("(max-width: 700px)").matches;
+}
+
+function SidebarIcon() {
+  return (
+    <svg
+      className="sidebar-toggle-icon"
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="3.5" />
+      <path d="M9.5 4v16" />
+      <rect
+        className="sidebar-toggle-pane"
+        x="4.6"
+        y="5.6"
+        width="3.4"
+        height="12.8"
+        rx="1.4"
+        fill="currentColor"
+        stroke="none"
+      />
+    </svg>
+  );
+}
+
+function DashboardShell({ user, ticketCount, onLogout, children }) {
+  const location = useLocation();
+  const navigation = getNavigation(user.role, ticketCount);
+  const title = pageTitle(location.pathname);
+
+  // pinned = the person clicked to keep the menu open.
+  const [pinned, setPinned] = useState(() => {
+    if (isMobileScreen()) return false;
+
+    try {
+      const saved = localStorage.getItem(SIDEBAR_KEY);
+      return saved === null ? DEFAULT_PINNED : saved === "true";
+    } catch {
+      return DEFAULT_PINNED;
+    }
+  });
+
+  // hovering = the mouse is over the button or the sidebar (peek mode).
+  const [hovering, setHovering] = useState(false);
+  const closeTimer = useRef(null);
+  const hoverLocked = useRef(false);
+
+  const isOpen = pinned || hovering;
+
+  function savePinned(value) {
+    if (isMobileScreen()) return;
+
+    try {
+      localStorage.setItem(SIDEBAR_KEY, String(value));
+    } catch {
+      // Storage unavailable; the menu still works for this visit.
+    }
+  }
+
+  function clearCloseTimer() {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }
+
+  function handlePointerEnter(event) {
+    if (event.pointerType !== "mouse" || hoverLocked.current) return;
+
+    clearCloseTimer();
+    setHovering(true);
+  }
+
+  function handlePointerLeave(event) {
+    if (event.pointerType !== "mouse") return;
+
+    hoverLocked.current = false;
+    clearCloseTimer();
+    closeTimer.current = setTimeout(() => setHovering(false), 200);
+  }
+
+  function togglePinned() {
+    clearCloseTimer();
+
+    if (pinned) {
+      setPinned(false);
+      setHovering(false);
+      // Stay closed until the mouse leaves the button and comes back.
+      hoverLocked.current = true;
+      savePinned(false);
+    } else {
+      setPinned(true);
+      savePinned(true);
+    }
+  }
+
+  function handleNavigate() {
+    if (isMobileScreen()) setPinned(false);
+  }
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape" && isMobileScreen()) {
+        setPinned(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      clearCloseTimer();
+    };
+  }, []);
+
+  return (
+    <div
+      className={`dashboard-layout collapsible ${pinned ? "is-pinned" : ""} ${
+        isOpen ? "is-open" : ""
+      }`}
+    >
+      <button
+        type="button"
+        className="sidebar-toggle"
+        onClick={togglePinned}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
+        aria-label={pinned ? "Hide menu" : "Keep menu open"}
+        aria-pressed={pinned}
+      >
+        <SidebarIcon />
+      </button>
+
+      <div
+        className="sidebar-backdrop"
+        onClick={() => setPinned(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        className="sidebar"
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
+      >
+        <div className="sidebar-brand">
+          <div className="brand-mark">F</div>
+          <div>
+            <h1>FacilityFix</h1>
+            <p>Building Maintenance</p>
+          </div>
         </div>
 
-        <span className="environment-label">Development</span>
+        <div className="sidebar-user">
+          <div className="sidebar-avatar">
+            {(user.name || "U").charAt(0).toUpperCase()}
+          </div>
+          <div className="sidebar-user-info">
+            <strong>{user.name || "User"}</strong>
+            <span>{roleLabel(user.role)}</span>
+          </div>
+        </div>
+
+        <nav className="sidebar-navigation" aria-label="Workspace navigation">
+          <p className="sidebar-section-label">WORKSPACE</p>
+
+          {navigation.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end
+              onClick={handleNavigate}
+              className={({ isActive }) =>
+                `sidebar-link ${isActive ? "active" : ""}`
+              }
+            >
+              <span className="sidebar-link-icon" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span>{item.label}</span>
+              {item.count !== undefined && item.count !== null && (
+                <span className="sidebar-count">{item.count}</span>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-role-note">
+            <span className="sidebar-role-dot" />
+            <span>{roleLabel(user.role)} workspace</span>
+          </div>
+
+          <button className="sidebar-logout" onClick={onLogout} type="button">
+            <span aria-hidden="true">↪</span>
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      <div className="workspace-main">
+        <header className="workspace-topbar">
+          <div>
+            <p className="topbar-eyebrow">FACILITYFIX WORKSPACE</p>
+            <h2>{title}</h2>
+          </div>
+
+          <div className="topbar-user">
+            <div className="topbar-user-avatar">
+              {(user.name || "U").charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <strong>{user.name || "User"}</strong>
+              <span>{roleLabel(user.role)}</span>
+            </div>
+          </div>
+        </header>
+
+        <main className="workspace-content">{children}</main>
+
+        <footer className="workspace-footer">
+          FacilityFix <span>·</span> Building Maintenance
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function PublicLayout({ children }) {
+  return (
+    <div className="public-layout">
+      <header className="public-header">
+        <div className="public-brand">
+          <div className="brand-mark">F</div>
+          <div>
+            <h1>FacilityFix</h1>
+            <p>Building Maintenance</p>
+          </div>
+        </div>
+
+        <span className="public-tagline">
+          Report issues. Track repairs. Keep facilities running.
+        </span>
       </header>
 
-      <nav className="top-nav" aria-label="Main navigation">
-        <NavLink
-          to="/report"
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
+      <main className="public-content">{children}</main>
+
+      <footer className="public-footer">
+        FacilityFix · Building Maintenance
+      </footer>
+    </div>
+  );
+}
+
+function App() {
+  const [session, setSession] = useState(() => {
+    const token = sessionStorage.getItem("facilityfix_token");
+    const savedUser = sessionStorage.getItem("facilityfix_user");
+
+    if (!token || !savedUser) {
+      return { token: null, user: null };
+    }
+
+    try {
+      return {
+        token,
+        user: JSON.parse(savedUser),
+      };
+    } catch {
+      sessionStorage.removeItem("facilityfix_token");
+      sessionStorage.removeItem("facilityfix_user");
+      return { token: null, user: null };
+    }
+  });
+
+  const [ticketCount, setTicketCount] = useState(null);
+  const { token, user } = session;
+
+  const refreshTicketCount = useCallback(async () => {
+    if (!token || user?.role !== "reporter") {
+      setTicketCount(null);
+      return;
+    }
+
+    try {
+      const response = await fetch(TICKETS_API, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) {
+        setTicketCount(null);
+        return;
+      }
+
+      const data = await response.json();
+      setTicketCount(Array.isArray(data) ? data.length : null);
+    } catch {
+      setTicketCount(null);
+    }
+  }, [token, user?.role]);
+
+  useEffect(() => {
+    refreshTicketCount();
+  }, [refreshTicketCount]);
+
+  function handleLogin(newToken, newUser) {
+    sessionStorage.setItem("facilityfix_token", newToken);
+    sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
+    setSession({ token: newToken, user: newUser });
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem("facilityfix_token");
+    sessionStorage.removeItem("facilityfix_user");
+    setSession({ token: null, user: null });
+    setTicketCount(null);
+  }
+
+  const routes = (
+    <Routes>
+      <Route
+        path="/"
+        element={<Navigate to={user ? homeFor(user.role) : "/login"} replace />}
+      />
+
+      <Route
+        path="/login"
+        element={
+          user ? (
+            <Navigate to={homeFor(user.role)} replace />
+          ) : (
+            <LoginPage onLogin={handleLogin} />
+          )
+        }
+      />
+
+      <Route
+        path="/register"
+        element={
+          user ? <Navigate to={homeFor(user.role)} replace /> : <RegisterPage />
+        }
+      />
+
+      {/* Manager routes: each menu item opens a separate screen. */}
+      <Route
+        path="/manager"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <Navigate to="/manager/overview" replace />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/overview"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <ManagerPage token={token} view="overview" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/new-tickets"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <ManagerPage token={token} view="new-tickets" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/tickets"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <ManagerPage token={token} view="tickets" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/reporters"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <ManagerPage token={token} view="reporters" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/repairers"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <ManagerPage token={token} view="repairers" />
+          </RequireAuth>
+        }
+      />
+
+      {/* Reporter routes. */}
+      <Route
+        path="/report"
+        element={
+          <RequireAuth user={user} allowedRoles={["reporter"]}>
+            <Navigate to="/report/overview" replace />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/report/overview"
+        element={
+          <RequireAuth user={user} allowedRoles={["reporter"]}>
+            <OverviewPage token={token} role="reporter" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/report/new"
+        element={
+          <RequireAuth user={user} allowedRoles={["reporter"]}>
+            <ReporterPage token={token} onTicketsChanged={refreshTicketCount} />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/report/tickets"
+        element={
+          <RequireAuth user={user} allowedRoles={["reporter"]}>
+            <TicketsPage token={token} title="My Tickets" />
+          </RequireAuth>
+        }
+      />
+
+      {/* Repairer routes. */}
+      <Route
+        path="/repairer"
+        element={
+          <RequireAuth user={user} allowedRoles={["repairer"]}>
+            <Navigate to="/repairer/overview" replace />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/repairer/overview"
+        element={
+          <RequireAuth user={user} allowedRoles={["repairer"]}>
+            <OverviewPage token={token} role="repairer" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/repairer/jobs"
+        element={
+          <RequireAuth user={user} allowedRoles={["repairer"]}>
+            <RepairerPage token={token} />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/repairer/history"
+        element={
+          <RequireAuth user={user} allowedRoles={["repairer"]}>
+            <RepairerHistoryPage token={token} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="*"
+        element={<Navigate to={user ? homeFor(user.role) : "/login"} replace />}
+      />
+    </Routes>
+  );
+
+  return (
+    <div className={user ? "app app-authenticated" : "app app-public"}>
+      {user ? (
+        <DashboardShell
+          user={user}
+          ticketCount={ticketCount}
+          onLogout={handleLogout}
         >
-          Report an Issue
-        </NavLink>
-
-        <NavLink
-          to="/tickets"
-          className={({ isActive }) =>
-            isActive ? "nav-link active" : "nav-link"
-          }
-        >
-          Tickets Dashboard
-        </NavLink>
-      </nav>
-
-      <Routes>
-        <Route path="/" element={<Navigate to="/report" replace />} />
-        <Route path="/report" element={<ReportPage />} />
-        <Route path="/tickets" element={<TicketsPage />} />
-        <Route path="*" element={<Navigate to="/report" replace />} />
-      </Routes>
-
-      <footer>FacilityFix · Building Maintenance</footer>
-    </main>
+          {routes}
+        </DashboardShell>
+      ) : (
+        <PublicLayout>{routes}</PublicLayout>
+      )}
+    </div>
   );
 }
 

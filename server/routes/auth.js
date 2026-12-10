@@ -1,0 +1,392 @@
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+
+const User = require("../models/User");
+const ReporterAuthorization = require("../models/ReporterAuthorization");
+const RepairerAuthorization = require("../models/RepairerAuthorization");
+const ReporterAccessRequest = require("../models/ReporterAccessRequest");
+
+const { requireAuth } = require("../middleware/auth");
+
+const router = express.Router();
+
+function normalizeName(name) {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+// ========================================
+// REPORTER: REQUEST ACCOUNT ACCESS
+// ========================================
+
+router.post("/reporter-requests", async (req, res) => {
+  try {
+    const body = req.body || {};
+
+    const name =
+      typeof body.name === "string"
+        ? body.name.trim().replace(/\s+/g, " ")
+        : "";
+
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+
+    const password = body.password;
+
+    if (!name || name.length > 100) {
+      return res.status(400).json({
+        message: "Enter your full name (maximum 100 characters).",
+      });
+    }
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({
+        message: "Enter a valid email address.",
+      });
+    }
+
+    if (
+      typeof password !== "string" ||
+      password.length < 8 ||
+      Buffer.byteLength(password, "utf8") > 72
+    ) {
+      return res.status(400).json({
+        message:
+          "Your password must be at least 8 characters and no more than 72 bytes.",
+      });
+    }
+
+    // Prevent duplicate accounts.
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message:
+          "An account already exists with this email. Contact the manager if you need your access restored.",
+      });
+    }
+
+    // Preserve the existing Repairer registration process.
+    const repairerAuthorization = await RepairerAuthorization.findOne({
+      email,
+    });
+
+    if (repairerAuthorization) {
+      return res.status(409).json({
+        message:
+          "This email already has a repairer authorization. Please use the existing Repairer registration option.",
+      });
+    }
+
+    // Preserve unused legacy Reporter authorisations.
+    const reporterAuthorization = await ReporterAuthorization.findOne({
+      email,
+      isActive: true,
+      registeredUser: null,
+    });
+
+    if (reporterAuthorization) {
+      if (normalizeName(name) !== normalizeName(reporterAuthorization.name)) {
+        return res.status(400).json({
+          message:
+            "Your name does not match the name authorised by your manager.",
+        });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      const user = await User.create({
+        name: reporterAuthorization.name,
+        email,
+        passwordHash,
+        role: "reporter",
+        isActive: true,
+      });
+
+      reporterAuthorization.registeredUser = user._id;
+      await reporterAuthorization.save();
+
+      return res.status(201).json({
+        message:
+          "Your previously authorised Reporter account has been created. You can now log in.",
+        registeredImmediately: true,
+      });
+    }
+
+    // Check for an existing pending request.
+    const existingRequest = await ReporterAccessRequest.findOne({
+      email,
+      status: "pending",
+    });
+
+    if (existingRequest) {
+      return res.status(409).json({
+        message:
+          "You already have a pending access request. Please wait for the manager to review it.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    await ReporterAccessRequest.create({
+      name,
+      email,
+      passwordHash,
+      status: "pending",
+    });
+
+    return res.status(201).json({
+      message:
+        "Your access request has been submitted successfully. You can log in once the manager approves your request.",
+      registeredImmediately: false,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message:
+          "A pending access request or account already exists for this email.",
+      });
+    }
+
+    console.error("Reporter access request failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to submit your access request.",
+    });
+  }
+});
+
+// ========================================
+// REGISTER AN AUTHORIZED REPORTER OR REPAIRER
+// ========================================
+
+router.post("/register", async (req, res) => {
+  try {
+    const body = req.body || {};
+
+    const name =
+      typeof body.name === "string"
+        ? body.name.trim().replace(/\s+/g, " ")
+        : "";
+
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+
+    const password = body.password;
+
+    if (!name || name.length > 100) {
+      return res.status(400).json({
+        message:
+          "Your full name is required and must not exceed 100 characters.",
+      });
+    }
+
+    if (
+      !email ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      typeof password !== "string" ||
+      password.length < 8
+    ) {
+      return res.status(400).json({
+        message: "Enter a valid email and a password of at least 8 characters.",
+      });
+    }
+
+    const [reporterAuthorization, repairerAuthorization] = await Promise.all([
+      ReporterAuthorization.findOne({ email }),
+      RepairerAuthorization.findOne({ email }),
+    ]);
+
+    const reporterActive = reporterAuthorization?.isActive === true;
+    const repairerActive = repairerAuthorization?.isActive === true;
+
+    if (reporterActive && repairerActive) {
+      return res.status(409).json({
+        message:
+          "This email has multiple active authorizations. Contact the manager.",
+      });
+    }
+
+    let authorization;
+    let role;
+
+    if (reporterActive) {
+      authorization = reporterAuthorization;
+      role = "reporter";
+    } else if (repairerActive) {
+      authorization = repairerAuthorization;
+      role = "repairer";
+    } else {
+      return res.status(403).json({
+        message: "This email has not been authorized to register.",
+      });
+    }
+
+    if (normalizeName(name) !== normalizeName(authorization.name)) {
+      return res.status(400).json({
+        message:
+          "Your full name does not match the name authorized by your manager. Please contact your manager to correct the authorization.",
+      });
+    }
+
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: "An account already exists for this email.",
+      });
+    }
+
+    if (authorization.registeredUser) {
+      return res.status(409).json({
+        message:
+          "This authorization has already been used to register an account.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const user = await User.create({
+      name: authorization.name,
+      email,
+      passwordHash,
+      role,
+    });
+
+    authorization.registeredUser = user._id;
+    await authorization.save();
+
+    return res.status(201).json({
+      message: `${role} registration successful. You can now log in.`,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "An account or authorization already exists for this email.",
+      });
+    }
+
+    console.error("Registration failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to register account.",
+    });
+  }
+});
+
+// ========================================
+// LOGIN
+// ========================================
+
+router.post("/login", async (req, res) => {
+  try {
+    const body = req.body || {};
+
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+
+    const password = body.password;
+
+    if (!email || typeof password !== "string") {
+      return res.status(400).json({
+        message: "Email and password are required.",
+      });
+    }
+
+    const user = await User.findOne({ email }).select("+passwordHash");
+
+    if (!user || !user.isActive) {
+      return res.status(401).json({
+        message: "Invalid email or password.",
+      });
+    }
+
+    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+
+    if (!passwordMatches) {
+      return res.status(401).json({
+        message: "Invalid email or password.",
+      });
+    }
+
+    // Check current Reporter authorization.
+    if (user.role === "reporter") {
+      const authorization = await ReporterAuthorization.findOne({
+        email: user.email,
+        registeredUser: user._id,
+        isActive: true,
+      });
+
+      if (!authorization) {
+        return res.status(403).json({
+          message: "Your reporter access is inactive or has been revoked.",
+        });
+      }
+    }
+
+    // Check current Repairer authorization.
+    if (user.role === "repairer") {
+      const authorization = await RepairerAuthorization.findOne({
+        email: user.email,
+        registeredUser: user._id,
+        isActive: true,
+      });
+
+      if (!authorization) {
+        return res.status(403).json({
+          message: "Your repairer access is inactive or has been revoked.",
+        });
+      }
+    }
+
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is not configured.");
+    }
+
+    const token = jwt.sign(
+      { sub: user._id.toString() },
+      process.env.JWT_SECRET,
+      { expiresIn: "8h" },
+    );
+
+    return res.json({
+      message: "Login successful.",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (error) {
+    console.error("Login failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to log in.",
+    });
+  }
+});
+
+// ========================================
+// GET CURRENT USER
+// ========================================
+
+router.get("/me", requireAuth, (req, res) => {
+  return res.json({
+    user: {
+      id: req.user._id,
+      name: req.user.name,
+      email: req.user.email,
+      role: req.user.role,
+    },
+  });
+});
+
+module.exports = router;
