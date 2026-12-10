@@ -453,6 +453,78 @@ router.patch(
 );
 
 // ========================================
+// REPAIRER: UPDATE THE STATUS OF AN ASSIGNED JOB
+// ========================================
+
+router.patch(
+  "/:id/status",
+  requireAuth,
+  requireRole("repairer"),
+  async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({
+          message: "Invalid ticket ID.",
+        });
+      }
+
+      const body = req.body || {};
+
+      if (!["In Progress", "Work Completed"].includes(body.status)) {
+        return res.status(400).json({
+          message: "Repairers can only set jobs to In Progress or Work Completed.",
+        });
+      }
+
+      const ticket = await Ticket.findById(req.params.id);
+
+      if (!ticket) {
+        return res.status(404).json({
+          message: "Ticket not found.",
+        });
+      }
+
+      if (
+        !ticket.assignedRepairer ||
+        ticket.assignedRepairer.toString() !== req.user._id.toString()
+      ) {
+        return res.status(403).json({
+          message: "You can only update jobs assigned to your account.",
+        });
+      }
+
+      const expectedNextStatus = nextStatus[ticket.status];
+
+      if (
+        !["In Progress", "Work Completed"].includes(expectedNextStatus) ||
+        body.status !== expectedNextStatus
+      ) {
+        return res.status(409).json({
+          message: expectedNextStatus
+            ? `This job must move from ${ticket.status} to ${expectedNextStatus} next.`
+            : "This job is no longer available for repairer status updates.",
+        });
+      }
+
+      ticket.status = body.status;
+      await ticket.save();
+      await ticket.populate("assignedRepairer", "name email");
+
+      return res.status(200).json({
+        message: `Job successfully moved to ${ticket.status}.`,
+        ticket,
+      });
+    } catch (error) {
+      console.error("Repairer ticket status update failed:", error.message);
+
+      return res.status(500).json({
+        message: "Unable to update this job status.",
+      });
+    }
+  },
+);
+
+// ========================================
 // MANAGER: UPDATE TICKET STATUS AND PRIORITY
 // ========================================
 
@@ -489,6 +561,12 @@ router.patch(
         });
       }
 
+      if (hasStatus && body.status !== "Resolved") {
+        return res.status(403).json({
+          message: "Only the manager can mark completed work as Resolved.",
+        });
+      }
+
       if (
         hasPriority &&
         body.priority !== null &&
@@ -509,24 +587,21 @@ router.patch(
       }
 
       if (hasStatus && body.status !== ticket.status) {
-        const expectedNextStatus = nextStatus[ticket.status];
-
-        if (body.status !== expectedNextStatus) {
-          return res.status(409).json({
-            message: expectedNextStatus
-              ? `This ticket must move from ${ticket.status} to ${expectedNextStatus} next.`
-              : "This ticket has already reached its final status.",
-          });
-        }
-
-        if (body.status !== "Submitted" && !ticket.assignedRepairer) {
+        if (ticket.status !== "Work Completed" || body.status !== "Resolved") {
           return res.status(409).json({
             message:
-              "Assign this ticket to a repairer before progressing its status.",
+              "A ticket must be marked Work Completed by its assigned repairer before the manager can resolve it.",
           });
         }
 
-        ticket.status = body.status;
+        if (!ticket.assignedRepairer) {
+          return res.status(409).json({
+            message:
+              "This ticket must have an assigned repairer before it can be resolved.",
+          });
+        }
+
+        ticket.status = "Resolved";
       }
 
       if (hasPriority) {
