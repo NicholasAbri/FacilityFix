@@ -653,4 +653,38 @@ router.post("/photo", uploadProfilePhoto, async (req, res) => {
   }
 });
 
+
+/**
+ * Remove the signed-in user's active profile photo.
+ * This does not cancel a separate pending replacement request.
+ */
+router.delete("/photo", async (req, res) => {
+  try {
+    if (!req.user.profilePhotoUrl && !req.user.profilePhotoPublicId) {
+      return res.status(404).json({
+        message: "You do not have an active profile photo to remove.",
+      });
+    }
+
+    const previousPublicId = req.user.profilePhotoPublicId;
+
+    req.user.profilePhotoUrl = "";
+    req.user.profilePhotoPublicId = "";
+    await req.user.save();
+
+    await removeCloudinaryPhoto(previousPublicId);
+
+    return res.json({
+      message: "Your profile photo has been removed.",
+      user: publicUser(req.user),
+    });
+  } catch (error) {
+    console.error("Profile photo removal failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to remove your profile photo.",
+    });
+  }
+});
+
 module.exports = router;
