@@ -336,7 +336,7 @@ function ProfilePage({ token, onUserUpdated }) {
           </div>
 
           <div className="profile-current-email">
-            <span>Current verified email</span>
+            <span>Current email</span>
             <strong>{profile.email}</strong>
           </div>
 
