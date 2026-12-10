@@ -352,3 +352,37 @@ Resend requires a valid sending identity/domain for production sending. The prov
 - Replaced native browser confirmations for removing a user's profile photo, revoking/reactivating a Reporter or Repairer, and approving/rejecting Reporter access requests.
 - The modal is centered above the current screen, offers explicit Yes/No actions, supports Escape and backdrop dismissal, restores page scrolling and focus, and disables actions while the confirmed operation is running.
 - Verify the modal appearance and all three action flows locally before deployment.
+
+
+## Inbox and Manager announcements
+
+### Data and API
+
+- `Notification` stores one durable message per recipient. It records system vs. announcement source, category, title/message, optional internal target path, related ticket/announcement references, sender details, and per-user `readAt`.
+- `Announcement` stores the Manager's title, message, audience, optional individual recipient, recipient count, and creation time.
+- `GET /api/notifications` returns the signed-in user's messages, filter, unread count and pagination cursor. Supported filters: all, unread, system, announcement.
+- `PATCH /api/notifications/:id/read` and `PATCH /api/notifications/read-all` only update messages owned by the signed-in user.
+- Manager-only `/api/announcements` routes list sent history, list active user recipients, and create an announcement. Audiences: everyone else, Reporters, Repairers, or one selected active account.
+
+### Frontend
+
+- Shared `/inbox` route for Manager, Reporter and Repairer, with All, Unread, System and Announcements filters, unread indicators, read actions and load-older pagination.
+- Sidebar Inbox entry and unread count for all three roles. The count refreshes every 30 seconds and when the browser tab becomes active.
+- Manager-only `/manager/announcements` composer and sent-announcement history.
+
+### Automatic notification events
+
+- Reporter ticket submission: confirmation to the Reporter and new-ticket alert to Managers.
+- Ticket assignment/reassignment: new job to the assigned Repairer, change notice to the previous Repairer when reassigned, and assignment update to the Reporter.
+- Ticket workflow: notices for work started, work completed and ticket resolved to the relevant Reporter, Manager and/or Repairer.
+- Reporter access: new access-request alert to Managers and a welcome message after account approval/registration.
+- Repairer email requests: Manager alert for approval; Repairer receives approval/rejection and final verification messages.
+- Profile photos: Manager receives pending approval alerts; Reporter/Repairer receive approval/rejection decisions.
+
+Notification creation for system events is best-effort and occurs after the main data change; notification failure is logged but does not roll back the primary workflow. Announcement delivery is handled as a required batch: if it cannot be delivered, the new announcement is removed and the API returns an error.
+
+### Verification status
+
+- Backend JavaScript syntax parsing passed for the new models, service, routes, server mounts and changed workflow routes.
+- Frontend build, browser interaction checks, Manager announcement delivery, per-user read isolation and full event-driven notification testing remain pending locally.
+- The implementation is on `facilityfix-development` only; it has not been deployed.
