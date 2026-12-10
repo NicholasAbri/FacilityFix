@@ -5,6 +5,7 @@ const User = require("../models/User");
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const ReporterAccessRequest = require("../models/ReporterAccessRequest");
+const { createNotifications } = require("../services/notifications");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
 
@@ -139,6 +140,13 @@ router.patch("/:id/approve", async (req, res) => {
       { _id: claimed._id },
       { $unset: { passwordHash: "" } },
     );
+
+    await createNotifications([user._id], {
+      category: "access",
+      title: "Reporter access approved",
+      message: "Your request to use FacilityFix as a Reporter has been approved. You can now sign in and submit maintenance tickets.",
+      targetPath: "/report/overview",
+    });
 
     return res.json({
       message: "Access request approved. The reporter can now log in.",
