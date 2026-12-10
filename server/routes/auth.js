@@ -8,6 +8,7 @@ const RepairerAuthorization = require("../models/RepairerAuthorization");
 const ReporterAccessRequest = require("../models/ReporterAccessRequest");
 
 const { requireAuth } = require("../middleware/auth");
+const { createNotifications, notifyManagers } = require("../services/notifications");
 
 const router = express.Router();
 
@@ -133,6 +134,13 @@ router.post("/reporter-requests", async (req, res) => {
       email,
       passwordHash,
       status: "pending",
+    });
+
+    await notifyManagers({
+      category: "access",
+      title: "New Reporter access request",
+      message: `${name} has requested access to FacilityFix as a Reporter. Review the request in Reporter Management.`,
+      targetPath: "/manager/reporters",
     });
 
     return res.status(201).json({
@@ -332,6 +340,13 @@ router.post("/register", async (req, res) => {
 
     authorization.registeredUser = user._id;
     await authorization.save();
+
+    await createNotifications([user._id], {
+      category: "access",
+      title: "Welcome to FacilityFix",
+      message: `Your ${role} account is ready. You can use your FacilityFix workspace to manage your ${role === "reporter" ? "maintenance reports" : "assigned maintenance jobs"}.`,
+      targetPath: role === "reporter" ? "/report/overview" : "/repairer/overview",
+    });
 
     return res.status(201).json({
       message: `${role} registration successful. You can now log in.`,
