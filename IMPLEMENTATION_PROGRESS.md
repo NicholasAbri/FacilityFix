@@ -72,5 +72,5 @@ Phase 0 source inspection: **complete**.
 Frontend production build: **passed**.  
 Backend JavaScript syntax check: **passed**.  
 Frontend lint: **ran; 5 existing errors remain to review**.  
-Local runtime smoke tests: **pending**.  
+Local runtime smoke tests: **partially passed** — MongoDB connected, `/health` returned `{ status: "ok" }`, Vite frontend opened, and the existing manager account successfully opened the manager dashboard. Ticket/photo visibility remains to be explicitly confirmed.  
 Phase 0 documentation branch integration: **complete**.
