@@ -4,11 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 
 const API_URL = API_URLS.tickets;
 
-const NEXT_STATUS = {
-  Submitted: "In Progress",
-  "In Progress": "Work Completed",
+const MANAGER_NEXT_STATUS = {
   "Work Completed": "Resolved",
-  Resolved: null,
 };
 
 function displayUrgency(urgency) {
@@ -184,16 +181,11 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     setError("");
   }
 
-  // Manager advances a ticket to its next status.
+  // The manager's only status action is final resolution after repairer completion.
   async function handleAdvanceStatus(ticket) {
-    const targetStatus = NEXT_STATUS[ticket.status];
+    const targetStatus = MANAGER_NEXT_STATUS[ticket.status];
 
     if (!targetStatus) return;
-
-    if (ticket.status === "Submitted" && !ticket.assignedRepairer) {
-      setError("Assign this ticket to a repairer before starting work.");
-      return;
-    }
 
     setUpdatingTicketId(ticket._id);
     setError("");
@@ -456,10 +448,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           ) : (
             <div className="ticket-list">
               {filteredTickets.map((ticket) => {
-                const nextStatus = NEXT_STATUS[ticket.status];
-
-                const cannotStart =
-                  ticket.status === "Submitted" && !ticket.assignedRepairer;
+                const nextStatus = MANAGER_NEXT_STATUS[ticket.status];
 
                 const canReporterEdit =
                   title === "My Tickets" &&
@@ -577,54 +566,30 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                         }}
                       >
                         {nextStatus ? (
-                          <>
-                            {cannotStart && (
-                              <p
-                                style={{
-                                  fontSize: "13px",
-                                  color: "#b45309",
-                                  marginBottom: "10px",
-                                }}
-                              >
-                                Assign a repairer before starting work.
-                              </p>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => handleAdvanceStatus(ticket)}
-                              disabled={
-                                updatingTicketId === ticket._id || cannotStart
-                              }
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                padding: "12px 16px",
-                                border: "none",
-                                borderRadius: "9px",
-                                backgroundColor: cannotStart
-                                  ? "#cbd5e1"
-                                  : ticket.status === "Work Completed"
-                                    ? "#15803d"
-                                    : "#ea580c",
-                                color: "#ffffff",
-                                fontWeight: 700,
-                                fontSize: "14px",
-                                cursor: cannotStart ? "not-allowed" : "pointer",
-                                opacity:
-                                  updatingTicketId === ticket._id ? 0.7 : 1,
-                              }}
-                            >
-                              {updatingTicketId === ticket._id
-                                ? "Updating..."
-                                : ticket.status === "Submitted"
-                                  ? "Start Work →"
-                                  : ticket.status === "In Progress"
-                                    ? "Mark Work Completed →"
-                                    : "Mark as Resolved ✓"}
-                            </button>
-                          </>
-                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleAdvanceStatus(ticket)}
+                            disabled={updatingTicketId === ticket._id}
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              padding: "12px 16px",
+                              border: "none",
+                              borderRadius: "9px",
+                              backgroundColor: "#15803d",
+                              color: "#ffffff",
+                              fontWeight: 700,
+                              fontSize: "14px",
+                              cursor: "pointer",
+                              opacity:
+                                updatingTicketId === ticket._id ? 0.7 : 1,
+                            }}
+                          >
+                            {updatingTicketId === ticket._id
+                              ? "Updating..."
+                              : "Mark as Resolved ✓"}
+                          </button>
+                        ) : ticket.status === "Resolved" ? (
                           <p
                             style={{
                               margin: 0,
@@ -638,6 +603,12 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                             }}
                           >
                             ✓ This ticket is resolved.
+                          </p>
+                        ) : (
+                          <p className="section-description">
+                            {ticket.status === "Submitted"
+                              ? "Waiting for the assigned repairer to start work."
+                              : "Waiting for the assigned repairer to mark work completed."}
                           </p>
                         )}
                       </div>
