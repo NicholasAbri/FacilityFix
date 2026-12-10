@@ -303,3 +303,17 @@ Implemented on `facilityfix-development`; local browser verification pending.
 - Toast state is cleared on ManagerPage unmount and any existing timeout is cancelled before another toast is shown.
 - Added matching dark-mode toast colours.
 - Existing access confirmation modal and backend authorization requests are unchanged.
+
+
+## API rate-limit and polling correction
+
+Implemented on `facilityfix-development`; local verification pending.
+
+- Replaced the single low global API allowance (300 requests per 15 minutes per IP) with a 600-request allowance per signed-in bearer session.
+- Unauthenticated API requests remain grouped by IP. The stricter failed-login and registration-specific limits remain unchanged.
+- The bearer token is SHA-256 hashed for use as the rate-limit key; the raw token is not used as the in-memory key.
+- Manager data refresh, Reporter access-request refresh and Repairer assigned-job refresh now run every 60 seconds instead of every 15 seconds and pause while their tab is hidden.
+- The unread-count refresh now runs every 60 seconds instead of every 30 seconds and pauses while hidden.
+- Current-user/profile refresh now runs every 120 seconds instead of every 60 seconds and pauses while hidden.
+- These changes reduce routine polling and prevent authenticated users sharing an IP address from consuming one common API bucket.
+- Server middleware syntax was checked against the development-branch source. Full local verification still requires pulling the branch, restarting the backend and building the frontend.
