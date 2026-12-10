@@ -129,6 +129,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
 
       setMessage(data.message || "Request updated.");
 
+      invalidateSessionCache(token, "announcements:recipients");
       invalidateSessionCache(token, [
         "manager:reporter-access:pending",
         "manager:reporter-access:approved",
