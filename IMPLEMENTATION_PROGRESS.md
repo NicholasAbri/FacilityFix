@@ -131,3 +131,47 @@ After a separate test database is confirmed, test:
 6. Reporter cannot use the repairer status endpoint.
 7. After logout, the previously issued token is rejected by a protected endpoint for each role.
 8. A fresh login issues a usable token again.
+
+
+## Phase 2 verification — confirmed
+
+- User confirmed the Reporter request-status page works locally.
+
+## Phase 3 verification — confirmed
+
+- User pulled `facilityfix-development`.
+- `npm --prefix client run build` completed successfully.
+- Backend `node --check` checks for the auth route, tickets route, auth middleware and User model completed with no syntax errors.
+- User confirmed the Phase 3 workflow and logout behaviour is working locally.
+- This verification update supersedes the earlier Phase 3 note that said local verification was pending.
+
+## Phase 4A — Profile details and photo approvals
+
+Implemented on `facilityfix-development`; local verification pending.
+
+### Added
+
+- User model fields: optional unique `username`, `profilePhotoUrl` and `profilePhotoPublicId`.
+- Auth login and `/me` responses now include username, account status and active profile photo URL.
+- Authenticated API under `/api/profile`:
+  - `GET /` returns the signed-in user's profile and any pending photo request.
+  - `PATCH /` validates and saves the user's own full name and username.
+  - `POST /photo` directly updates a Manager's own photo, or creates a pending request for a Reporter/Repairer.
+- Reporter and Repairer name changes synchronize their corresponding authorization record.
+- New `ProfilePhotoRequest` model permits only one pending request per user.
+- Manager-only endpoints list pending photo requests and approve/reject them.
+- Approval replaces the active photo; rejection removes only the pending upload. The prior approved photo remains active until approval.
+- Shared `/profile` page and navigation entry for all roles.
+- Manager `/manager/profile-photo-requests` page and navigation entry.
+- Workspace sidebar and top bar now display the active profile photo when one exists.
+
+### Not yet implemented
+
+- Email changes and verification are deliberately reserved for Phase 4B. No pending email is activated or shown as the current email in this subphase.
+
+### Local checks required
+
+- Run frontend build and backend syntax checks after pulling.
+- Inspect all three role views.
+- Use only separate test accounts and a test database for username conflicts, photo upload, approval and rejection tests.
+- Cloudinary must be configured for photo-upload testing; no production environment settings were changed.
