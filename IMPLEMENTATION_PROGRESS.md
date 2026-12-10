@@ -7,7 +7,8 @@
 **Phase 3 — ticket workflow and server-enforced logout: implemented and locally confirmed.**  
 **Phase 4 — profile workflows: implemented; the user has confirmed the main profile and photo-management interactions. Actual email delivery still requires Resend configuration.**  
 **Inbox and Manager announcements: implemented; the user has confirmed announcement delivery, unread/read handling, and the key ticket notification workflows.**  
-**Phase 5 — Settings and appearance themes: implemented on the development branch; local visual verification is pending.**
+**Phase 5 — Settings and appearance themes: implemented; core theme and Manager toast interactions have been locally exercised. Full role-by-role visual review remains.**
+**Phase 6 — session-aware caching/navigation: implemented on the development branch; local build and browser verification are pending.**
 
 The current work remains on `facilityfix-development`. The production `main` branch and deployed services have not been changed.
 
@@ -317,3 +318,48 @@ Implemented on `facilityfix-development`; local verification pending.
 - Current-user/profile refresh now runs every 120 seconds instead of every 60 seconds and pauses while hidden.
 - These changes reduce routine polling and prevent authenticated users sharing an IP address from consuming one common API bucket.
 - Server middleware syntax was checked against the development-branch source. Full local verification still requires pulling the branch, restarting the backend and building the frontend.
+
+
+## Phase 6 — session-aware caching and navigation
+
+Implemented on `facilityfix-development`; local build and browser verification are pending.
+
+### What changed
+
+- Added `client/src/utils/sessionCache.js`, a shared in-memory cache scoped by the current bearer session and resource key.
+- Cache freshness defaults to 30 seconds. Fresh results are reused on page visits; stale results remain visible while a background refresh runs.
+- Concurrent requests for the same session/resource are deduplicated.
+- Invalidated in-flight responses are prevented from overwriting newer results.
+- Cache data is cleared when the current session logs out or is invalidated by a 401 session-expiry response.
+- Manager, Reporter and Repairer ticket data is shared across their related Overview, Tickets, Assigned Jobs and Work History screens.
+- Manager reporter/repairer lists and Reporter access tabs reuse cached data.
+- Inbox pages cache their filter results; read and mark-all-as-read actions invalidate the other filter caches and update the current view.
+- Manager announcements and recipient choices, profile details, Manager photo/email request queues are cached.
+- Relevant ticket, assignment, authorization, profile and Inbox mutations invalidate or update affected cache entries.
+- Frequently changing workspaces revalidate data every 60 seconds while visible and pause background polling in hidden tabs. Manual refresh buttons force a fresh request.
+- My Profile does not poll while the user is editing; navigation or the Refresh action revalidates it.
+
+### Cache scope and limits
+
+- The cache is in memory for the current browser tab/application lifetime. A full page reload starts a fresh cache and the first visit fetches data again.
+- The cache is not written to localStorage or sessionStorage, is not shared between browser tabs, and is isolated by the signed-in bearer session.
+- It does not replace backend authorization or server-side data validation.
+
+### Validation performed so far
+
+- Ran a source-level behavioral smoke test of the cache utility: successful fetch, reuse within the freshness window, separation between two session tokens, explicit cache update and clearing on logout all behaved as expected.
+- Scanned the affected page sources for malformed refresh-button JSX handlers, obsolete no-argument refresh calls and missing cache imports; the scan found no remaining issues.
+- A local Vite production build and browser interaction tests have not yet been run for this phase.
+
+### Local verification checklist
+
+1. Pull the development branch and run `npm --prefix client run build`.
+2. As Manager, revisit Overview, Tickets, Reporter/Repairer management, Inbox, Announcements, Profile and request queues. Confirm cached content appears without a full-page loading state after the first visit.
+3. Test ticket assignment, Reporter/Repairer authorization changes, profile changes, Inbox read actions and announcement sending; confirm the next visit shows updated data.
+4. As Reporter, visit Overview and My Tickets, submit or edit a test ticket, then revisit both pages and confirm the ticket list and sidebar count update.
+5. As Repairer, visit Overview, Assigned Jobs and Work History; acknowledge a test assignment and update its status, then confirm related pages refresh.
+6. Switch Inbox filters and mark one or all messages as read; verify unread totals and cached filters remain consistent.
+7. Confirm manual Refresh forces a new request and switching away from/reopening a page during the same app session reuses data.
+8. Reload the entire page and confirm the first page visit fetches fresh data again; this is expected for the current in-memory cache design.
+
+No backend, production branch, deployment, environment configuration or production data was changed by Phase 6.
