@@ -10,6 +10,7 @@ import {
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import RequestStatusPage from "./pages/RequestStatusPage";
 import ReporterPage from "./pages/ReporterPage";
 import TicketsPage from "./pages/TicketsPage";
 import ManagerPage from "./pages/ManagerPage";
@@ -456,6 +457,17 @@ function App() {
         path="/register"
         element={
           user ? <Navigate to={homeFor(user.role)} replace /> : <RegisterPage />
+        }
+      />
+
+      <Route
+        path="/request-status"
+        element={
+          user ? (
+            <Navigate to={homeFor(user.role)} replace />
+          ) : (
+            <RequestStatusPage />
+          )
         }
       />
 
