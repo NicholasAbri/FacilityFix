@@ -885,6 +885,9 @@ router.get("/", requireAuth, async (req, res) => {
     }
 
     let ticketQuery = Ticket.find(filter)
+      .select(
+        "-submissionEmailSentAt -assignmentEmailSentAt -resolvedAt -resolutionEmailSentAt",
+      )
       .populate("assignedRepairer", "name email")
       .sort({ createdAt: -1 });
 
