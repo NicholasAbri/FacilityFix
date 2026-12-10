@@ -350,7 +350,11 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
             </div>
             <div>
               <strong>{user.name || "User"}</strong>
-              <span>{roleLabel(user.role)}</span>
+              <span>
+                {user.username
+                  ? `@${user.username} · ${roleLabel(user.role)}`
+                  : roleLabel(user.role)}
+              </span>
             </div>
           </div>
         </header>
