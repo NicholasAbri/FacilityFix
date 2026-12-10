@@ -94,6 +94,20 @@ Profile information includes picture, full name, username, active email, role an
 
 ## Phased roadmap
 
+## Authoritative blueprint phase numbering — 10 December 2026
+
+The user's Final implementation blueprint supersedes the earlier internal phase numbering in this document. The earlier roadmap grouped Settings/theme as Phase 5, caching/navigation as Phase 6, email notifications as Phase 7, and account security as Phase 8. Use the following numbering in future work:
+
+- **Blueprint Phase 5 — Profile management:** implemented under the earlier profile work; full-name editing permission remains a product decision and must not be assumed.
+- **Blueprint Phase 6 — Settings:** the shared Settings page exists. Audit role-specific preferences and security shortcuts against the final blueprint before calling the phase complete.
+- **Blueprint Phase 7 — Dark mode:** Light, Dark and System modes exist. The current preference is browser-local; account-level syncing across devices, as requested in the final blueprint, remains outstanding.
+- **Blueprint Phase 8 — Email notifications:** implemented on the development branch; local and real-provider verification remain pending.
+- **Blueprint Phase 9 — Security and account management:** audit and test the agreed security scope.
+- **Blueprint Phase 10 — Deployment:** deployment remains approval-gated.
+- **Blueprint Phase 11 — Final testing:** complete the role-by-role and responsive test matrix.
+
+Caching/navigation is supporting implementation work already present on the development branch; it does not change the numbering in the authoritative blueprint.
+
 ### Phase 0 — Baseline and project records
 - Verify repository, branch, commit and project structure.
 - Record current implementation and known gaps.
@@ -141,12 +155,32 @@ Profile information includes picture, full name, username, active email, role an
 - Clear cache entries on logout and detected session expiry.
 - Cache is tab-local and memory-only; a full page reload starts a fresh cache. Local build and full browser verification remain pending.
 
-### Phase 7 — Email notifications
-- Implement the three agreed ticket notification events with duplicate prevention and delivery testing.
+### Phase 8 — Email notifications (authoritative blueprint)
 
-### Phase 8 — Post-demonstration account security
-- Email verification and secure email-change completion.
-- Password reset.
+Implemented on `facilityfix-development`; local Node test execution and real Resend delivery verification remain pending.
+
+- Reporter ticket submission sends a confirmation email to the Reporter.
+- Manager assignment/reassignment sends an email to the newly assigned Repairer.
+- Manager resolution sends an email to the Reporter.
+- Reuses the existing Resend integration and preserves email-verification behaviour.
+- Uses event-specific Resend idempotency keys and stored delivery timestamps to avoid duplicate sends and allow assignment/resolution retry after a delivery failure.
+- Email provider failures are logged and do not undo the ticket database operation.
+- See the Phase 8 entry in `IMPLEMENTATION_PROGRESS.md` for files and verification steps.
+
+### Phase 9 — Security and account management
+- Inspect and test password hashing, JWT authentication, backend role authorization, account activation/revocation, secure uploads, email-change verification, repairer email-change approval, profile-photo moderation, rate limiting and security headers.
+- Password reset remains a later enhancement outside the immediate agreed scope.
+
+### Phase 10 — Deployment
+- Review the latest clean project ZIP and all development changes.
+- Complete local checks before pushing approved final changes.
+- Deploy backend to Render and frontend to Vercel only with explicit approval.
+- Verify MongoDB Atlas, Cloudinary, email delivery and CORS configuration.
+
+### Phase 11 — Final testing
+- Test Manager, Reporter and Repairer login, dashboard, profile, settings, appearance, permissions and email notifications.
+- Test reporter access approval/rejection, repairer authorization/revocation, profile-picture approval/rejection, ticket assignment and resolution.
+- Complete desktop and mobile responsiveness checks.
 
 ## Working rules
 - Inspect before editing; preserve working behaviour.
