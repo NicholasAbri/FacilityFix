@@ -355,7 +355,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={() => loadTickets({ force: true })
+          onClick={() => loadTickets({ force: true })}
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh"}
