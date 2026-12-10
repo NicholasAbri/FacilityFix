@@ -357,7 +357,7 @@ function createEmailToken() {
 
 function emailVerificationLink(token) {
   const clientUrl = (process.env.CLIENT_URL || "http://localhost:5173").replace(
-    /\\/+$/,
+    /\/+$/,
     "",
   );
   return `${clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
