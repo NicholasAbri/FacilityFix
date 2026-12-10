@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { useCallback, useEffect, useState } from "react";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 
 const API = API_URLS.base;
 
@@ -31,30 +32,35 @@ function formatDate(value) {
 
 function ReporterAccessRequests({ token, onUpdated }) {
   const [status, setStatus] = useState("pending");
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `manager:reporter-access:${status}`;
+  const [requests, setRequests] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [actingId, setActingId] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [confirmation, setConfirmation] = useState(null);
 
   const loadRequests = useCallback(
-    async (showLoading = true) => {
-      if (showLoading) setLoading(true);
+    async ({ showLoading = true, force = false } = {}) => {
+      const hasCachedData = Boolean(getSessionCache(token, cacheKey));
+      if (showLoading && !hasCachedData) setLoading(true);
 
       try {
-        const response = await fetch(
-          `${API}/manager/access-requests?status=${status}`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
+        const data = await fetchSessionCache(token, cacheKey, async () => {
+          const response = await fetch(
+            `${API}/manager/access-requests?status=${status}`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
 
-        const data = await readJson(response);
+          const result = await readJson(response);
+          if (!response.ok) {
+            throw new Error(result.message || "Could not load access requests.");
+          }
 
-        if (!response.ok) {
-          throw new Error(data.message || "Could not load access requests.");
-        }
+          return Array.isArray(result) ? result : [];
+        }, { force });
 
-        setRequests(Array.isArray(data) ? data : []);
+        setRequests(data);
         setError("");
       } catch (err) {
         setError(err.message || "Could not load access requests.");
@@ -62,24 +68,37 @@ function ReporterAccessRequests({ token, onUpdated }) {
         if (showLoading) setLoading(false);
       }
     },
-    [token, status],
+    [token, status, cacheKey],
   );
 
   useEffect(() => {
-    loadRequests();
+    const cached = getSessionCache(token, cacheKey)?.data;
+    if (cached) {
+      setRequests(cached);
+      setLoading(false);
+    } else {
+      setRequests([]);
+      setLoading(true);
+    }
+
+    loadRequests({ showLoading: !cached });
 
     const refreshIfVisible = () => {
-      if (!document.hidden) loadRequests(false);
+      if (!document.hidden) {
+        loadRequests({ showLoading: false, force: true });
+      }
     };
 
     const interval = setInterval(refreshIfVisible, 60000);
     document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
 
     return () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
     };
-  }, [loadRequests]);
+  }, [loadRequests, token, cacheKey]);
 
   function requestDecision(request, action) {
     setConfirmation({ request, action });
@@ -110,7 +129,12 @@ function ReporterAccessRequests({ token, onUpdated }) {
 
       setMessage(data.message || "Request updated.");
 
-      await loadRequests(false);
+      invalidateSessionCache(token, [
+        "manager:reporter-access:pending",
+        "manager:reporter-access:approved",
+        "manager:reporter-access:rejected",
+      ]);
+      await loadRequests({ showLoading: false, force: true });
 
       if (onUpdated) onUpdated();
     } catch (err) {
@@ -136,7 +160,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={() => loadRequests()}
+          onClick={() => loadRequests({ force: true })
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh"}
