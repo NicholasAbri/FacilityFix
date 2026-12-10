@@ -425,7 +425,7 @@ function ProfilePage({ token, onUserUpdated }) {
     return (
       <div className="profile-page">
         {error && <p className="error-message" role="alert">{error}</p>}
-        <button type="button" className="refresh-button" onClick={() => loadProfile({ force: true })>
+        <button type="button" className="refresh-button" onClick={() => loadProfile({ force: true })}>
           Try again
         </button>
       </div>
