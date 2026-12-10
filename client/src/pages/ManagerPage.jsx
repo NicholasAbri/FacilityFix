@@ -476,7 +476,7 @@ function ManagerPage({ token, view = "overview" }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={() => loadData({ force: true })
+          onClick={() => loadData({ force: true })}
           disabled={loading}
         >
           {loading ? "Refreshing..." : "Refresh dashboard"}
@@ -899,7 +899,7 @@ function ManagerPage({ token, view = "overview" }) {
           <button
             type="button"
             className="refresh-button"
-            onClick={() => loadData({ force: true })
+            onClick={() => loadData({ force: true })}
             disabled={loading}
           >
             {loading ? "Loading..." : "Refresh"}
@@ -1020,7 +1020,7 @@ function ManagerPage({ token, view = "overview" }) {
           <button
             type="button"
             className="refresh-button"
-            onClick={() => loadData({ force: true })
+            onClick={() => loadData({ force: true })}
             disabled={loading}
           >
             {loading ? "Loading..." : "Refresh"}
