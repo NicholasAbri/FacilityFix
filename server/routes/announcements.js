@@ -137,6 +137,7 @@ router.post("/", async (req, res) => {
       const recipient = await User.findOne({
         _id: targetUserId,
         isActive: true,
+        _id: { $ne: req.user._id },
       }).select("_id name email role");
 
       if (!recipient) {
