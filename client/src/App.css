@@ -2998,3 +2998,144 @@ footer {
     width: 100%;
   }
 }
+
+
+/* ========================================
+   Phase 4B — Verified email changes
+======================================== */
+
+.profile-summary-card {
+  grid-row: span 3;
+}
+
+.profile-current-email {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 12px 13px;
+  border: 1px solid #e7e5e4;
+  border-radius: 9px;
+  background: #f5f5f4;
+}
+
+.profile-current-email span,
+.email-change-comparison span {
+  color: #78716c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.profile-current-email strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.profile-pending-email {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  background: #fff7ed;
+}
+
+.profile-pending-email > strong {
+  color: #9a3412;
+  font-size: 14px;
+}
+
+.profile-pending-email p {
+  margin: 0;
+  color: #7c2d12;
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.profile-pending-email b {
+  color: #7c2d12;
+}
+
+.profile-pending-email small {
+  color: #9a3412;
+  font-size: 11px;
+}
+
+.email-change-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.email-change-comparison > div {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  padding: 13px;
+  border: 1px solid #e7e5e4;
+  border-radius: 10px;
+  background: #fafaf9;
+}
+
+.email-change-comparison strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.email-change-review-note {
+  margin: 13px 0;
+  padding: 11px 13px;
+  border-left: 3px solid #ea580c;
+  border-radius: 0 8px 8px 0;
+  background: #fff7ed;
+  color: #7c2d12;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.verify-email-card {
+  width: min(100%, 540px);
+  margin: 40px auto;
+  padding: 28px;
+  border: 1px solid #e7e5e4;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 8px 25px rgba(28, 25, 23, 0.06);
+}
+
+.verify-email-card h2 {
+  margin-bottom: 10px;
+  font-size: 24px;
+}
+
+.verify-email-card > p:not(.eyebrow) {
+  margin-bottom: 16px;
+  color: #57534e;
+  line-height: 1.65;
+}
+
+.verify-email-card.success {
+  border-color: #86efac;
+}
+
+.verify-email-card.error {
+  border-color: #fca5a5;
+}
+
+@media (max-width: 850px) {
+  .profile-summary-card {
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .verify-email-card {
+    margin: 20px auto;
+    padding: 20px;
+  }
+
+  .email-change-comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
