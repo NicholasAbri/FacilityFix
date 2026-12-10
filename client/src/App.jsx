@@ -543,7 +543,9 @@ function App() {
 
     refreshUnreadCount();
 
-    const interval = setInterval(refreshUnreadCount, 30000);
+    const interval = setInterval(() => {
+      if (!document.hidden) refreshUnreadCount();
+    }, 60000);
     const refreshWhenVisible = () => {
       if (!document.hidden) refreshUnreadCount();
     };
@@ -629,7 +631,9 @@ function App() {
 
     refreshCurrentUser();
 
-    const interval = setInterval(refreshCurrentUser, 60000);
+    const interval = setInterval(() => {
+      if (!document.hidden) refreshCurrentUser();
+    }, 120000);
     const refreshWhenVisible = () => {
       if (!document.hidden) refreshCurrentUser();
     };
