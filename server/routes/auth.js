@@ -338,8 +338,11 @@ router.post("/register", async (req, res) => {
       user: {
         id: user._id,
         name: user.name,
+        username: user.username || "",
         email: user.email,
         role: user.role,
+        isActive: user.isActive,
+        profilePhotoUrl: user.profilePhotoUrl || "",
       },
     });
   } catch (error) {
@@ -488,8 +491,11 @@ router.get("/me", requireAuth, (req, res) => {
     user: {
       id: req.user._id,
       name: req.user.name,
+      username: req.user.username || "",
       email: req.user.email,
       role: req.user.role,
+      isActive: req.user.isActive,
+      profilePhotoUrl: req.user.profilePhotoUrl || "",
     },
   });
 });
