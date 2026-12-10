@@ -153,6 +153,7 @@ Add zoom controls to ticket-photo previews for all roles and locations where tic
 - Provide Zoom in and Zoom out controls.
 - Show the current zoom percentage.
 - Provide Reset to restore 100% zoom.
-- Keep enlarged images inspectable using a scrollable preview area.
+- Allow users to drag/pan the image while zoomed in, on desktop and touch devices.
+- Keep panning bounded so the image cannot be moved entirely out of view.
 - Ensure controls and preview remain usable on desktop and mobile.
 - Reuse one shared preview component so the behaviour stays consistent across Manager ticket views, Reporter ticket lists, Repairer assigned jobs and Repairer work history.
