@@ -195,7 +195,7 @@ function AnnouncementsPage({ token }) {
                 onChange={(event) => setTargetUserId(event.target.value)}
                 required
               >
-                <option value="">Choose a Reporter or Repairer</option>
+                <option value="">Choose an active user</option>
                 {eligibleRecipients.map((person) => (
                   <option key={person.id} value={person.id}>
                     {person.name} — {person.role} ({person.email})
@@ -203,7 +203,7 @@ function AnnouncementsPage({ token }) {
                 ))}
               </select>
               {eligibleRecipients.length === 0 && (
-                <small>There are no active Reporter or Repairer accounts.</small>
+                <small>There are no other active FacilityFix accounts.</small>
               )}
             </label>
           )}
