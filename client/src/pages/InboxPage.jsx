@@ -101,11 +101,13 @@ function InboxPage({ token, onUnreadCountChange }) {
       }
 
       setNotifications((current) =>
-        current.map((item) =>
-          item.id === notificationId
-            ? { ...item, readAt: data.notification.readAt || new Date().toISOString() }
-            : item,
-        ),
+        filter === "unread"
+          ? current.filter((item) => item.id !== notificationId)
+          : current.map((item) =>
+              item.id === notificationId
+                ? { ...item, readAt: data.notification.readAt || new Date().toISOString() }
+                : item,
+            ),
       );
       setUnreadCount(data.unreadCount || 0);
       onUnreadCountChange?.(data.unreadCount || 0);
@@ -136,7 +138,9 @@ function InboxPage({ token, onUnreadCountChange }) {
 
       const now = new Date().toISOString();
       setNotifications((current) =>
-        current.map((item) => (item.readAt ? item : { ...item, readAt: now })),
+        filter === "unread"
+          ? []
+          : current.map((item) => (item.readAt ? item : { ...item, readAt: now })),
       );
       setUnreadCount(0);
       onUnreadCountChange?.(0);
