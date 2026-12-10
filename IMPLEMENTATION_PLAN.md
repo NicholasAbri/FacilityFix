@@ -227,3 +227,41 @@ Not implemented yet.
 - For Repairers, require Manager approval of the requested new address before sending/accepting the final verification step, then activate only after verification.
 - Check uniqueness against existing accounts and authorizations before allowing activation.
 - Keep pending/unverified addresses private and do not display them as the active email.
+
+
+## Phase 4A and 4B implementation update — 10 December 2026
+
+Both profile subphases have now been implemented on `facilityfix-development`; local verification is pending.
+
+### Phase 4A — profile basics and photos
+
+- Shared profile page for Manager, Reporter and Repairer.
+- Editable full name and unique username.
+- Active profile photo stored on User and displayed in the sidebar and top bar.
+- Manager photo uploads update immediately.
+- Reporter and Repairer replacement photos are held for Manager approval. Existing approved photos remain active until approval.
+- Manager photo-request queue supports approval and rejection.
+- Reporter/Repairer name edits update their authorization records.
+
+### Phase 4B — verified email changes
+
+- Manager and Reporter requests send a single-use verification email to the proposed address.
+- Repairer requests first wait in the Manager's email-change approval queue; approval then sends the verification email.
+- The current email remains active until the new address is verified.
+- Verification tokens are 256-bit random values, stored as SHA-256 hashes, and expire after 30 minutes.
+- Opening the email link only opens a confirmation page. A deliberate button press sends the verification POST, avoiding account changes from automatic inbox link previews.
+- The final email update also synchronizes Reporter/Repairer authorization records in the same MongoDB transaction.
+- Email delivery uses the Resend REST API and requires `RESEND_API_KEY` and `EMAIL_FROM` environment variables. These credentials have not been configured by this code change.
+- Set `CLIENT_URL` to the correct frontend origin for each environment. For local development use the local Vite origin; for Render use the production Vercel origin.
+- Optional `CLOUDINARY_PROFILE_FOLDER` lets local/development profile images use a separate Cloudinary folder from production.
+
+### Before live email testing
+
+1. Create/configure the Resend account and verify the sending domain/address.
+2. Add `RESEND_API_KEY` and `EMAIL_FROM` to the local server environment and Render separately, without committing secrets.
+3. Set local `CLIENT_URL` to the Vite origin and Render `CLIENT_URL` to the deployed frontend URL.
+4. Set a development-only `CLOUDINARY_PROFILE_FOLDER` for local profile uploads.
+5. Use a dedicated development database and test accounts for all profile edits, email requests, approvals and photo uploads.
+6. Run the frontend build and backend syntax checks after pulling the branch.
+
+The implementation is not locally validated and must not be deployed until these steps and the end-to-end tests are complete.
