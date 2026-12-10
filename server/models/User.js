@@ -16,6 +16,29 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Optional until existing accounts choose a unique username in their profile.
+    username: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      minlength: 3,
+      maxlength: 24,
+      unique: true,
+      sparse: true,
+    },
+
+    profilePhotoUrl: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    profilePhotoPublicId: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     passwordHash: {
       type: String,
       required: true,
