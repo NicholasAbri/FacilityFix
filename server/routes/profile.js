@@ -15,6 +15,7 @@ const {
 } = require("../services/email");
 const uploadProfilePhoto = require("../middleware/upload");
 const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
+const { createNotifications, notifyManagers } = require("../services/notifications");
 
 const router = express.Router();
 
@@ -189,6 +190,13 @@ router.post("/verify-email", async (req, res) => {
       currentRequest.verifiedAt = new Date();
       await currentRequest.save({ session });
       verifiedUser = publicUser(user);
+    });
+
+    await createNotifications([verifiedUser.id], {
+      category: "email",
+      title: "Email address updated",
+      message: "Your new email address has been verified and is now active on your FacilityFix account.",
+      targetPath: "/profile",
     });
 
     return res.json({
@@ -538,6 +546,13 @@ router.post("/email-change", async (req, res) => {
             "We could not send the verification email. Your current email remains active. Please try again later.",
         });
       }
+    } else {
+      await notifyManagers({
+        category: "email",
+        title: "Repairer email change needs review",
+        message: `${req.user.name} has requested to change their email address. Review the request in Email Requests.`,
+        targetPath: "/manager/email-change-requests",
+      });
     }
 
     return res.status(201).json({
@@ -624,6 +639,13 @@ router.post("/photo", uploadProfilePhoto, async (req, res) => {
       user: req.user._id,
       photoUrl: uploadedPhoto.secure_url,
       photoPublicId: uploadedPhoto.public_id,
+    });
+
+    await notifyManagers({
+      category: "profile",
+      title: "Profile photo awaiting approval",
+      message: `${req.user.name} (${req.user.role}) submitted a new profile photo for review.`,
+      targetPath: "/manager/profile-photo-requests",
     });
 
     return res.status(201).json({
