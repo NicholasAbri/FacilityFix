@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "create-manager": "node scripts/createManager.js"
   },
   "keywords": [],
   "author": "",
