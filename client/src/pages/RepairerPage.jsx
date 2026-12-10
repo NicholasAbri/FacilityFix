@@ -556,10 +556,17 @@ function RepairerPage({ token }) {
 
                     {/* TICKET DETAILS */}
                     <div className="ticket-details">
-                      <span>Urgency: {displayUrgency(ticket.urgency)}</span>
+                      <div className="ticket-detail-row">
+                        <strong>Urgency</strong>
+                        <span>{displayUrgency(ticket.urgency)}</span>
+                      </div>
+                      <div className="ticket-detail-row">
+                        <strong>Assigned to</strong>
+                        <span>You</span>
+                      </div>
                     </div>
 
-                    <small>
+                    <small className="ticket-timestamp">
                       Reported: {new Date(ticket.createdAt).toLocaleString()}
                     </small>
                   </article>
