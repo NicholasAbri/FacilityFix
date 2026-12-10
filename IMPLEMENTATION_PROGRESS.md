@@ -215,3 +215,13 @@ Implemented on `facilityfix-development`; local verification and provider config
 - Run frontend build and backend syntax checks.
 - Test Manager/Reporter verification, Repairer approval → verification, invalid/expired/reused token, duplicate email, and current-email preservation.
 - Test photo approval/rejection and username uniqueness using test accounts.
+
+
+## Phase 4 profile usability update
+
+Added on `facilityfix-development`; local build and interaction testing for this update are pending.
+
+- Shared Profile page now shows timed toast notifications for successful and failed personal-detail saves, email-change requests, and profile-photo uploads for Manager, Reporter and Repairer.
+- Before upload, all three roles can reposition a square photo crop by dragging, adjust zoom, and reset the crop.
+- The app sends a 512×512 JPEG generated from the selected crop to the existing profile-photo endpoint. Manager photos still activate immediately; Reporter/Repairer photos still enter Manager approval.
+- No email-provider configuration or deployment was changed.
