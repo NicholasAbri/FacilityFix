@@ -310,6 +310,7 @@ router.get("/", async (req, res) => {
       activeEmailChange.expiresAt <= new Date()
     ) {
       activeEmailChange.status = "expired";
+      activeEmailChange.tokenHash = undefined;
       activeEmailChange.expiresAt = null;
       await activeEmailChange.save();
       activeEmailChange = null;
