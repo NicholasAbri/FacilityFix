@@ -1,9 +1,11 @@
 import { API_URLS } from "../config/api";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const API = API_URLS.base;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const CROP_SIZE = 260;
+const CROP_OUTPUT_SIZE = 512;
 
 function roleLabel(role) {
   const labels = {
@@ -33,12 +35,19 @@ function ProfilePage({ token, onUserUpdated }) {
   const [username, setUsername] = useState("");
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [imageDimensions, setImageDimensions] = useState(null);
+  const [cropZoom, setCropZoom] = useState(1);
+  const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 });
+  const [toast, setToast] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [requestingEmail, setRequestingEmail] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const cropImageRef = useRef(null);
+  const cropFrameRef = useRef(null);
+  const dragRef = useRef(null);
+  const toastTimerRef = useRef(null);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -77,37 +86,175 @@ function ProfilePage({ token, onUserUpdated }) {
     };
   }, [photoPreview]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  function showToast(type, text) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ type, text });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  }
+
+  function getCropDisplaySize(zoom = cropZoom) {
+    if (!imageDimensions) return { width: CROP_SIZE, height: CROP_SIZE };
+
+    const aspectRatio = imageDimensions.width / imageDimensions.height;
+    const width = aspectRatio >= 1 ? CROP_SIZE * aspectRatio : CROP_SIZE;
+    const height = aspectRatio >= 1 ? CROP_SIZE : CROP_SIZE / aspectRatio;
+
+    return { width: width * zoom, height: height * zoom };
+  }
+
+  function clampCropOffset(x, y, zoom = cropZoom) {
+    const displaySize = getCropDisplaySize(zoom);
+    const maxX = Math.max(0, (displaySize.width - CROP_SIZE) / 2);
+    const maxY = Math.max(0, (displaySize.height - CROP_SIZE) / 2);
+
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(-maxY, Math.min(maxY, y)),
+    };
+  }
+
+  function handleCropImageLoad(event) {
+    setImageDimensions({
+      width: event.currentTarget.naturalWidth,
+      height: event.currentTarget.naturalHeight,
+    });
+    setCropZoom(1);
+    setCropOffset({ x: 0, y: 0 });
+  }
+
+  function handleCropPointerDown(event) {
+    if (!imageDimensions || event.button !== 0) return;
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: cropOffset.x,
+      originY: cropOffset.y,
+    };
+  }
+
+  function handleCropPointerMove(event) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    setCropOffset(
+      clampCropOffset(
+        drag.originX + event.clientX - drag.startX,
+        drag.originY + event.clientY - drag.startY,
+      ),
+    );
+  }
+
+  function handleCropPointerUp(event) {
+    if (dragRef.current?.pointerId === event.pointerId) {
+      dragRef.current = null;
+    }
+  }
+
+  function handleCropZoomChange(event) {
+    const nextZoom = Number(event.target.value);
+    setCropZoom(nextZoom);
+    setCropOffset((current) => clampCropOffset(current.x, current.y, nextZoom));
+  }
+
+  function resetCrop() {
+    setCropZoom(1);
+    setCropOffset({ x: 0, y: 0 });
+  }
+
+  async function createCroppedPhoto() {
+    const image = cropImageRef.current;
+    if (!image || !imageDimensions) {
+      throw new Error("The photo is still loading. Please try again.");
+    }
+
+    const displaySize = getCropDisplaySize();
+    const imageLeft = (CROP_SIZE - displaySize.width) / 2 + cropOffset.x;
+    const imageTop = (CROP_SIZE - displaySize.height) / 2 + cropOffset.y;
+    const sourceX = Math.max(0, ((0 - imageLeft) / displaySize.width) * imageDimensions.width);
+    const sourceY = Math.max(0, ((0 - imageTop) / displaySize.height) * imageDimensions.height);
+    const sourceWidth = Math.min(
+      imageDimensions.width - sourceX,
+      (CROP_SIZE / displaySize.width) * imageDimensions.width,
+    );
+    const sourceHeight = Math.min(
+      imageDimensions.height - sourceY,
+      (CROP_SIZE / displaySize.height) * imageDimensions.height,
+    );
+
+    const canvas = document.createElement("canvas");
+    canvas.width = CROP_OUTPUT_SIZE;
+    canvas.height = CROP_OUTPUT_SIZE;
+
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Your browser could not prepare this photo.");
+
+    context.drawImage(
+      image,
+      sourceX,
+      sourceY,
+      sourceWidth,
+      sourceHeight,
+      0,
+      0,
+      CROP_OUTPUT_SIZE,
+      CROP_OUTPUT_SIZE,
+    );
+
+    const blob = await new Promise((resolve) => {
+      canvas.toBlob(resolve, "image/jpeg", 0.92);
+    });
+
+    if (!blob) throw new Error("Unable to crop this photo. Please try another image.");
+
+    return new File([blob], "profile-photo.jpg", {
+      type: "image/jpeg",
+      lastModified: Date.now(),
+    });
+  }
+
   function handlePhotoChange(event) {
     const file = event.target.files?.[0];
     setError("");
-    setMessage("");
 
     if (!file) return;
 
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       setSelectedPhoto(null);
       setPhotoPreview("");
+      setImageDimensions(null);
       event.target.value = "";
-      setError("Choose a JPG, PNG or WebP image.");
+      showToast("error", "Choose a JPG, PNG or WebP image.");
       return;
     }
 
     if (file.size > MAX_FILE_SIZE) {
       setSelectedPhoto(null);
       setPhotoPreview("");
+      setImageDimensions(null);
       event.target.value = "";
-      setError("The image must not exceed 5 MB.");
+      showToast("error", "The image must not exceed 5 MB.");
       return;
     }
 
     setSelectedPhoto(file);
+    setImageDimensions(null);
+    setCropZoom(1);
+    setCropOffset({ x: 0, y: 0 });
     setPhotoPreview(URL.createObjectURL(file));
   }
 
   async function handleSaveProfile(event) {
     event.preventDefault();
     setError("");
-    setMessage("");
     setSaving(true);
 
     const body = { name: name.trim().replace(/\s+/g, " ") };
@@ -135,9 +282,9 @@ function ProfilePage({ token, onUserUpdated }) {
       setName(data.user.name || "");
       setUsername(data.user.username || "");
       onUserUpdated?.(data.user);
-      setMessage(data.message || "Your profile has been updated.");
+      showToast("success", data.message || "Your profile has been updated.");
     } catch (err) {
-      setError(err.message || "Unable to save your profile.");
+      showToast("error", err.message || "Unable to save your profile.");
     } finally {
       setSaving(false);
     }
@@ -147,7 +294,6 @@ function ProfilePage({ token, onUserUpdated }) {
   async function handleRequestEmailChange(event) {
     event.preventDefault();
     setError("");
-    setMessage("");
     setRequestingEmail(true);
 
     try {
@@ -167,9 +313,9 @@ function ProfilePage({ token, onUserUpdated }) {
 
       setPendingEmailChange(data.pendingEmailChange || null);
       setNewEmail("");
-      setMessage(data.message || "Your email change request has been submitted.");
+      showToast("success", data.message || "Your email change request has been submitted.");
     } catch (err) {
-      setError(err.message || "Unable to request an email change.");
+      showToast("error", err.message || "Unable to request an email change.");
     } finally {
       setRequestingEmail(false);
     }
@@ -179,17 +325,17 @@ function ProfilePage({ token, onUserUpdated }) {
     event.preventDefault();
 
     if (!selectedPhoto) {
-      setError("Choose a profile photo first.");
+      showToast("error", "Choose a profile photo first.");
       return;
     }
 
     setError("");
-    setMessage("");
     setUploading(true);
 
     try {
       const formData = new FormData();
-      formData.append("photo", selectedPhoto);
+      const croppedPhoto = await createCroppedPhoto();
+      formData.append("photo", croppedPhoto);
 
       const response = await fetch(`${API}/profile/photo`, {
         method: "POST",
@@ -213,9 +359,12 @@ function ProfilePage({ token, onUserUpdated }) {
 
       setSelectedPhoto(null);
       setPhotoPreview("");
-      setMessage(data.message || "Your profile photo has been submitted.");
+      setImageDimensions(null);
+      setCropZoom(1);
+      setCropOffset({ x: 0, y: 0 });
+      showToast("success", data.message || "Your profile photo has been submitted.");
     } catch (err) {
-      setError(err.message || "Unable to upload your profile photo.");
+      showToast("error", err.message || "Unable to upload your profile photo.");
     } finally {
       setUploading(false);
     }
@@ -253,7 +402,23 @@ function ProfilePage({ token, onUserUpdated }) {
       </section>
 
       {error && <p className="error-message" role="alert">{error}</p>}
-      {message && <p className="success-message" role="status">{message}</p>}
+      {toast && (
+        <div
+          className={`profile-toast ${toast.type}`}
+          role={toast.type === "error" ? "alert" : "status"}
+          aria-live={toast.type === "error" ? "assertive" : "polite"}
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            className="profile-toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="profile-grid">
         <section className="profile-card profile-summary-card">
@@ -406,20 +571,17 @@ function ProfilePage({ token, onUserUpdated }) {
 
           <div className="profile-photo-preview-row">
             <div className="profile-avatar-large profile-avatar-preview">
-              {selectedPreview ? (
-                <img
-                  src={selectedPreview}
-                  alt={photoPreview ? "Selected profile photo preview" : "Current profile"}
-                />
+              {activePhoto ? (
+                <img src={activePhoto} alt="Your current profile photo" />
               ) : (
                 <span>{initials(profile.name)}</span>
               )}
             </div>
             <div>
-              <strong>{photoPreview ? "New photo selected" : "Current photo"}</strong>
+              <strong>Current photo</strong>
               <p>
                 {isManager
-                  ? "Your photo updates immediately after upload."
+                  ? "Your new photo takes effect immediately after upload."
                   : "Your current photo stays active until a Manager approves the replacement."}
               </p>
             </div>
@@ -433,6 +595,67 @@ function ProfilePage({ token, onUserUpdated }) {
                 Your current profile photo remains active.
               </p>
               <img src={pendingPhotoRequest.photoUrl} alt="Photo awaiting approval" />
+            </div>
+          )}
+
+          {selectedPhoto && (
+            <div className="profile-crop-editor">
+              <div className="profile-crop-heading">
+                <div>
+                  <strong>Adjust your photo</strong>
+                  <p>Drag the image to reposition it. Use the slider to zoom.</p>
+                </div>
+                <button type="button" className="profile-crop-reset" onClick={resetCrop}>
+                  Reset
+                </button>
+              </div>
+
+              <div
+                className="profile-crop-frame"
+                ref={cropFrameRef}
+                onPointerDown={handleCropPointerDown}
+                onPointerMove={handleCropPointerMove}
+                onPointerUp={handleCropPointerUp}
+                onPointerCancel={handleCropPointerUp}
+                aria-label="Photo crop area. Drag to reposition the image."
+              >
+                <img
+                  ref={cropImageRef}
+                  src={photoPreview}
+                  alt="Photo being cropped"
+                  draggable="false"
+                  onLoad={handleCropImageLoad}
+                  style={
+                    imageDimensions
+                      ? {
+                          width: `${getCropDisplaySize().width}px`,
+                          height: `${getCropDisplaySize().height}px`,
+                          transform: `translate(-50%, -50%) translate(${cropOffset.x}px, ${cropOffset.y}px)`,
+                        }
+                      : undefined
+                  }
+                />
+                <div className="profile-crop-frame-outline" aria-hidden="true" />
+              </div>
+
+              <div className="profile-crop-controls">
+                <label>
+                  Zoom
+                  <input
+                    type="range"
+                    min="1"
+                    max="3"
+                    step="0.05"
+                    value={cropZoom}
+                    onChange={handleCropZoomChange}
+                    disabled={!imageDimensions}
+                  />
+                </label>
+                <span>{Math.round(cropZoom * 100)}%</span>
+              </div>
+              <small className="profile-crop-help">
+                The square shown above is the part that will be saved as your profile photo.
+              </small>
             </div>
           )}
 
