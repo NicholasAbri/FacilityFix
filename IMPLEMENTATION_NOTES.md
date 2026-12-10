@@ -386,3 +386,8 @@ Notification creation for system events is best-effort and occurs after the main
 - Backend JavaScript syntax parsing passed for the new models, service, routes, server mounts and changed workflow routes.
 - Frontend build, browser interaction checks, Manager announcement delivery, per-user read isolation and full event-driven notification testing remain pending locally.
 - The implementation is on `facilityfix-development` only; it has not been deployed.
+
+
+### Stale-session recovery
+
+The App shell now clears an invalid saved session when the authenticated `/api/auth/me` check returns HTTP 401. It removes the saved JWT and user, resets the ticket and Inbox counts, and displays a session-expired message on the login screen. The check also runs when the tab regains focus, not only every 60 seconds. A response from an older session is ignored if a newer token has already been signed in. Server-side token-version logout/revocation remains unchanged.
