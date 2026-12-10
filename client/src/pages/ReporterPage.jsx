@@ -1,7 +1,8 @@
+import { API_URLS } from "../config/api";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
-const API_URL = "http://localhost:5000/api/tickets";
+const API_URL = API_URLS.tickets;
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 

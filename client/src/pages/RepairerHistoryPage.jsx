@@ -1,6 +1,7 @@
+import { API_URLS } from "../config/api";
 import { useEffect, useState } from "react";
 
-const API = "http://localhost:5000/api/tickets";
+const API = API_URLS.tickets;
 
 function statusColors(status) {
   const styles = {

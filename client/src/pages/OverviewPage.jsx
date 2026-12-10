@@ -1,7 +1,8 @@
+import { API_URLS } from "../config/api";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-const API = "http://localhost:5000/api/tickets";
+const API = API_URLS.tickets;
 
 function OverviewPage({ token, role }) {
   const [tickets, setTickets] = useState([]);

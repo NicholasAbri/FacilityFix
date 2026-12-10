@@ -1,6 +1,7 @@
+import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useState } from "react";
 
-const API_URL = "http://localhost:5000/api/tickets";
+const API_URL = API_URLS.tickets;
 
 const NEXT_STATUS = {
   Submitted: "In Progress",

@@ -1,9 +1,10 @@
+import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
 import ReporterAccessRequests from "./ReporterAccessRequests";
 
-const API = "http://localhost:5000/api";
+const API = API_URLS.base;
 
 function displayUrgency(urgency) {
   const labels = {

@@ -1,3 +1,4 @@
+import { API_URLS } from "./config/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Navigate,
@@ -18,7 +19,7 @@ import RepairerHistoryPage from "./pages/RepairerHistoryPage";
 
 import "./App.css";
 
-const TICKETS_API = "http://localhost:5000/api/tickets";
+const TICKETS_API = API_URLS.tickets;
 
 // Set to true if you want the menu kept open the first time someone visits.
 const DEFAULT_PINNED = false;

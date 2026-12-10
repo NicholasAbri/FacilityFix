@@ -1,6 +1,7 @@
+import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useState } from "react";
 
-const API = "http://localhost:5000/api";
+const API = API_URLS.base;
 
 const TABS = [
   { key: "pending", label: "Pending" },
