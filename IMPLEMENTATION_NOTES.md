@@ -210,3 +210,57 @@ Implemented on `facilityfix-development`; local verification pending.
 
 - Revocation requires a database update at logout; do not test it against shared or production user records until database separation is confirmed.
 - For safe end-to-end verification, use a dedicated test database and separate test accounts/tickets.
+
+
+## Phase 4A — profile details and photo approval implementation
+
+Implemented on `facilityfix-development`; local verification pending.
+
+### User model
+
+- `username` is optional for existing accounts, lowercase, trimmed, 3–24 characters at the API boundary, and protected by a sparse unique index so legacy accounts without a username can continue to exist.
+- `profilePhotoUrl` stores the active approved photo URL.
+- `profilePhotoPublicId` stores the corresponding Cloudinary public ID so replaced assets can be removed.
+- Existing users are not forcibly assigned usernames or profile photos.
+
+### Profile API
+
+- New router: `server/routes/profile.js`, mounted at `/api/profile`.
+- All routes require authentication.
+- `GET /` returns only the current user's profile and their own pending photo request.
+- `PATCH /` accepts the current user's own name and/or username; username uniqueness is checked before save and protected by the database unique index.
+- Reporter and Repairer name updates synchronize their authorization record's name.
+- `POST /photo` uses the existing 5 MB JPG/PNG/WebP upload middleware and Cloudinary configuration.
+- Manager uploads become active immediately.
+- Reporter and Repairer uploads create a `ProfilePhotoRequest`; users may have at most one pending request at a time.
+
+### Manager review
+
+- New model: `server/models/ProfilePhotoRequest.js`.
+- A partial unique index permits only one request with `status: "pending"` per user while preserving approved/rejected history.
+- Manager endpoints are in `server/routes/manager.js`:
+  - `GET /profile-photo-requests`
+  - `PATCH /profile-photo-requests/:id` with `decision: "approve" | "reject"`
+- Approval updates the user's active photo and then cleans up the previous Cloudinary asset.
+- Rejection leaves the active photo untouched and cleans up the rejected upload.
+- The request queue returns only pending requests and basic account details needed for review.
+
+### Frontend
+
+- Shared page: `client/src/pages/ProfilePage.jsx`.
+- Manager review page: `client/src/pages/ProfilePhotoRequestsPage.jsx`.
+- Route: `/profile` for all three roles.
+- Manager review route: `/manager/profile-photo-requests`.
+- Sidebar and top-bar avatars use the active profile photo when available and retain initials as the fallback.
+- The App session is updated after profile edits so the navigation identity refreshes immediately and persists in session storage.
+- Email is currently read-only; do not present an unverified address as active.
+
+### Phase 4B design dependency
+
+No email delivery provider or sender configuration was found in the inspected server dependencies/configuration. Before implementing email changes, select/configure a provider and add a time-limited, single-use verification token flow. Repairer email changes must include Manager approval before the new address can be activated. Keep the current email active throughout the pending state.
+
+### Verification and safety
+
+- Client build, backend syntax checks and role-specific photo flows still need local testing after pulling.
+- Cloudinary must be configured for photo tests.
+- Use a separate test database and dedicated test accounts before creating usernames or profile photo requests. Do not run these mutation tests against shared or production records.
