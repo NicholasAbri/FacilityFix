@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import ConfirmationModal from "../components/ConfirmationModal";
+import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
@@ -28,9 +29,9 @@ function SummaryCard({ label, value, description }) {
 }
 
 function ManagerPage({ token, view = "overview" }) {
-  const [reporters, setReporters] = useState([]);
-  const [repairers, setRepairers] = useState([]);
-  const [tickets, setTickets] = useState([]);
+  const [reporters, setReporters] = useState(() => getSessionCache(token, "manager:reporters")?.data || []);
+  const [repairers, setRepairers] = useState(() => getSessionCache(token, "manager:repairers")?.data || []);
+  const [tickets, setTickets] = useState(() => getSessionCache(token, "tickets:manager")?.data || []);
 
   const [reporterName, setReporterName] = useState("");
   const [reporterEmail, setReporterEmail] = useState("");
@@ -46,7 +47,11 @@ function ManagerPage({ token, view = "overview" }) {
     {},
   );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(
+    getSessionCache(token, "manager:reporters") &&
+    getSessionCache(token, "manager:repairers") &&
+    getSessionCache(token, "tickets:manager")
+  ));
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [accessConfirmation, setAccessConfirmation] = useState(null);
@@ -73,41 +78,49 @@ function ManagerPage({ token, view = "overview" }) {
   }
 
   const loadData = useCallback(
-    async (showLoading = true) => {
-      if (showLoading) setLoading(true);
+    async ({ showLoading = true, force = false } = {}) => {
+      const hasCachedData = Boolean(
+        getSessionCache(token, "manager:reporters") &&
+        getSessionCache(token, "manager:repairers") &&
+        getSessionCache(token, "tickets:manager")
+      );
+
+      if (showLoading && !hasCachedData) setLoading(true);
       setError("");
 
       try {
         const headers = { Authorization: `Bearer ${token}` };
 
-        const [reporterResponse, repairerResponse, ticketResponse] =
-          await Promise.all([
-            fetch(`${API}/manager/reporters`, { headers }),
-            fetch(`${API}/manager/repairers`, { headers }),
-            fetch(`${API}/tickets`, { headers }),
-          ]);
-
         const [reporterData, repairerData, ticketData] = await Promise.all([
-          reporterResponse.json(),
-          repairerResponse.json(),
-          ticketResponse.json(),
+          fetchSessionCache(token, "manager:reporters", async () => {
+            const response = await fetch(`${API}/manager/reporters`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load reporters.");
+            }
+            return Array.isArray(data) ? data : [];
+          }, { force }),
+          fetchSessionCache(token, "manager:repairers", async () => {
+            const response = await fetch(`${API}/manager/repairers`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load repairers.");
+            }
+            return Array.isArray(data) ? data : [];
+          }, { force }),
+          fetchSessionCache(token, "tickets:manager", async () => {
+            const response = await fetch(`${API}/tickets`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load tickets.");
+            }
+            return Array.isArray(data) ? data : [];
+          }, { force }),
         ]);
 
-        if (!reporterResponse.ok) {
-          throw new Error(reporterData.message || "Could not load reporters.");
-        }
-
-        if (!repairerResponse.ok) {
-          throw new Error(repairerData.message || "Could not load repairers.");
-        }
-
-        if (!ticketResponse.ok) {
-          throw new Error(ticketData.message || "Could not load tickets.");
-        }
-
-        setReporters(Array.isArray(reporterData) ? reporterData : []);
-        setRepairers(Array.isArray(repairerData) ? repairerData : []);
-        setTickets(Array.isArray(ticketData) ? ticketData : []);
+        setReporters(reporterData);
+        setRepairers(repairerData);
+        setTickets(ticketData);
       } catch (err) {
         setError(err.message || "Could not load management data.");
       } finally {
@@ -118,10 +131,12 @@ function ManagerPage({ token, view = "overview" }) {
   );
 
   useEffect(() => {
-    loadData();
+    loadData({ showLoading: true });
 
     const refreshIfVisible = () => {
-      if (!document.hidden) loadData(false);
+      if (!document.hidden) {
+        loadData({ showLoading: false, force: true });
+      }
     };
 
     const interval = setInterval(refreshIfVisible, 60000);
@@ -219,7 +234,7 @@ function ManagerPage({ token, view = "overview" }) {
         setRepairerEmail("");
       }
 
-      await loadData(false);
+      await loadData({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not complete authorization.");
     } finally {
@@ -277,7 +292,7 @@ function ManagerPage({ token, view = "overview" }) {
           " successfully.",
       );
 
-      await loadData(false);
+      await loadData({ showLoading: false, force: true });
     } catch (err) {
       showToast("error", err.message || "Could not update access.");
     } finally {
@@ -358,7 +373,7 @@ function ManagerPage({ token, view = "overview" }) {
         assignmentNotes: assignedTicket.assignmentNotes || "",
       });
 
-      await loadData(false);
+      await loadData({ showLoading: false, force: true });
 
       return true;
     } catch (err) {
@@ -461,7 +476,7 @@ function ManagerPage({ token, view = "overview" }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={() => loadData()}
+          onClick={() => loadData({ force: true })
           disabled={loading}
         >
           {loading ? "Refreshing..." : "Refresh dashboard"}
@@ -589,7 +604,7 @@ function ManagerPage({ token, view = "overview" }) {
 
       <p className="auto-refresh-note">
         <span className="live-indicator" />
-        This screen refreshes automatically every 15 seconds.
+        This screen refreshes automatically every 60 seconds.
       </p>
 
       {loading ? (
@@ -869,7 +884,7 @@ function ManagerPage({ token, view = "overview" }) {
       </div>
 
       {/* NEW REPORTER APPROVAL SYSTEM */}
-      <ReporterAccessRequests token={token} onUpdated={() => loadData(false)} />
+      <ReporterAccessRequests token={token} onUpdated={() => loadData({ showLoading: false, force: true })} />
 
       {/* EXISTING REPORTER AUTHORIZATION RECORDS */}
       <section className="dashboard">
@@ -884,7 +899,7 @@ function ManagerPage({ token, view = "overview" }) {
           <button
             type="button"
             className="refresh-button"
-            onClick={() => loadData()}
+            onClick={() => loadData({ force: true })
             disabled={loading}
           >
             {loading ? "Loading..." : "Refresh"}
@@ -1005,7 +1020,7 @@ function ManagerPage({ token, view = "overview" }) {
           <button
             type="button"
             className="refresh-button"
-            onClick={() => loadData()}
+            onClick={() => loadData({ force: true })
             disabled={loading}
           >
             {loading ? "Loading..." : "Refresh"}
