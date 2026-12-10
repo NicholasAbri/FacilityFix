@@ -36,6 +36,21 @@ async function requireAuth(req, res, next) {
       });
     }
 
+    // Tokens issued before tokenVersion existed are treated as version zero.
+    // This preserves existing sessions until the user signs out once.
+    const tokenVersion = Number.isInteger(user.tokenVersion)
+      ? user.tokenVersion
+      : 0;
+    const presentedTokenVersion = Number.isInteger(decoded.tokenVersion)
+      ? decoded.tokenVersion
+      : 0;
+
+    if (presentedTokenVersion !== tokenVersion) {
+      return res.status(401).json({
+        message: "Your session has ended. Please log in again.",
+      });
+    }
+
     if (user.role === "reporter") {
       const reporterAuthorization = await ReporterAuthorization.findOne({
         email: user.email,
