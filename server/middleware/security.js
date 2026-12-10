@@ -1,6 +1,7 @@
 const helmet = require("helmet");
 const cors = require("cors");
-const rateLimit = require("express-rate-limit");
+const { createHash } = require("node:crypto");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 
 // Normalize origins to prevent trailing-slash mismatches.
 function normalizeOrigin(url) {
@@ -78,10 +79,28 @@ const registerLimiter = rateLimit({
   ),
 });
 
-// Whole API: 300 requests per 15 minutes per IP address.
+// Whole API: 600 requests per 15 minutes per signed-in session.
+// Unauthenticated requests remain grouped by IP. This prevents unrelated users
+// sharing a school, office or household connection from exhausting one bucket.
+function apiRateLimitKey(req) {
+  const authorization = req.get("authorization") || "";
+  const bearerToken = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+
+  if (bearerToken) {
+    const sessionKey = createHash("sha256")
+      .update(bearerToken)
+      .digest("hex");
+
+    return `session:${sessionKey}`;
+  }
+
+  return `ip:${ipKeyGenerator(req.ip)}`;
+}
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 300,
+  limit: 600,
+  keyGenerator: apiRateLimitKey,
   standardHeaders: true,
   legacyHeaders: false,
   message: limiterMessage("Too many requests. Please slow down."),
