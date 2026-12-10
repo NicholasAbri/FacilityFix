@@ -249,7 +249,7 @@ function uploadPhotoBuffer(buffer) {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
-        folder: "facilityfix/profiles",
+        folder: process.env.CLOUDINARY_PROFILE_FOLDER || "facilityfix/profiles",
         resource_type: "image",
         allowed_formats: ["jpg", "jpeg", "png", "webp"],
       },
