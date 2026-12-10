@@ -237,3 +237,18 @@ Added to `facilityfix-development`; frontend build and interaction testing pendi
 - Added a reusable, accessible, centered Yes/No confirmation modal with overlay, Escape-to-cancel behavior, disabled controls while an action is processing, and mobile-friendly layout.
 - Replaced browser-native confirmation prompts for profile-photo removal, Manager Reporter/Repairer access revoke/reactivation, and Manager approval/rejection of Reporter access requests.
 - No `window.confirm`, `window.prompt`, or `window.alert` remains in those checked flows.
+
+
+## Inbox and Manager announcements
+
+Implemented on `facilityfix-development`; local frontend build and end-to-end checks are pending.
+
+- Added per-recipient persistent `Notification` records with system/announcement source, category, message, optional action route, read timestamp, and sender metadata.
+- Added `Announcement` records for Manager-authored messages, including audience and recipient-count history.
+- Added authenticated Inbox APIs to list/filter messages, retrieve unread counts, mark one message as read, and mark all as read. Every read/update query is scoped to the signed-in recipient.
+- Added Manager-only announcement APIs to view sent history, load active recipients, and send to all other active users, all active Reporters, all active Repairers, or one selected active user.
+- Added shared Inbox page and sidebar unread counter for Manager, Reporter and Repairer; unread count refreshes on dashboard focus and every 30 seconds.
+- Added Manager Announcements composer and sent history.
+- Connected system notifications to ticket submission, assignment/reassignment, work started/completed/resolved, new Reporter access requests/approvals, Repairer email approval/rejection/verification, and profile photo submission/approval/rejection.
+- Notifications are delivered best-effort after the underlying workflow succeeds, so a notification write failure does not undo a ticket or account operation.
+- No deployment or production environment change was made.
