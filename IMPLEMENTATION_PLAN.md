@@ -145,3 +145,14 @@ Profile information includes picture, full name, username, active email, role an
 - Run relevant lint/build/tests and report exact outcomes.
 - Stop at each phase checkpoint for developer review.
 - Do not commit, push, merge or deploy without explicit permission.
+
+## Additional agreed requirement — ticket image zoom
+
+Add zoom controls to ticket-photo previews for all roles and locations where ticket images can be opened.
+
+- Provide Zoom in and Zoom out controls.
+- Show the current zoom percentage.
+- Provide Reset to restore 100% zoom.
+- Keep enlarged images inspectable using a scrollable preview area.
+- Ensure controls and preview remain usable on desktop and mobile.
+- Reuse one shared preview component so the behaviour stays consistent across Manager ticket views, Reporter ticket lists, Repairer assigned jobs and Repairer work history.
