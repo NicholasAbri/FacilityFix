@@ -88,6 +88,13 @@ function LoginPage({ onLogin }) {
           Create your account
         </Link>
       </p>
+
+      <p className="auth-footer">
+        Already requested Reporter access?{" "}
+        <Link to="/request-status" className="text-link">
+          Check request status
+        </Link>
+      </p>
     </section>
   );
 }
