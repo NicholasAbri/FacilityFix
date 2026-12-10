@@ -1,45 +1,49 @@
 import { API_URLS } from "../config/api";
 import { useEffect, useState } from "react";
+import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
 
 const API = API_URLS.tickets;
 
 function OverviewPage({ token, role }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `tickets:${role}`;
+  const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
+    const hasCachedData = Boolean(getSessionCache(token, cacheKey));
 
-    async function loadTickets() {
-      setLoading(true);
-      setError("");
+    if (!hasCachedData) setLoading(true);
+    setError("");
 
-      try {
-        const response = await fetch(API, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
-        const data = await response.json();
+    fetchSessionCache(token, cacheKey, async () => {
+      const response = await fetch(API, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
 
-        if (!response.ok) {
-          throw new Error(data.message || "Could not load your tickets.");
-        }
-
-        setTickets(Array.isArray(data) ? data : []);
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          setError(err.message || "Could not load your overview.");
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
+      if (!response.ok) {
+        throw new Error(data.message || "Could not load your tickets.");
       }
-    }
 
-    loadTickets();
-    return () => controller.abort();
-  }, [token]);
+      return Array.isArray(data) ? data : [];
+    })
+      .then((data) => {
+        if (active) setTickets(data);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || "Could not load your overview.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, role, cacheKey]);
 
   const submitted = tickets.filter(
     (ticket) => ticket.status === "Submitted",
