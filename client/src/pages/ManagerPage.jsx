@@ -1,7 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import ConfirmationModal from "../components/ConfirmationModal";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
 import ReporterAccessRequests from "./ReporterAccessRequests";
@@ -52,11 +52,25 @@ function ManagerPage({ token, view = "overview" }) {
   const [accessConfirmation, setAccessConfirmation] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const [previewImage, setPreviewImage] = useState(null);
 
   // Stores successful assignment details for the confirmation popup.
   const [assignmentConfirmation, setAssignmentConfirmation] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  function showToast(type, text) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ type, text });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  }
 
   const loadData = useCallback(
     async (showLoading = true) => {
@@ -248,15 +262,16 @@ function ManagerPage({ token, view = "overview" }) {
         throw new Error(data.message || `Could not ${action} access.`);
       }
 
-      setMessage(
-        `${record.name}'s access ${
-          action === "revoke" ? "was revoked" : "was restored"
-        } successfully.`,
+      showToast(
+        "success",
+        record.name + "'s access " +
+          (action === "revoke" ? "was revoked" : "was restored") +
+          " successfully.",
       );
 
       await loadData(false);
     } catch (err) {
-      setError(err.message || "Could not update access.");
+      showToast("error", err.message || "Could not update access.");
     } finally {
       setUpdatingId(null);
       setAccessConfirmation(null);
@@ -1050,6 +1065,24 @@ function ManagerPage({ token, view = "overview" }) {
 
   return (
     <div className="manager-page">
+      {toast && (
+        <div
+          className={`profile-toast ${toast.type}`}
+          role={toast.type === "error" ? "alert" : "status"}
+          aria-live={toast.type === "error" ? "assertive" : "polite"}
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            className="profile-toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {error && (
         <p className="error-message" role="alert">
           {error}
