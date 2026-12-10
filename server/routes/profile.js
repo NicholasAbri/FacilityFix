@@ -196,6 +196,13 @@ router.post("/verify-email", async (req, res) => {
       user: verifiedUser,
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message:
+          "That email address has already been claimed. Your current email remains active.",
+      });
+    }
+
     if (error.code === "EMAIL_ALREADY_RESERVED") {
       return res.status(409).json({
         message:
