@@ -553,7 +553,26 @@ function App() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      if (!response.ok) return;
+      if (!response.ok) {
+        if (
+          response.status === 401 &&
+          sessionRef.current.token === token
+        ) {
+          // Do not leave an invalid JWT in sessionStorage. This can happen
+          // when another tab/device signs out and revokes earlier tokens.
+          sessionStorage.removeItem("facilityfix_token");
+          sessionStorage.removeItem("facilityfix_user");
+
+          const expiredSession = { token: null, user: null };
+          sessionRef.current = expiredSession;
+          setSession(expiredSession);
+          setTicketCount(null);
+          setUnreadCount(0);
+          setLogoutWarning("Your session has ended. Please log in again.");
+        }
+
+        return;
+      }
 
       const data = await response.json();
 
@@ -569,9 +588,20 @@ function App() {
     if (!token) return undefined;
 
     refreshCurrentUser();
-    const interval = setInterval(refreshCurrentUser, 60000);
 
-    return () => clearInterval(interval);
+    const interval = setInterval(refreshCurrentUser, 60000);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refreshCurrentUser();
+    };
+
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
   }, [token, refreshCurrentUser]);
 
   async function handleLogout() {
