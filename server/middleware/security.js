@@ -84,7 +84,9 @@ const registerLimiter = rateLimit({
 // sharing a school, office or household connection from exhausting one bucket.
 function apiRateLimitKey(req) {
   const authorization = req.get("authorization") || "";
-  const bearerToken = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const bearerToken = authorization.toLowerCase().startsWith("bearer ")
+    ? authorization.slice(7).trim()
+    : "";
 
   if (bearerToken) {
     const sessionKey = createHash("sha256")
