@@ -262,7 +262,7 @@ function AnnouncementsPage({ token }) {
             <h3>Sent announcements</h3>
             <p>Your recent announcement history.</p>
           </div>
-          <button type="button" className="refresh-button" onClick={() => loadData({ force: true }) disabled={loading}>
+          <button type="button" className="refresh-button" onClick={() => loadData({ force: true })} disabled={loading}>
             {loading ? "Loading..." : "Refresh"}
           </button>
         </div>
