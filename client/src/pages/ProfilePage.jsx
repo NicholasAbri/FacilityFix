@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 
 const API = API_URLS.base;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -28,9 +29,10 @@ function initials(name) {
 }
 
 function ProfilePage({ token, onUserUpdated }) {
-  const [profile, setProfile] = useState(null);
-  const [pendingPhotoRequest, setPendingPhotoRequest] = useState(null);
-  const [pendingEmailChange, setPendingEmailChange] = useState(null);
+  const cachedProfile = getSessionCache(token, "profile")?.data;
+  const [profile, setProfile] = useState(cachedProfile?.user || null);
+  const [pendingPhotoRequest, setPendingPhotoRequest] = useState(cachedProfile?.pendingPhotoRequest || null);
+  const [pendingEmailChange, setPendingEmailChange] = useState(cachedProfile?.pendingEmailChange || null);
   const [name, setName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [username, setUsername] = useState("");
@@ -40,7 +42,7 @@ function ProfilePage({ token, onUserUpdated }) {
   const [cropZoom, setCropZoom] = useState(1);
   const [cropOffset, setCropOffset] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedProfile);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deletingPhoto, setDeletingPhoto] = useState(false);
@@ -52,22 +54,32 @@ function ProfilePage({ token, onUserUpdated }) {
   const dragRef = useRef(null);
   const toastTimerRef = useRef(null);
 
-  const loadProfile = useCallback(async () => {
-    setLoading(true);
+  const loadProfile = useCallback(async ({ force = false, showLoading = true } = {}) => {
+    const hasCachedProfile = Boolean(getSessionCache(token, "profile"));
+    if (showLoading && !hasCachedProfile) setLoading(true);
     setError("");
 
     try {
-      const response = await fetch(`${API}/profile`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await response.json();
+      const data = await fetchSessionCache(token, "profile", async () => {
+        const response = await fetch(`${API}/profile`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to load your profile.");
-      }
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to load your profile.");
+        }
+
+        return {
+          user: result.user,
+          pendingPhotoRequest: result.pendingPhotoRequest || null,
+          pendingEmailChange: result.pendingEmailChange || null,
+        };
+      }, { force });
 
       setProfile(data.user);
       setPendingPhotoRequest(data.pendingPhotoRequest || null);
+      invalidateSessionCache(token, "profile");
       setPendingEmailChange(data.pendingEmailChange || null);
       setName(data.user.name || "");
       setUsername(data.user.username || "");
@@ -75,9 +87,29 @@ function ProfilePage({ token, onUserUpdated }) {
     } catch (err) {
       setError(err.message || "Unable to load your profile.");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, [token, onUserUpdated]);
+
+  useEffect(() => {
+    loadProfile({ showLoading: true });
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) {
+        loadProfile({ showLoading: false, force: true });
+      }
+    };
+
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
+  }, [loadProfile]);
 
   useEffect(() => {
     loadProfile();
@@ -282,6 +314,7 @@ function ProfilePage({ token, onUserUpdated }) {
         throw new Error(data.message || "Unable to save your profile.");
       }
 
+      invalidateSessionCache(token, "profile");
       setProfile(data.user);
       setName(data.user.name || "");
       setUsername(data.user.username || "");
@@ -353,6 +386,7 @@ function ProfilePage({ token, onUserUpdated }) {
       }
 
       if (data.user) {
+        invalidateSessionCache(token, "profile");
         setProfile(data.user);
         onUserUpdated?.(data.user);
       }
@@ -391,6 +425,7 @@ function ProfilePage({ token, onUserUpdated }) {
         throw new Error(data.message || "Unable to remove your profile photo.");
       }
 
+      invalidateSessionCache(token, "profile");
       setProfile(data.user);
       onUserUpdated?.(data.user);
       setConfirmRemovePhoto(false);
@@ -410,7 +445,7 @@ function ProfilePage({ token, onUserUpdated }) {
     return (
       <div className="profile-page">
         {error && <p className="error-message" role="alert">{error}</p>}
-        <button type="button" className="refresh-button" onClick={loadProfile}>
+        <button type="button" className="refresh-button" onClick={() => loadProfile({ force: true })>
           Try again
         </button>
       </div>
