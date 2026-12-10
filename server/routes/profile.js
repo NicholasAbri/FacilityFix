@@ -309,10 +309,8 @@ router.get("/", async (req, res) => {
       activeEmailChange.expiresAt &&
       activeEmailChange.expiresAt <= new Date()
     ) {
-      activeEmailChange.status = "expired";
-      activeEmailChange.tokenHash = undefined;
-      activeEmailChange.expiresAt = null;
-      await activeEmailChange.save();
+      // Keep this read-only profile endpoint side-effect free.
+      // The next email-change request will mark the old request expired.
       activeEmailChange = null;
     }
 
