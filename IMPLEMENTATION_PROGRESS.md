@@ -99,3 +99,13 @@ Phase 0 documentation branch integration: **complete**.
 - Frontend production build passed before the image zoom and ticket readability changes.
 - Backend `node --check` syntax check passed.
 - Frontend lint still reports five `react-hooks/set-state-in-effect` errors that need deliberate review; the rule has not been suppressed.
+
+
+## Ticket image zoom and pan enhancement — latest update
+
+- Preserved the earlier ticket-card readability changes across Manager, Reporter and Repairer views.
+- Enhanced the shared `ImagePreviewModal.jsx` used by all three roles: 50%–300% zoom in 25% increments, percentage indicator and Reset.
+- Replaced scroll-based enlargement with a centred image viewport and pointer-driven drag-to-pan while zoomed.
+- Mouse and touch pointer dragging are supported; pan is clamped to the scaled image bounds; pointer capture keeps dragging stable.
+- Each ticket image opens at 100% zoom; animation is disabled during drag to avoid lag.
+- Changes are committed on `facilityfix-development` only. The pan interaction and current ticket-card styling still need local browser verification on desktop and mobile after the latest pull.
