@@ -139,11 +139,9 @@ function AnnouncementsPage({ token }) {
         throw new Error(data.message || "Unable to send this announcement.");
       }
 
-      setAnnouncements((current) => {
-        const updated = [data.announcement, ...current];
-        setSessionCache(token, "announcements:history", updated);
-        return updated;
-      });
+      const updatedAnnouncements = [data.announcement, ...announcements];
+      setAnnouncements(updatedAnnouncements);
+      setSessionCache(token, "announcements:history", updatedAnnouncements);
       setTitle("");
       setMessage("");
       setAudience("everyone");
