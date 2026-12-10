@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
+import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
 const API_URL = API_URLS.tickets;
@@ -42,8 +43,9 @@ function statusColors(status) {
 }
 
 function TicketsPage({ token, title = "Tickets Dashboard" }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = title === "All Maintenance Tickets" ? "tickets:manager" : "tickets:reporter";
+  const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -61,59 +63,66 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
   const isManagerView = title === "All Maintenance Tickets";
 
-  const loadTickets = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const loadTickets = useCallback(
+    async ({ showLoading = true, force = false } = {}) => {
+      const hasCachedData = Boolean(getSessionCache(token, cacheKey));
+      if (showLoading && !hasCachedData) setLoading(true);
+      setError("");
 
-    try {
-      const response = await fetch(API_URL, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+      try {
+        const loadedTickets = await fetchSessionCache(
+          token,
+          cacheKey,
+          async () => {
+            const response = await fetch(API_URL, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            const data = await response.json();
 
-      const data = await response.json();
+            if (response.status === 401) {
+              throw new Error("Your session has expired. Please log in again.");
+            }
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load tickets.");
+            }
 
-      if (response.status === 401) {
-        throw new Error("Your session has expired. Please log in again.");
-      }
-
-      if (!response.ok) {
-        throw new Error(data.message || "Could not load tickets.");
-      }
-
-      const loadedTickets = Array.isArray(data) ? data : [];
-
-      setTickets(loadedTickets);
-
-      // Close an editor if the ticket has since been assigned
-      // or its status has changed.
-      setEditingTicket((currentEditingTicket) => {
-        if (!currentEditingTicket) return null;
-
-        const updatedTicket = loadedTickets.find(
-          (ticket) => ticket._id === currentEditingTicket._id,
+            return Array.isArray(data) ? data : [];
+          },
+          { force },
         );
 
-        if (
-          !updatedTicket ||
-          updatedTicket.assignedRepairer ||
-          updatedTicket.status !== "Submitted"
-        ) {
-          return null;
-        }
+        setTickets(loadedTickets);
 
-        return updatedTicket;
-      });
-    } catch (err) {
-      setError(err.message || "Could not connect to FacilityFix.");
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+        // Close an editor if the ticket has since been assigned
+        // or its status has changed.
+        setEditingTicket((currentEditingTicket) => {
+          if (!currentEditingTicket) return null;
+
+          const updatedTicket = loadedTickets.find(
+            (ticket) => ticket._id === currentEditingTicket._id,
+          );
+
+          if (
+            !updatedTicket ||
+            updatedTicket.assignedRepairer ||
+            updatedTicket.status !== "Submitted"
+          ) {
+            return null;
+          }
+
+          return updatedTicket;
+        });
+      } catch (err) {
+        setError(err.message || "Could not connect to FacilityFix.");
+      } finally {
+        if (showLoading) setLoading(false);
+      }
+    },
+    [token, cacheKey],
+  );
 
   useEffect(() => {
-    loadTickets();
+    loadTickets({ showLoading: true });
   }, [loadTickets]);
 
   // Open the selected ticket photo.
@@ -217,7 +226,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         `${ticket.ticketNumber} successfully moved to ${targetStatus}.`,
       );
 
-      await loadTickets();
+      await loadTickets({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update ticket status.");
     } finally {
@@ -270,7 +279,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       setEditingTicket(null);
       setSuccess(`${data.ticket.ticketNumber} was updated successfully.`);
 
-      await loadTickets();
+      await loadTickets({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update ticket.");
     } finally {
@@ -330,7 +339,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={loadTickets}
+          onClick={() => loadTickets({ force: true })
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh"}
