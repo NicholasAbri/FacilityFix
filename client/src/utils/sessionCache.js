@@ -76,6 +76,7 @@ export function invalidateSessionCache(token, resourceKeys = []) {
     if (!key) return;
     cacheVersions.set(key, (cacheVersions.get(key) || 0) + 1);
     cache.delete(key);
+    inFlightRequests.delete(key);
   });
 }
 
@@ -92,5 +93,6 @@ export function clearSessionCache(token) {
     if (!key.startsWith(prefix)) return;
     cacheVersions.set(key, (cacheVersions.get(key) || 0) + 1);
     cache.delete(key);
+    inFlightRequests.delete(key);
   });
 }
