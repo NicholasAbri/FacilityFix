@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache, setSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
 
 const API = API_URLS.base;
@@ -18,69 +19,125 @@ function formatDate(value) {
 
 function InboxPage({ token, onUnreadCountChange }) {
   const [filter, setFilter] = useState("all");
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const nextCursorRef = useRef(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `inbox:${filter}`;
+  const initialCache = getSessionCache(token, cacheKey)?.data;
+
+  const [notifications, setNotifications] = useState(initialCache?.notifications || []);
+  const [unreadCount, setUnreadCount] = useState(Number(initialCache?.unreadCount) || 0);
+  const nextCursorRef = useRef(initialCache?.nextCursor || null);
+  const [hasMore, setHasMore] = useState(Boolean(initialCache?.hasMore));
+  const [loading, setLoading] = useState(() => !initialCache);
   const [loadingMore, setLoadingMore] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const loadNotifications = useCallback(
-    async (append = false) => {
-      if (append) setLoadingMore(true);
-      else setLoading(true);
+    async (append = false, { force = false, showLoading = true } = {}) => {
+      if (append) {
+        setLoadingMore(true);
+      } else if (showLoading && !getSessionCache(token, cacheKey)) {
+        setLoading(true);
+      }
 
       setError("");
 
       try {
-        const params = new URLSearchParams({
-          filter,
-          limit: "30",
+        const loadPage = async () => {
+          const params = new URLSearchParams({
+            filter,
+            limit: "30",
+          });
+
+          if (append && nextCursorRef.current) {
+            params.set("before", nextCursorRef.current);
+          }
+
+          const response = await fetch(
+            `${API}/notifications?${params.toString()}`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || "Unable to load your Inbox.");
+          }
+
+          return {
+            notifications: data.notifications || [],
+            unreadCount: Number(data.unreadCount) || 0,
+            nextCursor: data.nextCursor || null,
+            hasMore: Boolean(data.hasMore),
+          };
+        };
+
+        const page = append
+          ? await loadPage()
+          : await fetchSessionCache(token, cacheKey, loadPage, { force });
+
+        const updatedNotifications = append
+          ? [...notifications, ...page.notifications]
+          : page.notifications;
+
+        setNotifications(updatedNotifications);
+        setUnreadCount(page.unreadCount);
+        nextCursorRef.current = page.nextCursor;
+        setHasMore(page.hasMore);
+
+        setSessionCache(token, cacheKey, {
+          notifications: updatedNotifications,
+          unreadCount: page.unreadCount,
+          nextCursor: page.nextCursor,
+          hasMore: page.hasMore,
         });
 
-        if (append && nextCursorRef.current) {
-          params.set("before", nextCursorRef.current);
-        }
-
-        const response = await fetch(
-          `${API}/notifications?${params.toString()}`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to load your Inbox.");
-        }
-
-        setNotifications((current) =>
-          append
-            ? [...current, ...(data.notifications || [])]
-            : data.notifications || [],
-        );
-        setUnreadCount(data.unreadCount || 0);
-        nextCursorRef.current = data.nextCursor || null;
-        setHasMore(Boolean(data.hasMore));
-        onUnreadCountChange?.(data.unreadCount || 0);
+        onUnreadCountChange?.(page.unreadCount);
       } catch (err) {
         setError(err.message || "Unable to load your Inbox.");
       } finally {
-        setLoading(false);
+        if (!append) setLoading(false);
         setLoadingMore(false);
       }
     },
-    [token, filter, onUnreadCountChange],
+    [token, filter, cacheKey, onUnreadCountChange, notifications],
   );
 
   useEffect(() => {
-    nextCursorRef.current = null;
-    setHasMore(false);
-    loadNotifications(false);
-  }, [loadNotifications]);
+    const cached = getSessionCache(token, cacheKey)?.data;
+
+    if (cached) {
+      setNotifications(cached.notifications || []);
+      setUnreadCount(Number(cached.unreadCount) || 0);
+      nextCursorRef.current = cached.nextCursor || null;
+      setHasMore(Boolean(cached.hasMore));
+      setLoading(false);
+    } else {
+      setNotifications([]);
+      setLoading(true);
+      nextCursorRef.current = null;
+      setHasMore(false);
+    }
+
+    loadNotifications(false, { showLoading: !cached });
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) {
+        loadNotifications(false, { showLoading: false, force: true });
+      }
+    };
+
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
+  }, [loadNotifications, token, cacheKey]);
+
+
 
   async function markAsRead(notificationId) {
     setUpdatingId(notificationId);
@@ -100,16 +157,28 @@ function InboxPage({ token, onUnreadCountChange }) {
         throw new Error(data.message || "Unable to update this message.");
       }
 
-      setNotifications((current) =>
-        filter === "unread"
-          ? current.filter((item) => item.id !== notificationId)
-          : current.map((item) =>
-              item.id === notificationId
-                ? { ...item, readAt: data.notification.readAt || new Date().toISOString() }
-                : item,
-            ),
-      );
+      const updatedNotifications = filter === "unread"
+        ? notifications.filter((item) => item.id !== notificationId)
+        : notifications.map((item) =>
+            item.id === notificationId
+              ? { ...item, readAt: data.notification.readAt || new Date().toISOString() }
+              : item,
+          );
+
+      invalidateSessionCache(token, [
+        "inbox:all",
+        "inbox:unread",
+        "inbox:system",
+        "inbox:announcement",
+      ]);
+      setNotifications(updatedNotifications);
       setUnreadCount(data.unreadCount || 0);
+      setSessionCache(token, cacheKey, {
+        notifications: updatedNotifications,
+        unreadCount: data.unreadCount || 0,
+        nextCursor: nextCursorRef.current,
+        hasMore,
+      });
       onUnreadCountChange?.(data.unreadCount || 0);
     } catch (err) {
       setError(err.message || "Unable to update this message.");
@@ -137,12 +206,24 @@ function InboxPage({ token, onUnreadCountChange }) {
       }
 
       const now = new Date().toISOString();
-      setNotifications((current) =>
-        filter === "unread"
-          ? []
-          : current.map((item) => (item.readAt ? item : { ...item, readAt: now })),
-      );
+      const updatedNotifications = filter === "unread"
+        ? []
+        : notifications.map((item) => (item.readAt ? item : { ...item, readAt: now }));
+
+      invalidateSessionCache(token, [
+        "inbox:all",
+        "inbox:unread",
+        "inbox:system",
+        "inbox:announcement",
+      ]);
+      setNotifications(updatedNotifications);
       setUnreadCount(0);
+      setSessionCache(token, cacheKey, {
+        notifications: updatedNotifications,
+        unreadCount: 0,
+        nextCursor: nextCursorRef.current,
+        hasMore,
+      });
       onUnreadCountChange?.(0);
       setMessage(data.message || "All messages have been marked as read.");
     } catch (err) {
