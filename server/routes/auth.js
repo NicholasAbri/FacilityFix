@@ -157,8 +157,9 @@ router.post("/reporter-requests", async (req, res) => {
 });
 
 // ========================================
- // REPORTER: CHECK ACCESS-REQUEST STATUS
- // ========================================
+// ========================================
+// REPORTER: CHECK ACCESS-REQUEST STATUS
+// ========================================
 
 router.post("/reporter-request-status", async (req, res) => {
   try {
@@ -169,7 +170,7 @@ router.post("/reporter-request-status", async (req, res) => {
 
     if (
       !email ||
-      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       typeof password !== "string" ||
       password.length < 8 ||
       Buffer.byteLength(password, "utf8") > 72
@@ -179,48 +180,38 @@ router.post("/reporter-request-status", async (req, res) => {
       });
     }
 
-    // Approved requests no longer retain their request password hash.
-    // Verify approved applicants against the account created by approval.
-    const approvedRequest = await ReporterAccessRequest.findOne({
-      email,
-      status: "approved",
-    }).sort({ createdAt: -1 });
+    // Use the newest request for this email, including any later resubmission.
+    const request = await ReporterAccessRequest.findOne({ email })
+      .sort({ createdAt: -1 })
+      .select("+passwordHash");
 
-    if (approvedRequest) {
+    if (!request) {
+      return res.status(401).json({
+        message:
+          "We could not verify a matching request with those details. Check your email and password and try again.",
+      });
+    }
+
+    let passwordMatches = false;
+
+    if (request.status === "approved") {
+      // Approval removes the request hash after creating the Reporter account.
       const user = await User.findOne({
         email,
         role: "reporter",
       }).select("+passwordHash");
 
-      const passwordMatches =
+      passwordMatches = Boolean(
         user?.passwordHash &&
-        (await bcrypt.compare(password, user.passwordHash));
-
-      if (!passwordMatches) {
-        return res.status(401).json({
-          message:
-            "We could not verify a matching request with those details. Check your email and password and try again.",
-        });
-      }
-
-      return res.json({
-        status: "approved",
-        createdAt: approvedRequest.createdAt,
-        reviewedAt: approvedRequest.reviewedAt,
-      });
+          (await bcrypt.compare(password, user.passwordHash)),
+      );
+    } else {
+      // Pending and rejected requests retain their original password hash.
+      passwordMatches = Boolean(
+        request.passwordHash &&
+          (await bcrypt.compare(password, request.passwordHash)),
+      );
     }
-
-    // Pending and rejected requests keep their original password hash.
-    const request = await ReporterAccessRequest.findOne({
-      email,
-      status: { $in: ["pending", "rejected"] },
-    })
-      .sort({ createdAt: -1 })
-      .select("+passwordHash");
-
-    const passwordMatches =
-      request?.passwordHash &&
-      (await bcrypt.compare(password, request.passwordHash));
 
     if (!passwordMatches) {
       return res.status(401).json({
@@ -244,7 +235,7 @@ router.post("/reporter-request-status", async (req, res) => {
 });
 
 // ========================================
-// REGISTER AN AUTHORIZED REPORTER OR REPAIRER
+
 // ========================================
 
 router.post("/register", async (req, res) => {
