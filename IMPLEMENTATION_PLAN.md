@@ -1,0 +1,147 @@
+# FacilityFix Implementation Plan
+
+## Project baseline
+
+- Repository: `NicholasAbri/FacilityFix`
+- Audited base branch: `main`
+- Audited base commit: `55ed73805040337acaf1f7e03c23f8fc561aad5f` (`Fix Vercel SPA routing`)
+- Development branch: `facilityfix-development`
+- Frontend: React 19, Vite 8, React Router 7
+- Backend: Node.js, Express 5, Mongoose 9, MongoDB
+- Authentication: JWT (8-hour expiry) and bcryptjs
+- Image storage: Cloudinary
+- Production frontend: https://facilityfix-app.vercel.app
+- Production backend: https://facilityfix.onrender.com
+
+This is an existing deployed application. Preserve working behaviour and production data. Work on the development branch/local environment. Do not push to `main`, change production settings, merge, or deploy without the developer's explicit approval.
+
+## Agreed requirements
+
+### 1. Reporter access
+- Reporter submits full name, email and password as an access request.
+- Manager reviews pending requests and approves or rejects them.
+- Reporter gets a clear status experience for pending, approved and rejected requests.
+- Approved applicants proceed to the account created through approval; they must not register again.
+- Pending/rejected applicants cannot use reporter functions or submit tickets.
+
+### 2. Repairer authorisation
+- Manager authorises a repairer by name and email.
+- Repairer registers with the authorised name/email; backend assigns the role.
+- Manager can revoke and reactivate repairer access.
+- Keep the authorised-email approach; do not switch to invitation links without agreement.
+
+### 3. Ticket workflow
+- Reporter creates and views their own tickets, including optional photo uploads.
+- Manager views tickets, assigns/reassigns repairers, adds assignment notes, sets priority and performs final resolution.
+- Repairer views assigned jobs, acknowledges assignments and updates work status.
+- Agreed status ownership: `Submitted` → `In Progress` → `Work Completed` → `Resolved`.
+- Repairer controls `In Progress` and `Work Completed`; manager controls final `Resolved`.
+- Enforce transitions and role permissions in the backend.
+
+### 4. Email notifications
+- Notify reporter when a ticket is submitted.
+- Notify assigned repairer when a job is assigned/reassigned.
+- Notify reporter when a ticket is resolved.
+- Prevent duplicate sends where practical and report provider failures honestly.
+- Email verification and password reset are later work, not prerequisites for ticket notifications.
+
+### 5. Profiles for Manager, Reporter and Repairer
+All three roles get profile pages and can freely update their own full name and username. Username uniqueness must be enforced by the backend.
+
+Profile information includes picture, full name, username, active email, role and account status.
+
+- Full name: all three roles can change their own name freely; no approval required.
+- Username: all three roles can change their own username freely; enforce uniqueness server-side.
+- Email: Manager and Reporter may initiate a change, but the new address must be verified before it becomes active. Repairer email changes require manager approval and then verification. Keep the current email active until the process finishes.
+- Picture: Manager may upload/replace/remove their own picture without approval. Reporter and Repairer picture changes require manager approval. Keep the prior approved picture visible while a new one is pending. Rejection must not remove the prior approved picture. Use a default/initial avatar if no approved picture exists.
+- Use Cloudinary if appropriate after inspecting the existing integration. Validate file type and size on the backend.
+- Display current active profile data consistently wherever a person appears across all three role experiences. Pending pictures and unverified emails are not active profile data.
+- "Notice the change" means app-wide visibility of current profile information, not a separate broadcast notification system.
+
+### 6. Settings
+- Provide Settings for all three roles.
+- Common settings include account preferences, appearance and security shortcuts.
+- Add useful role-specific preferences without duplicating manager administration features.
+
+### 7. Theme
+- Implement Light, Dark and System modes where practical.
+- Apply theme consistently to all application surfaces and responsive layouts.
+- Maintain readable contrast.
+- Decide and document whether preference is local or account-synchronised; do not assume cross-device sync without an explicit product decision.
+
+### 8. Ticket readability
+- Make urgency, assigned repairer, status, priority and timestamps clearly readable.
+- Improve font size, contrast, spacing, hierarchy and responsive behaviour.
+- Do not hide or unnecessarily truncate important values.
+
+### 9. Genuine logout
+- Add backend-enforced session/token revocation.
+- Clear client session state and reject revoked tokens on protected endpoints.
+- Ensure browser back navigation cannot restore a valid authenticated session.
+- Apply to all roles. Clearing `sessionStorage` alone is not sufficient.
+
+### 10. Menu data caching
+- Fetch data on the first visit/fresh session and show an appropriate initial loading state.
+- Reuse valid data on revisits in the same active session instead of showing a full-page loader every time.
+- Revalidate stale data in the background.
+- Invalidate/update affected data after ticket/profile/access mutations.
+- Apply consistently to Manager, Reporter and Repairer experiences on desktop and mobile.
+
+### 11. Security and quality
+- Preserve and improve role enforcement, password hashing, JWT validation, authorisation checks, upload validation, rate limiting, CORS and sensitive-data handling.
+- Backend authorisation is the security boundary; frontend-only checks are insufficient.
+- Add appropriate automated tests where feasible. Do not claim tests pass unless actually run.
+
+## Phased roadmap
+
+### Phase 0 — Baseline and project records
+- Verify repository, branch, commit and project structure.
+- Record current implementation and known gaps.
+- Create/maintain the three implementation documents.
+- Identify stale documentation and discrepancies.
+- Do not make feature changes.
+
+### Phase 1 — Demonstration-safe improvements
+- Prioritise small, low-risk UI and usability fixes.
+- Improve ticket-card readability.
+- Verify the existing reporter → manager → repairer workflow.
+- Avoid large architectural changes close to a demonstration.
+
+### Phase 2 — Access experiences
+- Reporter-facing access-request status and proceed-to-account experience.
+- Verify reporter approval/rejection and repairer authorised registration/revocation flows.
+
+### Phase 3 — Workflow and logout
+- Move `In Progress` and `Work Completed` controls to the assigned repairer.
+- Keep manager-only `Resolved` action.
+- Implement genuine server-side logout/session revocation.
+
+### Phase 4 — Profiles
+- Profile pages for all roles.
+- Name and username editing.
+- Picture approval workflow for Reporter/Repairer.
+- Safe email-change request and verification design.
+- Ensure current active information appears consistently throughout the UI.
+
+### Phase 5 — Settings and theme
+- Common and role-specific settings.
+- Complete Light/Dark/System theme support and responsive checks.
+
+### Phase 6 — Caching/navigation
+- Add session-aware cache, background refresh and mutation invalidation.
+
+### Phase 7 — Email notifications
+- Implement the three agreed ticket notification events with duplicate prevention and delivery testing.
+
+### Phase 8 — Post-demonstration account security
+- Email verification and secure email-change completion.
+- Password reset.
+
+## Working rules
+- Inspect before editing; preserve working behaviour.
+- Implement one phase at a time.
+- Do not rewrite unrelated files or add dependencies without justification.
+- Show changed files and explain important decisions in plain language.
+- Run relevant lint/build/tests and report exact outcomes.
+- Stop at each phase checkpoint for developer review.
+- Do not commit, push, merge or deploy without explicit permission.
