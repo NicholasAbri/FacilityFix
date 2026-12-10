@@ -54,7 +54,7 @@ router.get("/", async (req, res) => {
 router.get("/recipients", async (req, res) => {
   try {
     const users = await User.find({
-      role: { $in: ["reporter", "repairer"] },
+      _id: { $ne: req.user._id },
       isActive: true,
     })
       .select("name email role")
@@ -136,13 +136,12 @@ router.post("/", async (req, res) => {
     if (audience === "individual") {
       const recipient = await User.findOne({
         _id: targetUserId,
-        role: { $in: ["reporter", "repairer"] },
         isActive: true,
       }).select("_id name email role");
 
       if (!recipient) {
         return res.status(404).json({
-          message: "That active Reporter or Repairer account could not be found.",
+          message: "That active FacilityFix account could not be found.",
         });
       }
 
