@@ -3,7 +3,9 @@
 ## Current position
 
 **Phase 1 — demonstration-safe improvements: complete.**  
-**Phase 2 — access experiences: in progress.** The reporter status page has been pulled and confirmed working locally by the user.
+**Phase 2 — access experiences: in progress.** The reporter status page has been pulled and confirmed working locally by the user. Repairer authorisation lifecycle code review is complete; manual verification remains pending.
+
+**Phase 3 — workflow and logout: implemented on the development branch; local verification pending.**
 
 The current work remains on `facilityfix-development`. The production `main` branch and deployed services have not been changed.
 
@@ -87,3 +89,45 @@ Use a separate test email/account and do not use production data:
 
 - User confirmed the reporter request-status feature is working locally after pulling the development branch.
 - Continue to use test-only records for further access-flow checks.
+
+
+## Phase 3 — ticket workflow and genuine logout
+
+Implemented on `facilityfix-development`; do not treat as locally verified yet.
+
+### Ticket status ownership
+
+- Added repairer-only `PATCH /api/tickets/:id/status`.
+- Backend checks that the signed-in user has the Repairer role, is the ticket's currently assigned repairer, and is requesting only the next permitted transition.
+- Repairer transitions: `Submitted` → `In Progress` → `Work Completed`.
+- Added Start Work and Mark Work Completed actions to the Repairer's active assigned-job cards.
+- Restricted Manager's ticket status API to the final `Work Completed` → `Resolved` transition.
+- Updated Manager ticket cards to show the Resolve action only for completed work and otherwise explain that the ticket is waiting for the repairer.
+- Priority management remains manager-controlled and is still supported through the manager endpoint.
+
+### Server-enforced logout
+
+- Added `tokenVersion` to User with a default of zero.
+- Login places the current token version in the JWT.
+- Protected API requests reject tokens whose version no longer matches the User record.
+- Added authenticated `POST /api/auth/logout` which increments the user's token version.
+- Shared client sign-out invokes the server endpoint for Manager, Reporter and Repairer, then clears local storage/session state.
+- If the server cannot confirm revocation, the client still clears its local session and displays a warning that the previous token may remain valid until expiry.
+- This implementation invalidates all active tokens belonging to that user, rather than only the current browser session.
+
+### Local verification checklist
+
+Do not mutate existing production tickets or user accounts while database isolation remains unconfirmed. First run non-mutating checks:
+1. Pull the branch and run `npm --prefix client run build`.
+2. Run `node --check` against the changed backend JavaScript files.
+3. Inspect the updated Repairer and Manager screens without using live status actions.
+
+After a separate test database is confirmed, test:
+1. Assigned repairer can move their own Submitted ticket to In Progress.
+2. Assigned repairer can move their own In Progress ticket to Work Completed.
+3. Repairer cannot update a ticket assigned to another person.
+4. Repairer cannot skip a status or set Resolved.
+5. Manager can resolve Work Completed tickets, but cannot set In Progress or Work Completed.
+6. Reporter cannot use the repairer status endpoint.
+7. After logout, the previously issued token is rejected by a protected endpoint for each role.
+8. A fresh login issues a usable token again.
