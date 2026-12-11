@@ -12,14 +12,50 @@ async function createNotifications(userIds, notification) {
 
   if (!uniqueIds.length) return 0;
 
-  const documents = uniqueIds.map((recipient) => ({
+  const category = notification.category || "general";
+  const preferenceKeyByCategory = {
+    ticket: "ticketUpdates",
+    assignment: "ticketUpdates",
+    ticket_status: "ticketUpdates",
+    message: "messages",
+    profile: "profileUpdates",
+    announcement: "announcements",
+    general: "general",
+  };
+
+  let eligibleIds = uniqueIds;
+
+  // Account-access and email-verification notices are essential and cannot
+  // be disabled from Inbox preferences.
+  if (!["access", "email"].includes(category)) {
+    const preferenceKey = preferenceKeyByCategory[category];
+    if (preferenceKey) {
+      const users = await User.find({ _id: { $in: uniqueIds } })
+        .select("preferences.inbox.notificationCategories")
+        .lean();
+
+      const allowed = new Set(
+        users
+          .filter((user) =>
+            user.preferences?.inbox?.notificationCategories?.[preferenceKey] !== false
+          )
+          .map((user) => user._id.toString()),
+      );
+      eligibleIds = uniqueIds.filter((id) => allowed.has(id));
+    }
+  }
+
+  if (!eligibleIds.length) return 0;
+
+  const documents = eligibleIds.map((recipient) => ({
     recipient,
     sourceType: notification.sourceType || "system",
-    category: notification.category || "general",
+    category,
     title: notification.title,
     message: notification.message,
     targetPath: notification.targetPath || "",
     relatedTicket: notification.relatedTicket || null,
+    relatedConversationType: notification.relatedConversationType || null,
     announcement: notification.announcement || null,
     sender: notification.sender || null,
     senderName: notification.senderName || "",
