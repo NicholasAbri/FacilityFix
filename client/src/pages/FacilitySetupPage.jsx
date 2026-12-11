@@ -300,6 +300,10 @@ function FacilitySetupPage({ token, onComplete }) {
       setError("Enter at least one space name, one per line.");
       return;
     }
+    if (names.length > 100) {
+      setError("Add no more than 100 spaces in one batch.");
+      return;
+    }
     await submitSpaces(names, true);
   }
 
