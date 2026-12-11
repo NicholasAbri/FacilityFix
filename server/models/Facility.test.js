@@ -118,7 +118,8 @@ test("facility rejects duplicate active space type names ignoring case", async (
   addSpaceType(facility, " generator   room ", "custom");
 
   await assert.rejects(facility.validate(), (error) => {
-    assert.ok(error.errors["spaceTypes.1.name"]);
+    assert.ok(error.errors.spaceTypes);
+    assert.match(error.errors.spaceTypes.message, /unique/i);
     return true;
   });
 });
@@ -129,7 +130,8 @@ test("facility rejects duplicate active floor names ignoring case", async () => 
   addFloor(facility, " first   floor ");
 
   await assert.rejects(facility.validate(), (error) => {
-    assert.ok(error.errors["floors.1.name"]);
+    assert.ok(error.errors.floors);
+    assert.match(error.errors.floors.message, /unique/i);
     return true;
   });
 });
@@ -155,7 +157,8 @@ test("facility rejects duplicate active space names on the same floor", async ()
   addSpace(facility, floor, room, " room   01 ");
 
   await assert.rejects(facility.validate(), (error) => {
-    assert.ok(error.errors["spaces.1.name"]);
+    assert.ok(error.errors.spaces);
+    assert.match(error.errors.spaces.message, /unique/i);
     return true;
   });
 });
