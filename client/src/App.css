@@ -6318,10 +6318,10 @@ footer {
 
 .ticket-chat-message.mine {
   align-self: flex-end;
-  border-color: #fed7aa;
+  border-color: #ea580c;
   border-radius: 12px 12px 4px 12px;
-  background: #fff7ed;
-  color: #431407;
+  background: var(--surface-soft);
+  color: var(--text-primary);
 }
 
 .ticket-chat-message-meta {
