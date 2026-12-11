@@ -625,3 +625,27 @@ The developer requires automatic sign-out after 30 minutes without user activity
 - Recommended UX: warn at 28 minutes with a Stay signed in action; if no action occurs, sign out at 30 minutes and explain the timeout on the sign-in screen.
 - Architecture note: current logout endpoint increments User tokenVersion and therefore revokes all sessions for that account. Idle expiry should ideally be per browser/device session, so it does not log a user out of another actively used device. Design per-session tracking/revocation while preserving account-wide revocation for security events.
 - The 30-minute limit and all-role coverage are agreed. The warning timing/wording is a recommendation. This feature has not been implemented or tested.
+
+
+# Consolidated roadmap checkpoint — 11 December 2026
+
+The current authoritative phase sequence is now the 12 implementation phases (1–12) plus Phase 0 project control, recorded in `IMPLEMENTATION_PLAN.md`:
+
+0. Baseline and project control.
+1. Facility data foundation.
+2. Manager onboarding and Facility Information.
+3. Ticket location integration.
+4. View Profile from tickets.
+5. Inbox and ticket messaging.
+6. Reports and exports.
+7. Settings completion.
+8. 30-minute inactivity session security.
+9. Email service activation after a verified sending domain is available.
+10. Security, data integrity and audit.
+11. Full application verification.
+12. Release and deployment, approval-gated.
+
+**Current active phase: Phase 1 — Facility data foundation.**
+
+The existing access, ticket workflow, profile, Settings, caching, email code and security work remains part of the existing codebase and will be preserved and verified; this roadmap is not a reason to rebuild it. The new feature phases are sequenced so the facility model is established before onboarding, ticket-location selectors, reports or messaging depend on it.
+
