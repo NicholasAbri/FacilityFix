@@ -1,0 +1,383 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { API_URLS } from "../config/api";
+
+const API = API_URLS.base;
+
+function formatMessageDate(value) {
+  if (!value) return "";
+  return new Date(value).toLocaleString();
+}
+
+function conversationKey(ticketId, type) {
+  return `${ticketId}:${type}`;
+}
+
+function MessagesInboxPanel({ token, user }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState("all");
+  const [conversations, setConversations] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [ticket, setTicket] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [draft, setDraft] = useState("");
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [threadError, setThreadError] = useState("");
+  const [unread, setUnread] = useState(false);
+  const [canMarkRead, setCanMarkRead] = useState(false);
+
+  const isReporter = user?.role === "reporter";
+  const markOnOpen =
+    user?.preferences?.inbox?.markMessagesReadOnOpen !== false;
+
+  const selectedConversation = useMemo(
+    () => selected
+      ? conversations.find((item) =>
+          item.ticketId === selected.ticketId && item.type === selected.type
+        )
+      : null,
+    [conversations, selected],
+  );
+
+  const loadConversations = useCallback(async () => {
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API}/messages/conversations?type=${filter}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load Messages.");
+      }
+
+      setConversations(data.conversations || []);
+    } catch (err) {
+      setError(err.message || "Unable to load Messages.");
+    } finally {
+      setLoadingList(false);
+    }
+  }, [token, filter]);
+
+  const loadThread = useCallback(async (selection) => {
+    if (!selection?.ticketId || !selection?.type) return;
+
+    setLoadingThread(true);
+    setThreadError("");
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to open this conversation.");
+      }
+
+      setTicket(data.ticket || null);
+      setMessages(data.messages || []);
+      setUnread(Boolean(data.unread));
+      setCanMarkRead(Boolean(data.canMarkRead));
+
+      if (markOnOpen) {
+        setConversations((current) => current.map((item) =>
+          item.ticketId === selection.ticketId && item.type === selection.type
+            ? { ...item, unread: false }
+            : item
+        ));
+      }
+    } catch (err) {
+      setTicket(null);
+      setMessages([]);
+      setThreadError(err.message || "Unable to open this conversation.");
+    } finally {
+      setLoadingThread(false);
+    }
+  }, [token, markOnOpen]);
+
+  useEffect(() => {
+    setLoadingList(true);
+    loadConversations();
+
+    const refresh = () => {
+      if (!document.hidden) loadConversations();
+    };
+    const interval = setInterval(refresh, 45000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [loadConversations]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const ticketId = params.get("ticketId");
+    const type = params.get("type");
+
+    if (params.get("view") === "messages" && ticketId &&
+        ["public", "internal"].includes(type)) {
+      setSelected({ ticketId, type });
+    }
+  }, [location.search]);
+
+  useEffect(() => {
+    if (selected) loadThread(selected);
+  }, [selected, loadThread]);
+
+  function openConversation(item) {
+    const next = { ticketId: item.ticketId, type: item.type };
+    setSelected(next);
+    setDraft("");
+    navigate(
+      `/inbox?view=messages&ticketId=${encodeURIComponent(item.ticketId)}&type=${item.type}`,
+      { replace: true },
+    );
+  }
+
+  function closeConversation() {
+    setSelected(null);
+    setTicket(null);
+    setMessages([]);
+    setThreadError("");
+    navigate("/inbox?view=messages", { replace: true });
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const message = draft.trim();
+
+    if (!message || !selected || sending) return;
+
+    setSending(true);
+    setThreadError("");
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selected.ticketId}?type=${selected.type}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ message }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to send your message.");
+      }
+
+      setDraft("");
+      await loadThread(selected);
+      await loadConversations();
+    } catch (err) {
+      setThreadError(err.message || "Unable to send your message.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function markConversationRead() {
+    if (!selected || !unread) return;
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selected.ticketId}/read?type=${selected.type}`,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to mark this conversation as read.");
+      }
+
+      setUnread(false);
+      setConversations((current) => current.map((item) =>
+        item.ticketId === selected.ticketId && item.type === selected.type
+          ? { ...item, unread: false }
+          : item
+      ));
+    } catch (err) {
+      setThreadError(err.message || "Unable to update this conversation.");
+    }
+  }
+
+  const unreadConversations = conversations.filter((item) => item.unread).length;
+
+  return (
+    <section className="message-inbox-panel">
+      <div className="message-inbox-toolbar">
+        <div>
+          <h3>Ticket conversations</h3>
+          <p>{unreadConversations} unread conversation{unreadConversations === 1 ? "" : "s"}</p>
+        </div>
+        <div className="message-inbox-filters" role="group" aria-label="Filter conversations">
+          {[
+            { value: "all", label: "All" },
+            { value: "public", label: "Ticket conversations" },
+            ...(isReporter ? [] : [{ value: "internal", label: "Internal discussions" }]),
+          ].map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              className={filter === item.value ? "message-filter active" : "message-filter"}
+              onClick={() => setFilter(item.value)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p className="error-message" role="alert">{error}</p>}
+
+      <div className="message-inbox-layout">
+        <aside className="message-conversation-list" aria-label="Ticket conversations">
+          {loadingList ? (
+            <p className="message-inbox-empty">Loading conversations...</p>
+          ) : conversations.length === 0 ? (
+            <p className="message-inbox-empty">No ticket conversations are available yet.</p>
+          ) : conversations.map((item) => (
+            <button
+              key={conversationKey(item.ticketId, item.type)}
+              type="button"
+              className={
+                selected?.ticketId === item.ticketId && selected?.type === item.type
+                  ? "message-conversation-item selected"
+                  : "message-conversation-item"
+              }
+              onClick={() => openConversation(item)}
+            >
+              <span className="message-conversation-heading">
+                <strong>#{item.ticketNumber}</strong>
+                {item.unread && <span className="message-unread-dot" aria-label="Unread" />}
+              </span>
+              <span className="message-conversation-location">{item.location}</span>
+              <span className="message-conversation-meta">
+                {item.type === "internal" ? "Internal discussion" : "Ticket conversation"}
+                {" · "}
+                {item.status}
+              </span>
+              <span className="message-conversation-preview">
+                {item.lastMessagePreview || "Start a conversation"}
+              </span>
+              {item.lastMessageAt && (
+                <time dateTime={item.lastMessageAt}>{formatMessageDate(item.lastMessageAt)}</time>
+              )}
+            </button>
+          ))}
+        </aside>
+
+        <section className="message-thread-panel" aria-label="Selected conversation">
+          {!selected ? (
+            <div className="message-thread-placeholder">
+              <span aria-hidden="true">✉</span>
+              <h3>Choose a conversation</h3>
+              <p>Select a ticket on the left to read or send messages.</p>
+            </div>
+          ) : loadingThread ? (
+            <p className="message-inbox-empty">Loading conversation...</p>
+          ) : threadError && !ticket ? (
+            <div className="message-thread-placeholder">
+              <p className="error-message" role="alert">{threadError}</p>
+              <button type="button" className="message-secondary-button" onClick={() => loadThread(selected)}>
+                Try again
+              </button>
+              <button type="button" className="message-secondary-button" onClick={closeConversation}>
+                Back to conversations
+              </button>
+            </div>
+          ) : ticket ? (
+            <>
+              <header className="message-thread-header">
+                <div className="message-thread-title">
+                  <button type="button" className="message-back-button" onClick={closeConversation}>
+                    ← Conversations
+                  </button>
+                  <h3>Ticket #{ticket.ticketNumber}</h3>
+                  <p>{ticket.location} · {ticket.status}</p>
+                  <span className={selected.type === "internal" ? "message-thread-type internal" : "message-thread-type"}>
+                    {selected.type === "internal"
+                      ? "Private: Manager and current assigned Repairer"
+                      : "Shared: Reporter, Manager and assigned Repairer"}
+                  </span>
+                </div>
+                {unread && canMarkRead && (
+                  <button type="button" className="message-secondary-button" onClick={markConversationRead}>
+                    Mark as read
+                  </button>
+                )}
+              </header>
+
+              <div className="message-thread-history" aria-live="polite">
+                {messages.length === 0 ? (
+                  <div className="message-thread-placeholder compact">
+                    <span aria-hidden="true">✉</span>
+                    <h3>No messages yet</h3>
+                    <p>Start the conversation below.</p>
+                  </div>
+                ) : messages.map((item) => (
+                  <article
+                    key={item.id}
+                    className={item.mine ? "ticket-chat-message mine" : "ticket-chat-message"}
+                  >
+                    <div className="ticket-chat-message-meta">
+                      <strong>{item.mine ? "You" : item.sender.name}</strong>
+                      <span>{item.sender.role === "manager" ? "Facility Manager" : item.sender.role === "repairer" ? "Repairer" : "Reporter"}</span>
+                      <time dateTime={item.createdAt}>{formatMessageDate(item.createdAt)}</time>
+                    </div>
+                    <p>{item.body}</p>
+                  </article>
+                ))}
+              </div>
+
+              {threadError && <p className="error-message" role="alert">{threadError}</p>}
+
+              <form className="message-composer" onSubmit={sendMessage}>
+                <label htmlFor="ticket-message-draft">Write a message</label>
+                <textarea
+                  id="ticket-message-draft"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="Type your message..."
+                  rows={3}
+                  maxLength={4000}
+                  required
+                />
+                <div className="message-composer-footer">
+                  <span>{draft.length}/4000</span>
+                  <button type="submit" disabled={!draft.trim() || sending}>
+                    {sending ? "Sending..." : "Send message"}
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : (
+            <div className="message-thread-placeholder">
+              <p>Select a conversation to continue.</p>
+            </div>
+          )}
+        </section>
+      </div>
+    </section>
+  );
+}
+
+export default MessagesInboxPanel;
