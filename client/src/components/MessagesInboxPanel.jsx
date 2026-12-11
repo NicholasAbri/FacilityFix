@@ -212,7 +212,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       const historyContainer = messageHistoryRef.current;
       const isNearLatest = !historyContainer ||
         historyContainer.scrollHeight - historyContainer.scrollTop - historyContainer.clientHeight < 100;
-      if (isNearLatest) shouldScrollLatestRef.current = true;
+      shouldScrollLatestRef.current = isNearLatest;
 
       const latestMessages = data.messages || [];
       setMessages((current) => {
