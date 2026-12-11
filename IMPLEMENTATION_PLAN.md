@@ -364,3 +364,22 @@ Security hardening has started on `facilityfix-development`:
 The wider audit confirmed existing JWT checks, role-scoped route protection, active Reporter/Repairer authorization checks, login/registration/API rate limits, Helmet, explicit CORS origins, hashed single-use email-verification tokens and Manager-controlled profile-photo moderation.
 
 Local execution of the expanded Node test suite, syntax checks and isolated end-to-end checks remain pending. Do not test state-changing account or upload flows against the original database. No production changes have been made.
+
+## Blueprint Phase 6 — Settings implementation update
+
+The shared Settings page now includes account details, security shortcuts, account-synchronised appearance preferences, a role-specific default start page and quick links for each workspace.
+
+### Role-specific start pages
+
+- Manager: Overview, New Tickets, All Tickets.
+- Reporter: Overview, Report an Issue, My Tickets.
+- Repairer: Overview, Assigned Jobs, Work History.
+
+### Persistence and access
+
+- Appearance and default start page are stored on the User account and returned by login/current-user/profile APIs.
+- The authenticated preference endpoint only accepts the supported preference fields and validates default-page choices against the signed-in role.
+- App navigation uses the selected start page when entering the workspace.
+- Settings links to existing Profile and workspace pages; Manager administration screens are not reimplemented inside Settings.
+
+Local test execution, frontend build and Manager/Reporter/Repairer responsive visual review remain required before Phase 6 can be marked verified.
