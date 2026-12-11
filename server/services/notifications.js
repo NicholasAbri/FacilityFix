@@ -17,16 +17,19 @@ async function createNotifications(userIds, notification) {
   const category = notification.category || "general";
   let eligibleIds = uniqueIds;
 
-  const users = await User.find({ _id: { $in: uniqueIds } })
-    .select("preferences.inbox.notificationCategories")
-    .lean();
+  // Critical access and email notices bypass optional notification settings.
+  if (!["access", "email"].includes(category)) {
+    const users = await User.find({ _id: { $in: uniqueIds } })
+      .select("preferences.inbox.notificationCategories")
+      .lean();
 
-  const allowed = new Set(
-    users
-      .filter((user) => isNotificationEnabled(category, user.preferences))
-      .map((user) => user._id.toString()),
-  );
-  eligibleIds = uniqueIds.filter((id) => allowed.has(id));
+    const allowed = new Set(
+      users
+        .filter((user) => isNotificationEnabled(category, user.preferences))
+        .map((user) => user._id.toString()),
+    );
+    eligibleIds = uniqueIds.filter((id) => allowed.has(id));
+  }
 
   if (!eligibleIds.length) return 0;
 
