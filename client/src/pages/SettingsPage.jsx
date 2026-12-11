@@ -15,6 +15,24 @@ const ROLE_LABELS = {
   repairer: "Repairer",
 };
 
+const WORKSPACE_PREFERENCES = {
+  manager: [
+    { value: "manager-overview", label: "Overview" },
+    { value: "manager-new-tickets", label: "New Tickets" },
+    { value: "manager-all-tickets", label: "All Tickets" },
+  ],
+  reporter: [
+    { value: "reporter-overview", label: "Overview" },
+    { value: "reporter-new-ticket", label: "Report an Issue" },
+    { value: "reporter-my-tickets", label: "My Tickets" },
+  ],
+  repairer: [
+    { value: "repairer-overview", label: "Overview" },
+    { value: "repairer-assigned-jobs", label: "Assigned Jobs" },
+    { value: "repairer-work-history", label: "Work History" },
+  ],
+};
+
 const WORKSPACE_SHORTCUTS = {
   manager: [
     { label: "Overview", description: "Review the facility workspace.", to: "/manager/overview" },
@@ -34,12 +52,42 @@ const WORKSPACE_SHORTCUTS = {
   ],
 };
 
-function SettingsPage({ theme, token, user, onThemeChange, onLogout }) {
+function SettingsPage({
+  theme,
+  token,
+  user,
+  onThemeChange,
+  onDefaultWorkspaceChange,
+  onLogout,
+}) {
   const [savingTheme, setSavingTheme] = useState(false);
+  const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", message: "" });
 
   const shortcuts = WORKSPACE_SHORTCUTS[user?.role] || [];
+  const workspaceOptions = WORKSPACE_PREFERENCES[user?.role] || [];
   const roleName = ROLE_LABELS[user?.role] || "FacilityFix user";
+  const selectedWorkspace =
+    user?.preferences?.defaultWorkspace || workspaceOptions[0]?.value || "";
+
+  async function savePreference(field, value) {
+    const response = await fetch(`${API_URLS.base}/profile/preferences`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ [field]: value }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.message || "Unable to save your preference.");
+    }
+
+    return data;
+  }
 
   async function handleThemeChange(nextTheme) {
     if (!token || savingTheme || nextTheme === theme) return;
@@ -48,21 +96,7 @@ function SettingsPage({ theme, token, user, onThemeChange, onLogout }) {
     setFeedback({ type: "", message: "" });
 
     try {
-      const response = await fetch(`${API_URLS.base}/profile/preferences`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ appearance: nextTheme }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to save your appearance preference.");
-      }
-
+      const data = await savePreference("appearance", nextTheme);
       onThemeChange(data.preferences?.appearance || nextTheme);
       setFeedback({
         type: "success",
@@ -75,6 +109,32 @@ function SettingsPage({ theme, token, user, onThemeChange, onLogout }) {
       });
     } finally {
       setSavingTheme(false);
+    }
+  }
+
+  async function handleWorkspaceChange(event) {
+    const nextWorkspace = event.target.value;
+    if (!token || savingWorkspace || nextWorkspace === selectedWorkspace) return;
+
+    setSavingWorkspace(true);
+    setFeedback({ type: "", message: "" });
+
+    try {
+      const data = await savePreference("defaultWorkspace", nextWorkspace);
+      onDefaultWorkspaceChange(
+        data.preferences?.defaultWorkspace || nextWorkspace,
+      );
+      setFeedback({
+        type: "success",
+        message: "Your start page has been saved. It will be used the next time you enter your workspace.",
+      });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message: error.message || "Unable to save your start page.",
+      });
+    } finally {
+      setSavingWorkspace(false);
     }
   }
 
@@ -150,6 +210,37 @@ function SettingsPage({ theme, token, user, onThemeChange, onLogout }) {
           </button>
         </section>
 
+        <section className="settings-card settings-startpage-card" aria-labelledby="start-page-heading">
+          <div className="settings-card-heading">
+            <div className="settings-heading-icon" aria-hidden="true">⌂</div>
+            <div>
+              <h3 id="start-page-heading">Default start page</h3>
+              <p>Choose which {roleName} screen opens when you enter FacilityFix.</p>
+            </div>
+          </div>
+
+          <label className="settings-select-label" htmlFor="settings-default-workspace">
+            Open FacilityFix to
+          </label>
+          <select
+            id="settings-default-workspace"
+            value={selectedWorkspace}
+            onChange={handleWorkspaceChange}
+            disabled={savingWorkspace}
+          >
+            {workspaceOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <p className="settings-note">
+            {savingWorkspace
+              ? "Saving your start page…"
+              : "This preference is saved to your account and follows you across devices."}
+          </p>
+        </section>
+
         <section className="settings-card settings-appearance-card" aria-labelledby="appearance-heading">
           <div className="settings-card-heading">
             <div className="settings-heading-icon" aria-hidden="true">◐</div>
@@ -183,14 +274,14 @@ function SettingsPage({ theme, token, user, onThemeChange, onLogout }) {
 
           <p className="settings-note">
             {savingTheme
-              ? "Saving your preference…"
+              ? "Saving your appearance…"
               : "Your choice is saved to your FacilityFix account and applies when you sign in on another device."}
           </p>
         </section>
 
         <section className="settings-card settings-shortcuts-card" aria-labelledby="workspace-shortcuts-heading">
           <div className="settings-card-heading">
-            <div className="settings-heading-icon" aria-hidden="true">⌂</div>
+            <div className="settings-heading-icon" aria-hidden="true">↗</div>
             <div>
               <h3 id="workspace-shortcuts-heading">Workspace shortcuts</h3>
               <p>Quick access to common {roleName} tasks.</p>
