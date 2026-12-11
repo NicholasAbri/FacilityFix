@@ -687,3 +687,21 @@ Next local verification after pulling `facilityfix-development`:
 6. `node --check server/server.js`
 
 After those pass, perform endpoint and permission checks only against a confirmed isolated development database with an approved test Manager account. Phase 1 remains open until those checks are completed.
+
+
+### Phase 1 validation correction — duplicate-name checks (11 December 2026)
+
+The user's first local test run exposed two failures:
+- Duplicate active floor names ignoring case.
+- Duplicate active space names on the same floor.
+
+Root cause: the Facility parent `pre("validate")` hook depended on each embedded subdocument's derived `nameKey`, but those child values were not reliably populated at the time the parent-level duplicate check ran.
+
+Fix applied on `facilityfix-development`:
+- Parent-level duplicate validation now normalises the actual floor, space-type and space names directly using the shared `normalizeName()` helper.
+- Added an additional regression test for duplicate active custom space-type names, which had the same underlying timing exposure.
+- The three affected checks now cover floor names, category names and space names consistently, ignoring case and repeated whitespace.
+
+Post-fix source syntax parsing passed for `server/models/Facility.js` and `server/models/Facility.test.js`. This is a source parse check, not the Node test runner. The user must rerun `npm --prefix server test` locally to verify the fix.
+
+Updated expected local test count: **32 total** (19 previously passing tests + 13 Facility model tests). Phase 1 remains open until the full suite passes and the five Phase 1 `node --check` commands complete successfully.
