@@ -447,3 +447,17 @@ Examples:
 - Second Floor → Office → Accounts Office
 
 The exact floor labels, space categories, and whether sub-areas are needed remain to be agreed. Do not assume floor count or invent the building's actual spaces.
+
+
+### Confirmed location-category decision — predefined and custom types (11 December 2026)
+
+The developer confirmed that FacilityFix must support **both predefined space types and Manager-created custom space types**.
+
+- Provide a built-in list of common categories, such as Washroom, Room, Office, Corridor, Store, Reception, Staircase and Kitchen.
+- Allow the Manager to create additional categories that fit the building, such as Generator Room, Server Room, Security Post, Electrical Room or Pump Room.
+- The Manager maintains the categories and adds/edits the actual spaces on each floor.
+- Keep category and specific space distinct. Example: Floor = First Floor; Space type = Washroom; Specific space = Men's Washroom.
+- Reporters select from configured locations when submitting a ticket; they do not create or rename space types or building locations in the normal reporting flow.
+- Repairers and Managers see the same selected location in ticket details and assigned-job views.
+
+This decision is agreed product scope. Exact built-in category list, custom-category validation, and location-management UI details remain to be designed.
