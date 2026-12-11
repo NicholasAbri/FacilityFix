@@ -611,6 +611,10 @@ function App() {
     setSession(nextSession);
   }, []);
 
+  const handleThemeChange = useCallback((appearance) => {
+    handleUserUpdated({ preferences: { appearance } });
+  }, [handleUserUpdated]);
+
   const refreshCurrentUser = useCallback(async () => {
     if (!token) return;
 
@@ -863,7 +867,7 @@ function App() {
               theme={theme}
               token={token}
               user={user}
-              onThemeChange={setTheme}
+              onThemeChange={handleThemeChange}
               onLogout={handleLogout}
             />
           </RequireAuth>
