@@ -498,11 +498,38 @@ router.patch("/:id", requireAuth, requireRole("reporter"), async (req, res) => {
       });
     }
 
+    const previousValues = {
+      location: ticket.location,
+      locationType: ticket.locationType,
+      locationSnapshot: ticket.locationSnapshot?.toObject
+        ? ticket.locationSnapshot.toObject()
+        : ticket.locationSnapshot,
+      description: ticket.description,
+      urgency: ticket.urgency,
+    };
+    const nextValues = {
+      location: locationResult.values.location,
+      locationType: locationResult.values.locationType,
+      locationSnapshot: locationResult.values.locationSnapshot,
+      description: description.trim(),
+      urgency,
+    };
+
     Object.assign(ticket, locationResult.values);
-    ticket.description = description.trim();
+    ticket.description = nextValues.description;
     ticket.urgency = urgency;
 
-    await ticket.save();
+    if (JSON.stringify(previousValues) !== JSON.stringify(nextValues)) {
+      await persistTicketMutation({
+        ticket,
+        actor: req.user,
+        events: [{
+          eventType: "ticket_edited",
+          previousValue: previousValues,
+          newValue: nextValues,
+        }],
+      });
+    }
 
     return res.status(200).json({
       message: "Ticket updated successfully.",
