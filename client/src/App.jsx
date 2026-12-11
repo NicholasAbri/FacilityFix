@@ -25,6 +25,7 @@ import VerifyEmailPage from "./pages/VerifyEmailPage";
 import InboxPage from "./pages/InboxPage";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
 import SettingsPage from "./pages/SettingsPage";
+import FacilitySetupPage from "./pages/FacilitySetupPage";
 
 import "./App.css";
 
@@ -97,6 +98,7 @@ function accountSubtitle(user) {
 
 function pageTitle(pathname) {
   const titles = {
+    "/facility-setup": "Facility Setup",
     "/manager/overview": "Overview",
     "/manager/new-tickets": "New Tickets",
     "/manager/tickets": "All Tickets",
@@ -189,6 +191,45 @@ function RequireAuth({ user, allowedRoles, children }) {
 
   if (!allowedRoles.includes(user.role)) {
     return <Navigate to={homeFor(user)} replace />;
+  }
+
+  return children;
+}
+
+function ManagerFacilityGate({ user, token, setupState, onRetry, children }) {
+  const location = useLocation();
+
+  if (
+    user?.role !== "manager" ||
+    location.pathname === "/facility-setup" ||
+    location.pathname === "/verify-email"
+  ) {
+    return children;
+  }
+
+  if (!token || setupState?.token !== token) {
+    return (
+      <div className="facility-gate-state">
+        <p className="eyebrow">FACILITYFIX</p>
+        <h2>Checking facility setup</h2>
+        <p className="section-description">Confirming whether the building setup has been completed.</p>
+      </div>
+    );
+  }
+
+  if (setupState.error) {
+    return (
+      <div className="facility-gate-state">
+        <p className="eyebrow">FACILITYFIX</p>
+        <h2>Unable to check facility setup</h2>
+        <p className="error-message" role="alert">{setupState.error}</p>
+        <button type="button" onClick={onRetry}>Try again</button>
+      </div>
+    );
+  }
+
+  if (!setupState.status?.exists || setupState.status.setupStatus !== "complete") {
+    return <Navigate to="/facility-setup" replace />;
   }
 
   return children;
@@ -317,6 +358,28 @@ function DashboardShell({ user, ticketCount, unreadCount, onLogout, children }) 
       clearCloseTimer();
     };
   }, []);
+
+  if (location.pathname === "/facility-setup") {
+    return (
+      <div className="facility-setup-shell">
+        <header className="facility-setup-topbar">
+          <div className="facility-setup-brand">
+            <div className="brand-mark">F</div>
+            <div>
+              <strong>FacilityFix</strong>
+              <span>Building Maintenance</span>
+            </div>
+          </div>
+          <div className="facility-setup-user">
+            <span>{user.name || "Facility Manager"}</span>
+            <button type="button" onClick={onLogout}>Sign out</button>
+          </div>
+        </header>
+        <main className="facility-setup-main">{children}</main>
+        <footer className="facility-setup-footer">FacilityFix · Building Maintenance</footer>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -489,9 +552,52 @@ function App() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
   const [theme, setTheme] = useState(getSavedTheme);
+  const [managerSetup, setManagerSetup] = useState({
+    token: null,
+    status: null,
+    error: "",
+  });
+  const [managerSetupRetry, setManagerSetupRetry] = useState(0);
   const { token, user } = session;
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
+  useEffect(() => {
+    if (!token || user?.role !== "manager") return undefined;
+
+    let active = true;
+
+    async function loadManagerSetupStatus() {
+      try {
+        const response = await fetch(API_URLS.facility + "/setup/status", {
+          headers: { Authorization: "Bearer " + token },
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to check facility setup.");
+        }
+
+        if (active) {
+          setManagerSetup({ token, status: data, error: "" });
+        }
+      } catch (err) {
+        if (active) {
+          setManagerSetup({
+            token,
+            status: null,
+            error: err.message || "Unable to check facility setup.",
+          });
+        }
+      }
+    }
+
+    loadManagerSetupStatus();
+
+    return () => {
+      active = false;
+    };
+  }, [token, user?.role, managerSetupRetry]);
 
   useEffect(() => {
     const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
@@ -793,6 +899,22 @@ function App() {
         }
       />
 
+      <Route
+        path="/facility-setup"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <FacilitySetupPage
+              token={token}
+              onComplete={() => setManagerSetup({
+                token,
+                status: { exists: true, setupStatus: "complete" },
+                error: "",
+              })}
+            />
+          </RequireAuth>
+        }
+      />
+
       {/* Manager routes: each menu item opens a separate screen. */}
       <Route
         path="/manager"
@@ -1003,7 +1125,19 @@ function App() {
           unreadCount={unreadCount}
           onLogout={handleLogout}
         >
-          {routes}
+          {user.role === "manager" ? (
+            <ManagerFacilityGate
+              user={user}
+              token={token}
+              setupState={managerSetup}
+              onRetry={() => {
+                setManagerSetup({ token: null, status: null, error: "" });
+                setManagerSetupRetry((current) => current + 1);
+              }}
+            >
+              {routes}
+            </ManagerFacilityGate>
+          ) : routes}
         </DashboardShell>
       ) : (
         <PublicLayout>{routes}</PublicLayout>
