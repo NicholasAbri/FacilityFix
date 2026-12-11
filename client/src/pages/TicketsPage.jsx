@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import FacilityLocationSelector from "../components/FacilityLocationSelector";
+import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
@@ -778,6 +779,25 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                         </button>
                       </div>
                     )}
+
+                    <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
+                      {isManagerView && ticket.reporter && (
+                        <TicketParticipantProfile
+                          token={token}
+                          ticketId={ticket._id}
+                          participantId={ticket.reporter}
+                          label="Reporter"
+                        />
+                      )}
+                      {ticket.assignedRepairer?._id && (
+                        <TicketParticipantProfile
+                          token={token}
+                          ticketId={ticket._id}
+                          participantId={ticket.assignedRepairer._id}
+                          label="Repairer"
+                        />
+                      )}
+                    </div>
 
                     {/* TICKET DETAILS */}
                     <div className="ticket-details">
