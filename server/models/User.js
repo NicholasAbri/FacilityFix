@@ -70,6 +70,22 @@ const userSchema = new mongoose.Schema(
         enum: ["light", "dark", "system"],
         default: "system",
       },
+      defaultWorkspace: {
+        type: String,
+        enum: [
+          "",
+          "manager-overview",
+          "manager-new-tickets",
+          "manager-all-tickets",
+          "reporter-overview",
+          "reporter-new-ticket",
+          "reporter-my-tickets",
+          "repairer-overview",
+          "repairer-assigned-jobs",
+          "repairer-work-history",
+        ],
+        default: "",
+      },
     },
   },
   {
