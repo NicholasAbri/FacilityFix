@@ -194,7 +194,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       }
 
       if (!response.ok) {
-        if ([403, 404].includes(response.status)) {
+        if ([401, 403, 404].includes(response.status)) {
           threadRequestVersionRef.current += 1;
           setTicket(null);
           setMessages([]);
