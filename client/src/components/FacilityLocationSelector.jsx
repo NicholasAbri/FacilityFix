@@ -21,9 +21,6 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
     const controller = new AbortController();
 
     async function loadFacility() {
-      setLoading(true);
-      setLoadError("");
-
       try {
         const response = await fetch(API_URLS.facility, {
           headers: { Authorization: `Bearer ${token}` },
