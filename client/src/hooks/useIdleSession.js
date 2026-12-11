@@ -71,6 +71,7 @@ export default function useIdleSession({
     };
 
     const syncDeadline = () => {
+      if (expired) return;
       const sharedExpiry = readSharedExpiry(key, currentExpiry);
       if (sharedExpiry > currentExpiry) currentExpiry = sharedExpiry;
 
