@@ -461,3 +461,18 @@ The developer confirmed that FacilityFix must support **both predefined space ty
 - Repairers and Managers see the same selected location in ticket details and assigned-job views.
 
 This decision is agreed product scope. Exact built-in category list, custom-category validation, and location-management UI details remain to be designed.
+
+
+## Confirmed initial Manager provisioning authority — developer-controlled (11 December 2026)
+
+The developer confirmed that **the FacilityFix developer provisions the initial Manager account**. For the current project, the developer is the person building and configuring FacilityFix.
+
+- The developer is not a fourth in-application role and does not appear in the FacilityFix role hierarchy.
+- The developer securely creates the first Manager account through a trusted server-side provisioning process, not through public self-registration.
+- Once provisioned, the Manager is the highest-authority user within the FacilityFix application.
+- The Manager then signs in and completes first-time Facility Profile setup, including the building's official information, multiple floors, and spaces.
+- Reporter access remains Manager-approved. Repairer access remains Manager-authorised.
+- There is no public Manager registration page, no superadmin role, and no additional in-app authority tier in this single-facility design.
+- The existing server-side initial Manager provisioning script is the starting point. Any future activation/invitation flow must preserve the rule that only the developer-controlled trusted provisioning process can establish the first Manager.
+
+This is an agreed product and security decision. No application code has been changed by recording it.
