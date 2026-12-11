@@ -486,3 +486,28 @@ The Settings implementation has been expanded on `facilityfix-development`. Loca
 8. Confirm the Settings Sign out action logs out successfully for each role.
 
 Do not mutate genuine account preferences until the user chooses to test them. For role-specific saved-preference verification, use the user's ordinary preference choices only if they explicitly want to test on their real account; otherwise wait for a properly isolated test environment. No deployment or production data was changed.
+
+## Blueprint Phase 6 — Settings automated verification update
+
+The user pulled the Settings account-preference changes and confirmed these local checks:
+
+- `npm --prefix server test`: **19 tests passed, 0 failed**.
+- `npm --prefix client run build`: passed with Vite 8.3.5; 45 modules transformed.
+- `node --check server/models/User.js`: passed.
+- `node --check server/routes/profile.js`: passed.
+- `node --check server/routes/auth.js`: passed.
+
+The automated model tests cover default values, valid Light/Dark/System choices, valid role-specific start pages and rejection of unsupported preference values. The frontend production build also completed successfully.
+
+### Remaining Settings sign-off
+
+Visual and interaction verification is still required while signed in as Manager, Reporter and Repairer:
+
+1. Confirm the account, security, appearance, default start page and workspace shortcuts sections are present.
+2. Change appearance and verify it survives navigation, refresh and a fresh sign-in.
+3. Change the default start page and verify the appropriate role workspace opens there on the next entry.
+4. Confirm each role sees only its own start-page choices.
+5. Inspect desktop and mobile layouts in Light, Dark and System modes.
+6. Test the Settings sign-out action for each role.
+
+No real account data was modified by the build or automated tests. Do not change preferences on genuine accounts unless the user chooses to do so for testing.
