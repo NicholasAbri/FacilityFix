@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
+import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import { useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 
@@ -280,6 +281,17 @@ function RepairerHistoryPage({ token }) {
                   <h3>{ticket.location}</h3>
 
                   <p>{ticket.description}</p>
+
+                  <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
+                    {ticket.reporter && (
+                      <TicketParticipantProfile
+                        token={token}
+                        ticketId={ticket._id}
+                        participantId={ticket.reporter}
+                        label="Reporter"
+                      />
+                    )}
+                  </div>
 
                   <div className="ticket-details">
                     <div className="ticket-detail-row">
