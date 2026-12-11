@@ -928,3 +928,26 @@ Behaviour:
 
 - In the isolated local environment, verify the profile buttons and correct participant profiles for Manager, Reporter and Repairer; confirm Manager-only email visibility, unauthorized-access rejection, modal closing and mobile layout.
 - No ticket, user or facility database records were changed by the Phase 4 implementation. No production deployment or `main` branch changes were made.
+
+## Phase 6 — Reports and exports: ticket event foundation (11 December 2026)
+
+### Implemented on `facilityfix-development`
+
+Added:
+- `server/models/TicketEvent.js` — append-only ticket event schema with event-type validation, actor identity/name/role snapshots, ticket-number snapshot, previous/new values, occurrence time, unique event key and query indexes.
+- `server/models/TicketEvent.test.js` — model validation tests for required snapshots, supported event types/roles, assignment snapshots, status/priority/location review values and timestamp validation.
+- `server/services/ticketEvents.js` — creates server-derived event snapshots and persists the ticket mutation plus event records in a MongoDB transaction.
+- `server/services/ticketEvents.test.js` — unit tests for event snapshot construction and actor/ticket validation.
+- Updated `server/routes/tickets.js` to record events for ticket creation, initial assignment/reassignment, Repairer status changes, Manager resolution, priority changes and location review. Adding a reviewed location to the Facility catalogue is included in the same transaction as the ticket review and event.
+
+### Verification still required
+
+The GitHub implementation has not yet been run locally. After pulling the latest `facilityfix-development` branch:
+1. Run `npm --prefix server test`.
+2. Run `node --check server/models/TicketEvent.js`.
+3. Run `node --check server/services/ticketEvents.js`.
+4. Run `node --check server/routes/tickets.js`.
+5. Verify the local development MongoDB deployment supports transactions (Atlas replica set) and exercise ticket creation, assignment/reassignment, status, priority and location review.
+6. Confirm each successful mutation creates exactly one appropriate event and rejected/unchanged operations do not create events.
+
+No historical backfill has been performed. Existing tickets will not have earlier lifecycle events unless a separate, explicitly designed migration/backfill is approved. Reports must distinguish unavailable pre-implementation history from recorded event history. No production data, production configuration, deployment or `main` branch was changed.
