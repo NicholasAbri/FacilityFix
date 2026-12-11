@@ -123,6 +123,8 @@ async function resolveTicketLocation(body) {
         locationReviewStatus: "not_required",
         locationReviewedAt: null,
         locationReviewedBy: null,
+        locationReviewAction: null,
+        locationCatalogueSpaceId: null,
       },
     };
   }
@@ -194,6 +196,8 @@ async function resolveTicketLocation(body) {
         locationReviewStatus: "not_required",
         locationReviewedAt: null,
         locationReviewedBy: null,
+        locationReviewAction: null,
+        locationCatalogueSpaceId: null,
       },
     };
   }
@@ -230,6 +234,8 @@ async function resolveTicketLocation(body) {
         locationReviewStatus: "pending",
         locationReviewedAt: null,
         locationReviewedBy: null,
+        locationReviewAction: null,
+        locationCatalogueSpaceId: null,
       },
     };
   }
