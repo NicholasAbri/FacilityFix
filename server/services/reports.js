@@ -287,6 +287,14 @@ function rowsForCsv(report) {
       space: ticket.space,
       reporterName: ticket.reporterName,
       assignedRepairerName: ticket.assignedRepairerName,
+      recordedActivity: JSON.stringify((ticket.history || []).map((event) => ({
+        eventType: event.eventType,
+        actorName: event.actorName,
+        actorRole: event.actorRole,
+        previousValue: event.previousValue,
+        newValue: event.newValue,
+        occurredAt: event.occurredAt,
+      }))),
     }));
   }
 
