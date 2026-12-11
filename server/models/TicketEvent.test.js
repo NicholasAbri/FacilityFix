@@ -85,6 +85,11 @@ test("supports status, priority and location review snapshots", async () => {
       previousValue: { reviewStatus: "pending" },
       newValue: { reviewStatus: "completed", action: "marked_reviewed" },
     }),
+    makeEvent({
+      eventType: "ticket_edited",
+      previousValue: { location: "Old location", description: "Old issue" },
+      newValue: { location: "New location", description: "Updated issue" },
+    }),
   ];
 
   for (const event of events) await assert.doesNotReject(event.validate());
