@@ -524,3 +524,16 @@ The developer approved allowing the Manager to reorder floors independently of t
 - Reordering must not rename floors or alter the identity of any floor or space.
 - Existing tickets must continue to reference the same floor/space records after reordering; ticket history and location references must not be rewritten.
 - The selected order is a presentation/sorting attribute, not a change to the building's historical maintenance records.
+
+
+### Confirmed space creation methods (11 December 2026)
+
+The developer approved **both individual and bulk space creation** for the Manager.
+
+- The Manager can add one space at a time, entering its floor, space type, name and optional description.
+- The Manager can also create multiple spaces in one operation, useful for repeated rooms or similar spaces during initial setup.
+- Each created space must still receive its own stable unique identity and retain its own floor, category, name and status.
+- Bulk creation must validate entries and report which spaces were created or need correction; it must not silently discard invalid or duplicate entries.
+- Tickets must reference the individual space record and preserve a location snapshot for historical accuracy.
+
+The exact bulk-entry interaction (for example, entering a list of room names in a multi-row form) remains a UI design detail.
