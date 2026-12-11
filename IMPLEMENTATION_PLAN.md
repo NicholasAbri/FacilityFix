@@ -118,7 +118,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - This phase establishes the backend foundation; the onboarding and full user interface are Phase 2.
 
 ### Phase 2 — Manager onboarding and Facility Information
-**Status: Initial Manager setup wizard and shared Facility Information page implemented on `facilityfix-development`; latest combined local build and browser verification pending.**
+**Status: Initial Manager setup wizard and shared Facility Information page implemented on `facilityfix-development`; the latest combined local frontend build passed and the user confirmed the wizard renders in the browser. Saving facility setup and verifying its persisted data remain pending.**
 - After initial Manager login, show a resumable first-time setup wizard if no facility exists or setup is incomplete.
 - Collect required facility name and physical address (city/town, region/state and country); optional logo, description, contact email and phone must not block setup.
 - Require at least one floor and at least one registered space before setup can be completed.
@@ -128,6 +128,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Additional floors and spaces can be added after onboarding.
 
 ### Phase 3 — Ticket location integration
+**Status: Guided Reporter selector, server-side location validation/snapshots and Manager review controls implemented on `facilityfix-development`; new local build, model tests and end-to-end verification are pending.**
 - Replace the free-text-only Reporter location field with a guided floor → space type → specific space selector, with search.
 - Show only active registered locations in normal selection.
 - Provide a `Location not listed` fallback with a required Reporter-entered description; it must never block a genuine ticket report.
