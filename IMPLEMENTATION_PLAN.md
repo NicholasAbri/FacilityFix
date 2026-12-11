@@ -118,7 +118,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - This phase establishes the backend foundation; the onboarding and full user interface are Phase 2.
 
 ### Phase 2 — Manager onboarding and Facility Information
-**Status: Initial Manager setup wizard and shared Facility Information page implemented on `facilityfix-development`; the latest combined local frontend build passed and the user confirmed the wizard renders in the browser. Saving facility setup and verifying its persisted data remain pending.**
+**Status: Implemented and locally exercised.** The user confirmed the wizard rendered, saved the test Facility Profile, registered a floor and initial space, and completed setup in the isolated `facilityfix_local_development` database. The combined frontend build passed with 47 modules.
 - After initial Manager login, show a resumable first-time setup wizard if no facility exists or setup is incomplete.
 - Collect required facility name and physical address (city/town, region/state and country); optional logo, description, contact email and phone must not block setup.
 - Require at least one floor and at least one registered space before setup can be completed.
@@ -128,7 +128,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Additional floors and spaces can be added after onboarding.
 
 ### Phase 3 — Ticket location integration
-**Status: Guided Reporter selector, server-side location validation/snapshots and Manager review controls implemented on `facilityfix-development`; new local build, model tests and end-to-end verification are pending.**
+**Status: Implemented; automated verification passed locally (38 server tests and 48 frontend modules).** The registered/unlisted Reporter selector, stable location snapshots, server validation, and Manager review actions are in place. Full browser end-to-end checks for location submission, role display and both Manager review decisions remain outstanding.
 - Replace the free-text-only Reporter location field with a guided floor → space type → specific space selector, with search.
 - Show only active registered locations in normal selection.
 - Provide a `Location not listed` fallback with a required Reporter-entered description; it must never block a genuine ticket report.
@@ -139,10 +139,13 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Show the same ticket location consistently to Manager, Reporter and assigned Repairer.
 
 ### Phase 4 — View Profile from tickets
-- Add View Profile to ticket cards and ticket details across Manager, Reporter and Repairer workspaces, desktop and mobile.
+**Status: Implemented on `facilityfix-development`; local tests/build and browser checks are pending.**
+- Add View Profile to ticket cards in Manager, Reporter and Repairer workspaces, including Repairer Work History, on desktop and mobile.
 - Use a profile preview/modal so users do not lose their ticket context.
-- Show agreed identity fields (name, email subject to visibility rules, role); determine whether username and profile photo are included in the preview.
-- Enforce ticket relationship and role-based profile access on the backend. Do not expose private account data.
+- Show name, role, username, approved profile photo and account status.
+- Email address is visible only to the Facility Manager. Reporter and Repairer profile previews do not expose email; the general ticket-list payload also no longer includes the assigned Repairer's email.
+- Manager can open the Reporter and currently assigned Repairer profiles on a ticket. Reporter can open the currently assigned Repairer's profile on their own ticket. The assigned Repairer can open the Reporter profile on that assigned ticket.
+- Enforce ticket relationship and role-based profile access in the backend. Do not expose password hashes or unrelated account data.
 
 ### Phase 5 — Inbox and ticket messaging
 - Keep system notifications and Manager announcements, but separate Inbox into Messages and Notifications.
