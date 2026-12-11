@@ -196,22 +196,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       }
 
       if (!response.ok) {
-        if ([401, 403, 404].includes(response.status)) {
-          threadRequestVersionRef.current += 1;
-          setTicket(null);
-          setMessages([]);
-          setHasOlderMessages(false);
-          setNextMessageCursor(null);
-          setSelected(null);
-          setThreadError("");
-          if (response.status === 401) {
-            setConversations([]);
-            setError("Your session has expired. Sign in again to continue.");
-          } else {
-            loadConversations();
-          }
-          navigate("/inbox?view=messages", { replace: true });
-        }
+        clearRevokedConversation(selection, response.status);
         return;
       }
 
@@ -302,6 +287,35 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     navigate("/inbox?view=messages", { replace: true });
   }
 
+  function clearRevokedConversation(selection, status) {
+    if (
+      ![401, 403, 404].includes(status) ||
+      selectedRef.current?.ticketId !== selection.ticketId ||
+      selectedRef.current?.type !== selection.type
+    ) {
+      return false;
+    }
+
+    threadRequestVersionRef.current += 1;
+    hasLoadedOlderMessagesRef.current = false;
+    setTicket(null);
+    setMessages([]);
+    setHasOlderMessages(false);
+    setNextMessageCursor(null);
+    setSelected(null);
+    setThreadError("");
+
+    if (status === 401) {
+      setConversations([]);
+      setError("Your session has expired. Sign in again to continue.");
+    } else {
+      loadConversations();
+    }
+
+    navigate("/inbox?view=messages", { replace: true });
+    return true;
+  }
+
   async function loadOlderMessages() {
     if (!selected || !nextMessageCursor || loadingOlder) return;
     const selection = selected;
@@ -322,6 +336,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (clearRevokedConversation(selection, response.status)) return;
         throw new Error(data.message || "Unable to load older messages.");
       }
 
@@ -368,6 +383,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (clearRevokedConversation(selection, response.status)) return;
         throw new Error(data.message || "Unable to send your message.");
       }
 
@@ -407,6 +423,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (clearRevokedConversation(selection, response.status)) return;
         throw new Error(data.message || "Unable to mark this conversation as read.");
       }
 
