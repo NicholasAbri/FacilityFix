@@ -544,3 +544,8 @@ This is a confirmed scope note and a design proposal only. No code has been chan
 ### Confirmed building layout — multiple floors (11 December 2026)
 
 The developer confirmed the single building contains multiple floors. The location model should support **Facility → Floor/Level → Space type → Specific space/name**. Actual floor labels/count and the catalogue of spaces remain to be supplied/decided. This is a product-scope note only; no code has changed.
+
+
+### Confirmed location-category decision — predefined and custom types (11 December 2026)
+
+The developer confirmed FacilityFix will support both built-in space types and Manager-created custom space types. The Manager maintains categories and specific spaces per floor. Reporters select from configured locations when creating tickets; they do not manage the building catalogue. The selected location is visible consistently to Manager, Reporter and assigned Repairer. This is agreed product scope; no implementation is claimed.
