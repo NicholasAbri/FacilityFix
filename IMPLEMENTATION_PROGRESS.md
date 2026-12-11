@@ -554,3 +554,8 @@ The developer confirmed FacilityFix will support both built-in space types and M
 ## Confirmed initial Manager provisioning authority — developer-controlled (11 December 2026)
 
 The developer confirmed they will securely provision the first Manager account. The developer is not an in-app role. There are only three FacilityFix roles: Manager (highest application authority), Reporter and Repairer. The first Manager is created through a trusted server-side provisioning process, never public self-registration. The Manager then signs in and configures the Facility Profile, floors and spaces. Reporter access remains Manager-approved and Repairer access remains Manager-authorised. The existing initial Manager creation script is the starting point. This is an agreed design decision; no application code changed.
+
+
+### Confirmed first-login facility onboarding rule (11 December 2026)
+
+The developer approved a guided, resumable first-time setup wizard for the initial Manager: facility information → floors → spaces/locations → review. The Manager must register the facility, add at least one floor, and register at least one initial space under a floor before completing setup and accessing the normal dashboard. The Manager is not required to enter every space during onboarding; additional floors and spaces can be added later from Facility Information. Setup progress must be saved so it can be resumed after leaving or closing the browser. Exact mandatory facility fields and validation rules remain to be designed. This is agreed scope; no application code changed.
