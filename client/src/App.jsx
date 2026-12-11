@@ -798,7 +798,7 @@ function App() {
         path="/manager"
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
-            <Navigate to="/manager/overview" replace />
+            <Navigate to={homeFor(user)} replace />
           </RequireAuth>
         }
       />
@@ -918,7 +918,7 @@ function App() {
         path="/report"
         element={
           <RequireAuth user={user} allowedRoles={["reporter"]}>
-            <Navigate to="/report/overview" replace />
+            <Navigate to={homeFor(user)} replace />
           </RequireAuth>
         }
       />
@@ -952,7 +952,7 @@ function App() {
         path="/repairer"
         element={
           <RequireAuth user={user} allowedRoles={["repairer"]}>
-            <Navigate to="/repairer/overview" replace />
+            <Navigate to={homeFor(user)} replace />
           </RequireAuth>
         }
       />
