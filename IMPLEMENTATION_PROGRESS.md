@@ -511,3 +511,17 @@ Visual and interaction verification is still required while signed in as Manager
 6. Test the Settings sign-out action for each role.
 
 No real account data was modified by the build or automated tests. Do not change preferences on genuine accounts unless the user chooses to do so for testing.
+
+
+## Product-design notes — Inbox messaging and ticket profiles (11 December 2026)
+
+The following decisions and proposals were captured during product discussion; they are not implemented features:
+
+- The existing Inbox contains system notifications and Manager announcements. A proposed redesign separates **Messages** (ticket conversations) from **Notifications**.
+- Recommended messaging direction is ticket-based communication with a shared Reporter–Manager–assigned Repairer conversation, plus a separate Manager/Repairer-only internal discussion area. Exact permissions and first-release scope remain to be settled.
+- Add **View Profile** on both ticket cards and ticket detail pages across Manager, Reporter and Repairer workspaces, on desktop and mobile. Profile access must be limited by ticket relationship and role.
+- Current minimum profile identity is name, email and role. Profile photo and username are possible additions, not yet confirmed for this profile preview. Email visibility rules still need a final decision.
+- Repairer responsibilities: review assigned maintenance work, carry it out, communicate progress, move jobs through In Progress and Work Completed; Manager performs final resolution.
+- Inbox preferences inside Settings are under discussion; default view, notification categories and read behaviour are candidate controls.
+
+See the corresponding discussion section in `IMPLEMENTATION_PLAN.md` for detail. Do not start implementation until the messaging and profile visibility rules are finalised with the developer.
