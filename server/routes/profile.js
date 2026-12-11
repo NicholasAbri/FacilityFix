@@ -259,6 +259,7 @@ function publicUser(user) {
     profilePhotoUrl: user.profilePhotoUrl || "",
     preferences: {
       appearance: user.preferences?.appearance || "system",
+      defaultWorkspace: user.preferences?.defaultWorkspace || "",
     },
   };
 }
