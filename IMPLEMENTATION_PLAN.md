@@ -139,7 +139,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Show the same ticket location consistently to Manager, Reporter and assigned Repairer.
 
 ### Phase 4 — View Profile from tickets
-**Status: Implemented on `facilityfix-development`; local tests/build and browser checks are pending.**
+**Status: Implemented on `facilityfix-development`; local verification passed for 50 server tests, the frontend build (49 modules) and both changed backend syntax checks. Browser profile-modal interaction remains to be confirmed.**
 - Add View Profile to ticket cards in Manager, Reporter and Repairer workspaces, including Repairer Work History, on desktop and mobile.
 - Use a profile preview/modal so users do not lose their ticket context.
 - Show name, role, username, approved profile photo and account status.
@@ -148,14 +148,16 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Enforce ticket relationship and role-based profile access in the backend. Do not expose password hashes or unrelated account data.
 
 ### Phase 5 — Inbox and ticket messaging
-- Keep system notifications and Manager announcements, but separate Inbox into Messages and Notifications.
-- Add one shared conversation per ticket for its Reporter, Manager and currently assigned Repairer.
-- Add a separate Manager/assigned-Repairer internal discussion area, hidden from the Reporter.
-- Enforce participant access on the backend; update access on reassignment without destroying historical messages.
-- Add message timestamps, sender/role, unread state and relevant Inbox notifications.
-- Add Inbox preferences in Settings (default view, notification categories and read behaviour).
-- Preserve critical account/security notices regardless of optional notification preferences.
-- Final message retention, attachments and detailed read-receipt behaviour are to be decided before implementation of those subfeatures.
+**Status: Implemented on `facilityfix-development`; local tests, build and browser verification are pending.**
+- Preserve the existing system Notifications and Manager Announcements experience, and split Inbox into **Messages** and **Notifications**.
+- Create one shared conversation per ticket for its Reporter, Manager and currently assigned Repairer.
+- Create a separate internal discussion per ticket for the Manager and currently assigned Repairer. Reporters cannot list, open or send to internal discussions.
+- Enforce participant access on every conversation endpoint. Reporter access is limited to their own ticket; Repairer access is limited to tickets currently assigned to them; Manager can access both conversation types.
+- On reassignment, the former Repairer immediately loses access to both conversation types and stale unread message alerts are cleared. Preserve all historical messages; the newly assigned Repairer can access the retained ticket history.
+- Store sender name/role snapshots and message timestamps. Support per-user conversation unread state, auto-mark-on-open or explicit mark-as-read, unread conversation indicators and message notifications.
+- Paginate message history so older messages remain accessible; message content is limited to 4,000 characters per message.
+- Add account-synchronised Inbox preferences in Settings: default view, optional notification categories, and mark-read-on-open controls. Account-access, email-verification and security notices remain mandatory.
+- The initial implementation does not include attachments or read receipts showing other participants' read state. Messages are not automatically deleted; a formal retention/cleanup policy remains a later product decision.
 
 ### Phase 6 — Reports and exports
 - Build a dedicated Reports area.
@@ -171,7 +173,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 ### Phase 7 — Settings completion
 - Preserve existing account preferences, appearance, role-specific default start page, workspace shortcuts and sign-out.
 - Complete outstanding Manager/Reporter/Repairer visual and interaction verification in desktop and mobile layouts.
-- Add the agreed Inbox preferences and notification controls after the Phase 5 notification behaviour is defined.
+- Preserve the Inbox preferences and notification controls delivered in Phase 5 and complete role-by-role interaction verification.
 - Ensure preference changes are persisted and do not hide mandatory security/account messages.
 
 ### Phase 8 — 30-minute inactivity session security
