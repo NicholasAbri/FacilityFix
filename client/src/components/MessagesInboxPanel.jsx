@@ -143,7 +143,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
 
     if (params.get("view") === "messages" && ticketId &&
         ["public", "internal"].includes(type)) {
-      setSelected({ ticketId, type });
+      setSelected((current) =>
+        current?.ticketId === ticketId && current?.type === type
+          ? current
+          : { ticketId, type }
+      );
     }
   }, [location.search]);
 
