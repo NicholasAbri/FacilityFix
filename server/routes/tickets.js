@@ -1297,7 +1297,7 @@ router.get("/", requireAuth, async (req, res) => {
       .select(
         "-submissionEmailSentAt -assignmentEmailSentAt -resolvedAt -resolutionEmailSentAt",
       )
-      .populate("assignedRepairer", "name email")
+      .populate("assignedRepairer", "name")
       .sort({ createdAt: -1 });
 
     // Reporters must never receive private assignment information.
