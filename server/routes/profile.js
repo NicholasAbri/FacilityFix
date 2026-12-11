@@ -248,6 +248,22 @@ router.use(requireAuth);
 
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]*[a-z0-9]$/;
 
+function inboxPreferences(value = {}) {
+  const categories = value.notificationCategories || {};
+  return {
+    defaultView: value.defaultView === "messages" ? "messages" : "notifications",
+    notificationCategories: {
+      ticketUpdates: categories.ticketUpdates !== false,
+      messages: categories.messages !== false,
+      profileUpdates: categories.profileUpdates !== false,
+      announcements: categories.announcements !== false,
+      general: categories.general !== false,
+    },
+    markMessagesReadOnOpen: value.markMessagesReadOnOpen !== false,
+    markNotificationsReadOnOpen: value.markNotificationsReadOnOpen !== false,
+  };
+}
+
 function publicUser(user) {
   return {
     id: user._id.toString(),
@@ -260,6 +276,7 @@ function publicUser(user) {
     preferences: {
       appearance: user.preferences?.appearance || "system",
       defaultWorkspace: user.preferences?.defaultWorkspace || "",
+      inbox: inboxPreferences(user.preferences?.inbox),
     },
   };
 }
@@ -360,7 +377,7 @@ router.get("/", async (req, res) => {
 router.patch("/preferences", async (req, res) => {
   try {
     const body = req.body || {};
-    const allowedFields = ["appearance", "defaultWorkspace"];
+    const allowedFields = ["appearance", "defaultWorkspace", "inbox"];
     const submittedFields = Object.keys(body);
 
     if (
@@ -412,6 +429,76 @@ router.patch("/preferences", async (req, res) => {
       updates.defaultWorkspace = body.defaultWorkspace;
     }
 
+    if (Object.prototype.hasOwnProperty.call(body, "inbox")) {
+      if (!body.inbox || typeof body.inbox !== "object" || Array.isArray(body.inbox)) {
+        return res.status(400).json({
+          message: "Choose valid Inbox preferences.",
+        });
+      }
+
+      const allowedInboxFields = [
+        "defaultView",
+        "notificationCategories",
+        "markMessagesReadOnOpen",
+        "markNotificationsReadOnOpen",
+      ];
+      const submittedInboxFields = Object.keys(body.inbox);
+
+      if (submittedInboxFields.some((field) => !allowedInboxFields.includes(field))) {
+        return res.status(400).json({
+          message: "Choose supported Inbox preferences.",
+        });
+      }
+
+      const nextInbox = inboxPreferences(req.user.preferences?.inbox);
+
+      if (Object.prototype.hasOwnProperty.call(body.inbox, "defaultView")) {
+        if (!["messages", "notifications"].includes(body.inbox.defaultView)) {
+          return res.status(400).json({
+            message: "Choose Messages or Notifications as your default Inbox view.",
+          });
+        }
+        nextInbox.defaultView = body.inbox.defaultView;
+      }
+
+      for (const field of ["markMessagesReadOnOpen", "markNotificationsReadOnOpen"]) {
+        if (Object.prototype.hasOwnProperty.call(body.inbox, field)) {
+          if (typeof body.inbox[field] !== "boolean") {
+            return res.status(400).json({
+              message: "Inbox read preferences must be true or false.",
+            });
+          }
+          nextInbox[field] = body.inbox[field];
+        }
+      }
+
+      if (Object.prototype.hasOwnProperty.call(body.inbox, "notificationCategories")) {
+        const categories = body.inbox.notificationCategories;
+        const allowedCategories = [
+          "ticketUpdates",
+          "messages",
+          "profileUpdates",
+          "announcements",
+          "general",
+        ];
+
+        if (!categories || typeof categories !== "object" || Array.isArray(categories) ||
+            Object.keys(categories).some((field) => !allowedCategories.includes(field)) ||
+            Object.values(categories).some((value) => typeof value !== "boolean")) {
+          return res.status(400).json({
+            message: "Choose valid Inbox notification categories.",
+          });
+        }
+
+        nextInbox.notificationCategories = {
+          ...nextInbox.notificationCategories,
+          ...categories,
+        };
+      }
+
+      updates.inbox = nextInbox;
+    }
+
     req.user.preferences = req.user.preferences || {};
     Object.assign(req.user.preferences, updates);
     await req.user.save();
@@ -421,6 +508,7 @@ router.patch("/preferences", async (req, res) => {
       preferences: {
         appearance: req.user.preferences.appearance || "system",
         defaultWorkspace: req.user.preferences.defaultWorkspace || "",
+        inbox: inboxPreferences(req.user.preferences.inbox),
       },
     });
   } catch (error) {
