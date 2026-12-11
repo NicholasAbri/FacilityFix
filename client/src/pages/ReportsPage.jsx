@@ -9,18 +9,28 @@ const initialFilters = {
   to: "",
   status: "",
   urgency: "",
-  priority: "",
   floorId: "",
   spaceId: "",
   reporterId: "",
   repairerId: "",
 };
 
+const reportFilterKeys = {
+  "ticket-history": ["from", "to", "status", "urgency", "reporterId", "repairerId"],
+  "maintenance-trends": ["from", "to"],
+  "repairer-workload": ["from", "to", "repairerId"],
+  "location-reports": ["from", "to", "floorId", "spaceId"],
+};
+
 function queryString(filters) {
   const params = new URLSearchParams();
-  Object.entries(filters).forEach(([key, value]) => {
-    if (value) params.set(key, value);
+  const category = filters.category || "ticket-history";
+  params.set("category", category);
+
+  (reportFilterKeys[category] || ["from", "to"]).forEach((key) => {
+    if (filters[key]) params.set(key, filters[key]);
   });
+
   return params.toString();
 }
 
@@ -136,6 +146,15 @@ function ReportsPage({ token, user }) {
     }));
   }
 
+  function updateCategory(category) {
+    setFilters((current) => ({
+      ...initialFilters,
+      category,
+      from: current.from,
+      to: current.to,
+    }));
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     await loadReport(filters);
@@ -181,7 +200,6 @@ function ReportsPage({ token, user }) {
     { key: "createdAt", label: "Date created", render: (row) => formatDate(row.createdAt) },
     { key: "status", label: "Status" },
     { key: "urgency", label: "Urgency" },
-    { key: "priority", label: "Priority" },
     { key: "location", label: "Location" },
     ...(isManager ? [
       { key: "reporterName", label: "Reporter" },
@@ -229,7 +247,7 @@ function ReportsPage({ token, user }) {
         <div className="reports-filter-grid">
           <label>
             Report
-            <select value={filters.category} onChange={(event) => updateFilter("category", event.target.value)}>
+            <select value={filters.category} onChange={(event) => updateCategory(event.target.value)}>
               {categoryOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
             </select>
           </label>
@@ -241,55 +259,65 @@ function ReportsPage({ token, user }) {
             To
             <input type="date" value={filters.to} onChange={(event) => updateFilter("to", event.target.value)} />
           </label>
-          <label>
-            Status
-            <select value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
-              <option value="">All statuses</option>
-              {["Submitted", "In Progress", "Work Completed", "Resolved"].map((value) => <option key={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>
-            Urgency
-            <select value={filters.urgency} onChange={(event) => updateFilter("urgency", event.target.value)}>
-              <option value="">All urgency levels</option>
-              {["Not urgent", "Needs attention soon", "Urgent", "Routine", "Urgent or safety concern"].map((value) => <option key={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>
-            Priority
-            <select value={filters.priority} onChange={(event) => updateFilter("priority", event.target.value)}>
-              <option value="">All priorities</option>
-              {["Low", "Medium", "High"].map((value) => <option key={value}>{value}</option>)}
-            </select>
-          </label>
-          <label>
-            Floor
-            <select value={filters.floorId} onChange={(event) => updateFilter("floorId", event.target.value)}>
-              <option value="">All floors</option>
-              {(facility?.floors || []).map((floor) => <option value={floor.id} key={floor.id}>{floor.name}</option>)}
-            </select>
-          </label>
-          <label>
-            Space
-            <select value={filters.spaceId} onChange={(event) => updateFilter("spaceId", event.target.value)}>
-              <option value="">All spaces</option>
-              {spaces.map((space) => <option value={space.id} key={space.id}>{space.floorName} · {space.name}</option>)}
-            </select>
-          </label>
-          {isManager && (
+          {filters.category === "ticket-history" && (
             <>
               <label>
-                Reporter
-                <select value={filters.reporterId} onChange={(event) => updateFilter("reporterId", event.target.value)}>
-                  <option value="">All reporters</option>
-                  {reporters.filter((reporter) => reporter.registered && reporter.registeredUser).map((reporter) => <option value={reporter.registeredUser} key={reporter.id}>{reporter.name}</option>)}
+                Status
+                <select value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
+                  <option value="">All statuses</option>
+                  {["Submitted", "In Progress", "Work Completed", "Resolved"].map((value) => <option key={value}>{value}</option>)}
                 </select>
               </label>
               <label>
-                Repairer
-                <select value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
-                  <option value="">All repairers</option>
-                  {repairers.filter((repairer) => repairer.registered && repairer.registeredUser).map((repairer) => <option value={repairer.registeredUser} key={repairer.id}>{repairer.name}</option>)}
+                Urgency
+                <select value={filters.urgency} onChange={(event) => updateFilter("urgency", event.target.value)}>
+                  <option value="">All urgency levels</option>
+                  {["Not urgent", "Needs attention soon", "Urgent"].map((value) => <option key={value}>{value}</option>)}
+                </select>
+              </label>
+              {isManager && (
+                <>
+                  <label>
+                    Reporter
+                    <select value={filters.reporterId} onChange={(event) => updateFilter("reporterId", event.target.value)}>
+                      <option value="">All reporters</option>
+                      {reporters.filter((reporter) => reporter.registered && reporter.registeredUser).map((reporter) => <option value={reporter.registeredUser} key={reporter.id}>{reporter.name}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    Repairer
+                    <select value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
+                      <option value="">All repairers</option>
+                      {repairers.filter((repairer) => repairer.registered && repairer.registeredUser).map((repairer) => <option value={repairer.registeredUser} key={repairer.id}>{repairer.name}</option>)}
+                    </select>
+                  </label>
+                </>
+              )}
+            </>
+          )}
+          {filters.category === "repairer-workload" && isManager && (
+            <label>
+              Repairer
+              <select value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
+                <option value="">All repairers</option>
+                {repairers.filter((repairer) => repairer.registered && repairer.registeredUser).map((repairer) => <option value={repairer.registeredUser} key={repairer.id}>{repairer.name}</option>)}
+              </select>
+            </label>
+          )}
+          {filters.category === "location-reports" && (
+            <>
+              <label>
+                Floor
+                <select value={filters.floorId} onChange={(event) => updateFilter("floorId", event.target.value)}>
+                  <option value="">All floors</option>
+                  {(facility?.floors || []).map((floor) => <option value={floor.id} key={floor.id}>{floor.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Space
+                <select value={filters.spaceId} onChange={(event) => updateFilter("spaceId", event.target.value)}>
+                  <option value="">All spaces</option>
+                  {spaces.map((space) => <option value={space.id} key={space.id}>{space.floorName} · {space.name}</option>)}
                 </select>
               </label>
             </>
