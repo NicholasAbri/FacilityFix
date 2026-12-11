@@ -51,16 +51,19 @@ const WORKSPACE_SHORTCUTS = {
     { label: "Overview", description: "Review the facility workspace.", to: "/manager/overview" },
     { label: "New Tickets", description: "Review newly submitted maintenance reports.", to: "/manager/new-tickets" },
     { label: "All Tickets", description: "Track and manage maintenance work.", to: "/manager/tickets" },
+    { label: "Reports", description: "Review facility maintenance reports and exports.", to: "/reports" },
     { label: "Inbox", description: "Read your FacilityFix notifications.", to: "/inbox" },
   ],
   reporter: [
     { label: "Report an Issue", description: "Submit a maintenance issue.", to: "/report/new" },
     { label: "My Tickets", description: "Follow the progress of your reports.", to: "/report/tickets" },
+    { label: "Reports", description: "Review your submitted ticket history.", to: "/reports" },
     { label: "Inbox", description: "Read updates about your requests.", to: "/inbox" },
   ],
   repairer: [
     { label: "Assigned Jobs", description: "Review work assigned to you.", to: "/repairer/jobs" },
     { label: "Work History", description: "Review jobs you have completed.", to: "/repairer/history" },
+    { label: "Reports", description: "Review your assigned work history.", to: "/reports" },
     { label: "Inbox", description: "Read your FacilityFix notifications.", to: "/inbox" },
   ],
 };
