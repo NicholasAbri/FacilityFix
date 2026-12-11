@@ -57,6 +57,9 @@ router.get("/reporters", async (req, res) => {
         email: reporter.email,
         isActive: reporter.isActive,
         registered: Boolean(reporter.registeredUser),
+        registeredUser: reporter.registeredUser
+          ? reporter.registeredUser.toString()
+          : null,
         createdAt: reporter.createdAt,
       })),
     );
