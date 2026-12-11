@@ -690,7 +690,7 @@ The Manager-first-login setup wizard has been implemented on `facilityfix-develo
 - The Facility setup route provides a focused layout with sign-out; the regular workspace sidebar is not shown during setup.
 - Local build, responsive browser review and database-backed behaviour remain to be verified.
 
-The later part of Phase 2 is still required: the permanent Facility Information page for Manager/Reporter/Repairer, Manager editing tools for floors and spaces (including rename/reorder/archive), and facility details management.
+The shared Facility Information page and its Manager editing tools have been added in the Phase 2 implementation checkpoint below; the latest combined local build and browser verification remain pending.
 
 ### Phase 2 implementation checkpoint — shared Facility Information page
 
