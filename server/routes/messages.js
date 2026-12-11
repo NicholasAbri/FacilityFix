@@ -289,14 +289,51 @@ router.get("/tickets/:ticketId", async (req, res) => {
       );
     }
 
-    const messages = conversation
-      ? await TicketMessage.find({ conversation: conversation._id })
-          .sort({ createdAt: -1, _id: -1 })
-          .limit(MESSAGE_LIMIT)
-          .lean()
-      : [];
+    let messages = [];
+    let hasMore = false;
+    let nextCursor = null;
 
-    messages.reverse();
+    if (conversation) {
+      const messageFilter = { conversation: conversation._id };
+
+      if (req.query.before) {
+        const cursor = String(req.query.before);
+        const separator = cursor.lastIndexOf("|");
+        const timestamp = separator >= 0 ? cursor.slice(0, separator) : "";
+        const messageId = separator >= 0 ? cursor.slice(separator + 1) : "";
+        const beforeDate = new Date(timestamp);
+
+        if (
+          separator < 0 ||
+          Number.isNaN(beforeDate.getTime()) ||
+          !mongoose.Types.ObjectId.isValid(messageId)
+        ) {
+          return res.status(400).json({
+            message: "The message history cursor is invalid.",
+          });
+        }
+
+        messageFilter.$or = [
+          { createdAt: { $lt: beforeDate } },
+          { createdAt: beforeDate, _id: { $lt: messageId } },
+        ];
+      }
+
+      const page = await TicketMessage.find(messageFilter)
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(MESSAGE_LIMIT + 1)
+        .lean();
+
+      hasMore = page.length > MESSAGE_LIMIT;
+      messages = page.slice(0, MESSAGE_LIMIT);
+
+      if (hasMore && messages.length) {
+        const oldest = messages[messages.length - 1];
+        nextCursor = `${oldest.createdAt.toISOString()}|${oldest._id.toString()}`;
+      }
+
+      messages.reverse();
+    }
 
     await ticket.populate([
       { path: "reporter", select: "name username" },
@@ -318,6 +355,8 @@ router.get("/tickets/:ticketId", async (req, res) => {
       },
       type,
       messages: messages.map((message) => publicMessage(message, req.user._id)),
+      hasMore,
+      nextCursor,
       unread: Boolean(
         conversation && isConversationUnread(conversation, req.user._id),
       ),
