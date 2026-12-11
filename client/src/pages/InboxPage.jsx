@@ -1,7 +1,7 @@
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache, setSessionCache } from "../utils/sessionCache";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import MessagesInboxPanel from "../components/MessagesInboxPanel";
 
 const API = API_URLS.base;
@@ -20,6 +20,7 @@ function formatDate(value) {
 
 function InboxPage({ token, user, onUnreadCountChange }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [activeView, setActiveView] = useState(
     user?.preferences?.inbox?.defaultView === "messages" ? "messages" : "notifications",
   );
@@ -53,6 +54,11 @@ function InboxPage({ token, user, onUnreadCountChange }) {
         : "notifications",
     );
   }, [location.search, user?.preferences?.inbox?.defaultView]);
+
+  function handleViewChange(view) {
+    setActiveView(view);
+    navigate(`/inbox?view=${view}`, { replace: true });
+  }
 
   const loadNotifications = useCallback(
     async (append = false, { force = false, showLoading = true } = {}) => {
@@ -299,7 +305,7 @@ function InboxPage({ token, user, onUnreadCountChange }) {
           role="tab"
           aria-selected={activeView === "messages"}
           className={activeView === "messages" ? "inbox-view-tab active" : "inbox-view-tab"}
-          onClick={() => setActiveView("messages")}
+          onClick={() => handleViewChange("messages")}
         >
           Messages
         </button>
@@ -308,7 +314,7 @@ function InboxPage({ token, user, onUnreadCountChange }) {
           role="tab"
           aria-selected={activeView === "notifications"}
           className={activeView === "notifications" ? "inbox-view-tab active" : "inbox-view-tab"}
-          onClick={() => setActiveView("notifications")}
+          onClick={() => handleViewChange("notifications")}
         >
           Notifications
           {unreadCount > 0 && <span>{unreadCount}</span>}
