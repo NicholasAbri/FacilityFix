@@ -581,3 +581,8 @@ The developer approved Manager-controlled floor reordering. Reordering affects o
 ### Confirmed space creation methods (11 December 2026)
 
 The developer approved both individual and bulk space creation for the Manager. Each space must retain its own stable ID and floor/category/name information. Bulk creation should validate each entry and clearly report invalid or duplicate entries. Ticket references and historical location snapshots must remain tied to the individual space. The exact bulk-entry UI remains a design detail. This is agreed product scope; not yet implemented.
+
+
+### Confirmed Reporter location fallback (11 December 2026)
+
+The developer approved a **Location not listed** fallback in Reporter ticket submission. Reporters normally choose a registered active floor/type/space, but when the affected area is missing they can enter a required free-text location description and submit the ticket. The ticket must preserve that description as a historical snapshot, distinct from a registered location reference. The Manager can decide whether to add the missing location to the official catalogue; Reporters cannot edit the catalogue. Exact Manager notification/review workflow remains open. Agreed scope only; not implemented.
