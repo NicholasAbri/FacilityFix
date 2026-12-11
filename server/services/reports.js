@@ -238,7 +238,7 @@ function buildRepairerWorkload(tickets, events) {
     if (
       event.eventType === "status_changed" &&
       event.actorRole === "repairer" &&
-      event.newValue?.status === "Work Completed"
+      (event.newValue === "Work Completed" || event.newValue?.status === "Work Completed")
     ) {
       const actorEntry = entry(event.actor, event.actorName);
       if (actorEntry) actorEntry.completedTicketIds.add(event.ticket.toString());
