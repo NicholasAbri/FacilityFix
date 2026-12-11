@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_URLS } from "../config/api";
 
@@ -19,6 +19,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const [filter, setFilter] = useState("all");
   const [conversations, setConversations] = useState([]);
   const [selected, setSelected] = useState(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  const threadRequestVersionRef = useRef(0);
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
@@ -76,6 +79,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const loadThread = useCallback(async (selection) => {
     if (!selection?.ticketId || !selection?.type) return;
 
+    const requestVersion = ++threadRequestVersionRef.current;
     setLoadingThread(true);
     setThreadError("");
 
@@ -88,6 +92,14 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
 
       if (!response.ok) {
         throw new Error(data.message || "Unable to open this conversation.");
+      }
+
+      if (
+        requestVersion !== threadRequestVersionRef.current ||
+        selectedRef.current?.ticketId !== selection.ticketId ||
+        selectedRef.current?.type !== selection.type
+      ) {
+        return;
       }
 
       setTicket(data.ticket || null);
@@ -106,13 +118,21 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
         refreshNotificationUnreadCount();
       }
     } catch (err) {
-      setTicket(null);
-      setMessages([]);
-      setHasOlderMessages(false);
-      setNextMessageCursor(null);
-      setThreadError(err.message || "Unable to open this conversation.");
+      if (
+        requestVersion === threadRequestVersionRef.current &&
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setTicket(null);
+        setMessages([]);
+        setHasOlderMessages(false);
+        setNextMessageCursor(null);
+        setThreadError(err.message || "Unable to open this conversation.");
+      }
     } finally {
-      setLoadingThread(false);
+      if (requestVersion === threadRequestVersionRef.current) {
+        setLoadingThread(false);
+      }
     }
   }, [token, markOnOpen, refreshNotificationUnreadCount]);
 
@@ -163,8 +183,16 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       );
       const data = await response.json().catch(() => ({}));
 
+      if (
+        selectedRef.current?.ticketId !== selection.ticketId ||
+        selectedRef.current?.type !== selection.type
+      ) {
+        return;
+      }
+
       if (!response.ok) {
         if ([403, 404].includes(response.status)) {
+          threadRequestVersionRef.current += 1;
           setTicket(null);
           setMessages([]);
           setHasOlderMessages(false);
@@ -227,15 +255,18 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   }
 
   function closeConversation() {
+    threadRequestVersionRef.current += 1;
     setSelected(null);
     setTicket(null);
     setMessages([]);
+    setLoadingThread(false);
     setThreadError("");
     navigate("/inbox?view=messages", { replace: true });
   }
 
   async function loadOlderMessages() {
     if (!selected || !nextMessageCursor || loadingOlder) return;
+    const selection = selected;
 
     setLoadingOlder(true);
     setThreadError("");
@@ -253,6 +284,13 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
 
       if (!response.ok) {
         throw new Error(data.message || "Unable to load older messages.");
+      }
+
+      if (
+        selectedRef.current?.ticketId !== selection.ticketId ||
+        selectedRef.current?.type !== selection.type
+      ) {
+        return;
       }
 
       setMessages((current) => [...(data.messages || []), ...current]);
