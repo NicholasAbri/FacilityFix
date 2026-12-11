@@ -53,10 +53,17 @@ app.get("/health", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
+// Keep the database name environment-specific. Local development can set
+// MONGODB_DB=facilityfix_local_development without changing the connection URI.
+// When MONGODB_DB is absent, the driver's existing default is preserved.
+const mongoOptions = process.env.MONGODB_DB
+  ? { dbName: process.env.MONGODB_DB }
+  : {};
+
 mongoose
-  .connect(process.env.MONGODB_URI)
+  .connect(process.env.MONGODB_URI, mongoOptions)
   .then(() => {
-    console.log("MongoDB connected successfully!");
+    console.log(`MongoDB connected successfully to database: ${mongoose.connection.name}`);
 
     app.listen(PORT, () => {
       console.log(`FacilityFix server running on port ${PORT}`);
