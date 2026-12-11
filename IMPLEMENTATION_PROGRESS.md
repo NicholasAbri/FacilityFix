@@ -269,7 +269,7 @@ Implemented on `facilityfix-development`; local frontend build and end-to-end ch
 - This does not change the server's token-version revocation behavior. Local browser testing is still required.
 
 
-## Phase 5 implementation update — Settings and appearance
+## Settings and appearance implementation update
 
 Implemented on `facilityfix-development`.
 
@@ -526,7 +526,7 @@ No real account data was modified by the build or automated tests. Do not change
 - Added server-side participant checks for all conversation list, read, send and mark-read operations.
 - Manager can access both conversation types; Reporter can access only the shared thread on their own tickets; Repairer can access a ticket's threads only while currently assigned to it.
 - Internal discussion is unavailable to Reporter accounts. The server rejects internal messages when a ticket has no current Repairer assignment.
-- Assignment changes revoke the prior Repairer's access through live relationship checks, retain existing messages, and clear outstanding unread message alerts for the former assignee. The new assigned Repairer can read retained history.
+- Assignment changes revoke the prior Repairer's access through live relationship checks, retain existing messages, and mark the former assignee's message alerts as read while removing their stale conversation links. The new assigned Repairer can read retained history. The open thread is re-authorized periodically and clears locally after access is revoked.
 - Added message sender/role snapshots, timestamps, 4,000-character message validation, cursor-based older-message pagination, and per-user conversation read state.
 - Added generic message notifications to other current participants. Notification content does not include the private message body.
 - Split the Inbox into Messages and Notifications while preserving the previous notification filters, mark-read actions and Manager announcements.
