@@ -43,6 +43,144 @@ function statusColors(status) {
   return styles[status] || { background: "#f1f5f9", color: "#475569" };
 }
 
+
+function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilityError, onReviewed }) {
+  const [floorId, setFloorId] = useState("");
+  const [spaceTypeId, setSpaceTypeId] = useState("");
+  const [spaceName, setSpaceName] = useState(
+    (ticket.locationSnapshot?.description || "").slice(0, 120),
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const activeFloors = (facility?.floors || []).filter((floor) => floor.status === "active");
+  const activeSpaceTypes = (facility?.spaceTypes || []).filter((type) => type.status === "active");
+
+  useEffect(() => {
+    if (!floorId && activeFloors.length) setFloorId(activeFloors[0].id);
+  }, [facility, floorId]);
+
+  useEffect(() => {
+    if (!spaceTypeId && activeSpaceTypes.length) setSpaceTypeId(activeSpaceTypes[0].id);
+  }, [facility, spaceTypeId]);
+
+  async function submitReview(action) {
+    setSaving(true);
+    setError("");
+
+    try {
+      const body = action === "add_to_catalogue"
+        ? { action, floorId, spaceTypeId, spaceName }
+        : { action };
+
+      const response = await fetch(`${API_URL}/${ticket._id}/location-review`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+
+      if (response.status === 401) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not complete the location review.");
+      }
+
+      await onReviewed(data.message || "Location review completed.");
+    } catch (reviewError) {
+      setError(reviewError.message || "Could not complete the location review.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="ticket-location-review" aria-label="Review unlisted location">
+      <div>
+        <strong>Location review required</strong>
+        <p>{ticket.locationSnapshot?.description || ticket.location}</p>
+        <small>This review is separate from the ticket status. Assignment and repair can continue.</small>
+      </div>
+
+      {facilityLoading ? (
+        <p className="facility-location-message">Loading facility locations...</p>
+      ) : facilityError ? (
+        <p className="error-message" role="alert">{facilityError}</p>
+      ) : (
+        <details className="ticket-location-review-add">
+          <summary>Add this location to the facility catalogue</summary>
+          {activeFloors.length && activeSpaceTypes.length ? (
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              submitReview("add_to_catalogue");
+            }}>
+              <label htmlFor={`review-floor-${ticket._id}`}>Floor / level</label>
+              <select
+                id={`review-floor-${ticket._id}`}
+                value={floorId}
+                onChange={(event) => setFloorId(event.target.value)}
+                disabled={saving}
+                required
+              >
+                {activeFloors.map((floor) => (
+                  <option key={floor.id} value={floor.id}>{floor.name}</option>
+                ))}
+              </select>
+
+              <label htmlFor={`review-type-${ticket._id}`}>Space type</label>
+              <select
+                id={`review-type-${ticket._id}`}
+                value={spaceTypeId}
+                onChange={(event) => setSpaceTypeId(event.target.value)}
+                disabled={saving}
+                required
+              >
+                {activeSpaceTypes.map((type) => (
+                  <option key={type.id} value={type.id}>{type.name}</option>
+                ))}
+              </select>
+
+              <label htmlFor={`review-name-${ticket._id}`}>Catalogue space name</label>
+              <input
+                id={`review-name-${ticket._id}`}
+                value={spaceName}
+                onChange={(event) => setSpaceName(event.target.value)}
+                maxLength={120}
+                required
+                disabled={saving}
+              />
+
+              <button type="submit" disabled={saving || !floorId || !spaceTypeId}>
+                {saving ? "Adding..." : "Add to catalogue and complete review"}
+              </button>
+            </form>
+          ) : (
+            <p className="facility-location-message">Add an active floor and space type before adding this location to the catalogue.</p>
+          )}
+        </details>
+      )}
+
+      <div className="ticket-location-review-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => submitReview("mark_reviewed")}
+          disabled={saving}
+        >
+          {saving ? "Saving..." : "Mark reviewed without adding"}
+        </button>
+      </div>
+
+      {error && <p className="error-message" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const cacheKey = title === "All Maintenance Tickets" ? "tickets:manager" : "tickets:reporter";
   const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
@@ -67,8 +205,45 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const [previewImage, setPreviewImage] = useState(null);
   const [updatingTicketId, setUpdatingTicketId] = useState(null);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [facility, setFacility] = useState(null);
+  const [facilityLoading, setFacilityLoading] = useState(false);
+  const [facilityError, setFacilityError] = useState("");
 
   const isManagerView = title === "All Maintenance Tickets";
+
+  useEffect(() => {
+    if (!isManagerView) return undefined;
+
+    const controller = new AbortController();
+
+    async function loadFacilityCatalogue() {
+      setFacilityLoading(true);
+      setFacilityError("");
+
+      try {
+        const response = await fetch(`${API_URLS.facility}?includeArchived=true`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Could not load facility locations.");
+        }
+
+        setFacility(data.facility || null);
+      } catch (loadError) {
+        if (loadError.name !== "AbortError") {
+          setFacilityError(loadError.message || "Could not load facility locations.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setFacilityLoading(false);
+      }
+    }
+
+    loadFacilityCatalogue();
+    return () => controller.abort();
+  }, [token, isManagerView]);
 
   const loadTickets = useCallback(
     async ({ showLoading = true, force = false } = {}) => {
@@ -147,6 +322,12 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       window.removeEventListener("focus", refreshIfVisible);
     };
   }, [loadTickets]);
+
+  async function handleLocationReviewed(message) {
+    setSuccess(message);
+    invalidateSessionCache(token, cacheKey);
+    await loadTickets({ showLoading: false, force: true });
+  }
 
   // Open the selected ticket photo.
   function handleOpenImage(ticket) {
@@ -527,6 +708,21 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                     </div>
 
                     <h3>{ticket.location}</h3>
+
+                    {ticket.locationType === "unlisted" && ticket.locationReviewStatus === "completed" && (
+                      <p className="ticket-location-reviewed">Location review completed</p>
+                    )}
+
+                    {isManagerView && ticket.locationType === "unlisted" && ticket.locationReviewStatus === "pending" && (
+                      <LocationReviewPanel
+                        token={token}
+                        ticket={ticket}
+                        facility={facility}
+                        facilityLoading={facilityLoading}
+                        facilityError={facilityError}
+                        onReviewed={handleLocationReviewed}
+                      />
+                    )}
 
                     <p>{ticket.description}</p>
 
