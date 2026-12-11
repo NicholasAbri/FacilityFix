@@ -383,3 +383,37 @@ The shared Settings page now includes account details, security shortcuts, accou
 - Settings links to existing Profile and workspace pages; Manager administration screens are not reimplemented inside Settings.
 
 Local test execution, frontend build and Manager/Reporter/Repairer responsive visual review remain required before Phase 6 can be marked verified.
+
+
+## Additional design discussion — Inbox messaging and ticket profiles (11 December 2026)
+
+This section records the current product discussion. Items marked **recommended / not yet final** are design proposals, not implementation instructions.
+
+### Inbox and communication
+
+- The existing Inbox is an in-app notification centre for system notifications and Manager announcements. It currently supports All, Unread, System and Announcements filters, marking messages read, and loading older messages.
+- The proposed Inbox structure is to separate **Messages** from **Notifications**. Notifications retain system updates and Manager announcements; Messages becomes the place for ticket conversations.
+- Recommended messaging model: conversations are attached to individual tickets, rather than creating unrestricted person-to-person chat.
+- Recommended shared conversation participants: the Reporter who submitted the ticket, the Manager, and the Repairer currently assigned to it. This allows all authorised participants to see relevant ticket communication.
+- Recommended staff-only internal notes: a separate conversation/notes area visible only to the Manager and assigned Repairer, for internal coordination that should not be visible to the Reporter.
+- Access must be enforced by the backend against the ticket and current authorised participants. Reassignment must update access without deleting historical messages. New messages should create unread Inbox indicators/notifications for relevant participants.
+- The precise messaging rules, participant permissions, retention behaviour, attachments, read receipts, and whether the shared conversation and internal notes are both included in the first release remain **open design decisions**.
+- An Inbox section is proposed for Settings. Possible preferences include default Inbox tab/view, notification categories, and read behaviour. The exact controls and which notifications are mandatory remain **open design decisions**. Critical account/security notices should not be hidden by preference settings.
+
+### View Profile from tickets
+
+- Add a **View Profile** action on ticket cards and ticket detail pages.
+- Make the feature available consistently across the Manager, Reporter and Repairer workspaces, on desktop and mobile.
+- The intended profile context is the people associated with that ticket, with role-based visibility rather than unrestricted access to every account.
+- Recommended presentation: open a profile preview/modal so the user can inspect the person's details without losing their place in the ticket.
+- The current minimum profile identity fields are full name, email and role. Additional fields such as profile photo and username have been proposed but are not yet confirmed as part of the ticket profile preview.
+- Email visibility must follow role-based privacy rules. Users must not gain access to private account information merely because a View Profile link exists.
+
+### Repairer role clarification
+
+- The Repairer is responsible for carrying out the maintenance work assigned by the Manager.
+- The Repairer reviews the ticket description, location, urgency and photos; performs the repair; communicates relevant progress; and updates the job status to **In Progress** and then **Work Completed**.
+- The Manager retains responsibility for the final **Resolved** status.
+- A Repairer specialisation field (for example, plumbing or electrical work) was suggested as a possible future profile enhancement; it is not yet an agreed requirement.
+
+**Implementation status:** These are product-design notes only. No messaging system, Inbox preferences, or View Profile ticket actions are claimed as implemented by this discussion.
