@@ -447,3 +447,42 @@ The user pulled the Phase 9 security changes and confirmed the following checks 
 - `node --check server/scripts/createManager.js`: passed.
 
 These results verify the automated tests and JavaScript syntax only. End-to-end account revocation/reactivation and real file-upload checks remain pending and must be performed only in an isolated development database/environment. No production account, ticket, file or deployment was changed.
+
+## Blueprint Phase 6 — Settings completion update
+
+The Settings implementation has been expanded on `facilityfix-development`. Local frontend build and role-by-role visual verification are pending.
+
+### Settings now includes
+
+- **Account:** displays the signed-in user's active name, email, role and account status, with a shortcut to My Profile for personal details and the verified email-change workflow.
+- **Security:** provides a direct sign-out action using the existing server-enforced logout/session revocation.
+- **Appearance:** Light, Dark and System choices are saved to the signed-in User account, not just browser local storage. The selected value is returned by login and `/api/auth/me`, so it is restored on another browser/device and applied when the user signs in.
+- **Role-specific default start page:**
+  - Manager: Overview, New Tickets or All Tickets.
+  - Reporter: Overview, Report an Issue or My Tickets.
+  - Repairer: Overview, Assigned Jobs or Work History.
+- **Workspace shortcuts:** quick links to common screens for the signed-in role. These link to the existing pages and do not duplicate Manager administration workflows.
+- Preference saves show success/error feedback and update the current client session without overwriting other saved preferences.
+
+### Backend changes
+
+- Added `User.preferences.appearance` and `User.preferences.defaultWorkspace`.
+- Added authenticated `PATCH /api/profile/preferences` with strict field validation.
+- Server checks that the selected default page belongs to the signed-in user's role.
+- Login, current-user, and profile responses include saved preferences.
+- The workspace root and role-specific root routes honour the saved default start page.
+- Added six model tests for default preference values, accepted appearance/start-page values and rejected unsupported values.
+- No new dependency or email-provider configuration is required for Settings.
+
+### Local verification required before sign-off
+
+1. Pull `facilityfix-development`.
+2. Run `npm --prefix server test` (the existing 13 tests plus 6 new User preference tests; expected total: 19).
+3. Run `npm --prefix client run build`.
+4. Run `node --check server/models/User.js`, `node --check server/routes/profile.js` and `node --check server/routes/auth.js`.
+5. Sign in separately as Manager, Reporter and Repairer. Confirm each role sees only its own default start-page options.
+6. Change appearance and default start page, refresh, sign out/in, and verify preferences persist. Cross-device sync can be verified by signing in on another browser/device.
+7. Review the Settings layout in Light, Dark and System modes on desktop and mobile; confirm account details, buttons, select control and workspace shortcuts remain readable and usable.
+8. Confirm the Settings Sign out action logs out successfully for each role.
+
+Do not mutate genuine account preferences until the user chooses to test them. For role-specific saved-preference verification, use the user's ordinary preference choices only if they explicitly want to test on their real account; otherwise wait for a properly isolated test environment. No deployment or production data was changed.
