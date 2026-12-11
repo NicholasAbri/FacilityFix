@@ -122,6 +122,7 @@ async function buildReport(req) {
 
   return {
     category: filters.category,
+    generatedAt: new Date(),
     filters: {
       from: req.query.from || "",
       to: req.query.to || "",
