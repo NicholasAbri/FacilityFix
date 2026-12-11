@@ -368,6 +368,7 @@ router.post("/register", async (req, res) => {
         profilePhotoUrl: user.profilePhotoUrl || "",
         preferences: {
           appearance: user.preferences?.appearance || "system",
+          defaultWorkspace: user.preferences?.defaultWorkspace || "",
         },
       },
     });
@@ -479,6 +480,7 @@ router.post("/login", async (req, res) => {
         profilePhotoUrl: user.profilePhotoUrl || "",
         preferences: {
           appearance: user.preferences?.appearance || "system",
+          defaultWorkspace: user.preferences?.defaultWorkspace || "",
         },
       },
     });
@@ -530,6 +532,7 @@ router.get("/me", requireAuth, (req, res) => {
       profilePhotoUrl: req.user.profilePhotoUrl || "",
       preferences: {
         appearance: req.user.preferences?.appearance || "system",
+        defaultWorkspace: req.user.preferences?.defaultWorkspace || "",
       },
     },
   });
