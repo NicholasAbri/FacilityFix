@@ -178,6 +178,35 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     if (selected) loadThread(selected);
   }, [selected, loadThread]);
 
+  const clearRevokedConversation = useCallback((selection, status) => {
+    if (
+      ![401, 403, 404].includes(status) ||
+      selectedRef.current?.ticketId !== selection.ticketId ||
+      selectedRef.current?.type !== selection.type
+    ) {
+      return false;
+    }
+
+    threadRequestVersionRef.current += 1;
+    hasLoadedOlderMessagesRef.current = false;
+    setTicket(null);
+    setMessages([]);
+    setHasOlderMessages(false);
+    setNextMessageCursor(null);
+    setSelected(null);
+    setThreadError("");
+
+    if (status === 401) {
+      setConversations([]);
+      setError("Your session has expired. Sign in again to continue.");
+    } else {
+      loadConversations();
+    }
+
+    navigate("/inbox?view=messages", { replace: true });
+    return true;
+  }, [loadConversations, navigate]);
+
   const refreshOpenThread = useCallback(async (selection) => {
     if (!selection?.ticketId || !selection?.type || document.hidden) return;
 
@@ -240,7 +269,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     } catch {
       // Preserve the open thread if a background refresh is temporarily unavailable.
     }
-  }, [token, navigate, loadConversations]);
+  }, [token, navigate, loadConversations, clearRevokedConversation]);
 
   const latestMessageId = messages[messages.length - 1]?.id;
 
@@ -285,35 +314,6 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     setLoadingThread(false);
     setThreadError("");
     navigate("/inbox?view=messages", { replace: true });
-  }
-
-  function clearRevokedConversation(selection, status) {
-    if (
-      ![401, 403, 404].includes(status) ||
-      selectedRef.current?.ticketId !== selection.ticketId ||
-      selectedRef.current?.type !== selection.type
-    ) {
-      return false;
-    }
-
-    threadRequestVersionRef.current += 1;
-    hasLoadedOlderMessagesRef.current = false;
-    setTicket(null);
-    setMessages([]);
-    setHasOlderMessages(false);
-    setNextMessageCursor(null);
-    setSelected(null);
-    setThreadError("");
-
-    if (status === 401) {
-      setConversations([]);
-      setError("Your session has expired. Sign in again to continue.");
-    } else {
-      loadConversations();
-    }
-
-    navigate("/inbox?view=messages", { replace: true });
-    return true;
   }
 
   async function loadOlderMessages() {
