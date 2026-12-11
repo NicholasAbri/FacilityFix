@@ -358,22 +358,68 @@ router.get("/", async (req, res) => {
 
 router.patch("/preferences", async (req, res) => {
   try {
-    const appearance = req.body?.appearance;
+    const body = req.body || {};
+    const allowedFields = ["appearance", "defaultWorkspace"];
+    const submittedFields = Object.keys(body);
 
-    if (!["light", "dark", "system"].includes(appearance)) {
+    if (
+      submittedFields.length === 0 ||
+      submittedFields.some((field) => !allowedFields.includes(field))
+    ) {
       return res.status(400).json({
-        message: "Choose Light, Dark or System appearance.",
+        message: "Choose a supported account preference to update.",
       });
     }
 
+    const updates = {};
+
+    if (Object.prototype.hasOwnProperty.call(body, "appearance")) {
+      if (!["light", "dark", "system"].includes(body.appearance)) {
+        return res.status(400).json({
+          message: "Choose Light, Dark or System appearance.",
+        });
+      }
+
+      updates.appearance = body.appearance;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, "defaultWorkspace")) {
+      const workspacesByRole = {
+        manager: [
+          "manager-overview",
+          "manager-new-tickets",
+          "manager-all-tickets",
+        ],
+        reporter: [
+          "reporter-overview",
+          "reporter-new-ticket",
+          "reporter-my-tickets",
+        ],
+        repairer: [
+          "repairer-overview",
+          "repairer-assigned-jobs",
+          "repairer-work-history",
+        ],
+      };
+
+      if (!workspacesByRole[req.user.role]?.includes(body.defaultWorkspace)) {
+        return res.status(400).json({
+          message: "Choose a start page available in your workspace.",
+        });
+      }
+
+      updates.defaultWorkspace = body.defaultWorkspace;
+    }
+
     req.user.preferences = req.user.preferences || {};
-    req.user.preferences.appearance = appearance;
+    Object.assign(req.user.preferences, updates);
     await req.user.save();
 
     return res.json({
-      message: "Your appearance preference has been saved to your account.",
+      message: "Your account preferences have been saved.",
       preferences: {
-        appearance: req.user.preferences.appearance,
+        appearance: req.user.preferences.appearance || "system",
+        defaultWorkspace: req.user.preferences.defaultWorkspace || "",
       },
     });
   } catch (error) {
