@@ -9,6 +9,7 @@ const {
   buildTrends,
   createCsv,
   parseReportFilters,
+  rowsForCsv,
   serializeTicket,
   ticketIdsForRepairerConditions,
 } = require("./reports");
@@ -178,7 +179,26 @@ test("CSV export quotes cells and neutralizes spreadsheet formulas", () => {
     }],
   });
 
+  assert.match(csv, /"Report","ticket-history"/);
+  assert.match(csv, /"From","All available dates"/);
   assert.match(csv, /'=HYPERLINK/);
   assert.match(csv, /""Quoted""/);
+});
+
+test("maintenance trend CSV includes monthly, status and urgency breakdowns", () => {
+  const rows = rowsForCsv({
+    category: "maintenance-trends",
+    data: {
+      monthly: [{ month: "2026-01", count: 3 }],
+      byStatus: [{ status: "Resolved", count: 2 }],
+      byUrgency: [{ urgency: "Urgent", count: 1 }],
+    },
+  });
+
+  assert.deepEqual(rows, [
+    { section: "Monthly submissions", periodOrValue: "2026-01", tickets: 3 },
+    { section: "Current status", periodOrValue: "Resolved", tickets: 2 },
+    { section: "Urgency", periodOrValue: "Urgent", tickets: 1 },
+  ]);
 });
 
