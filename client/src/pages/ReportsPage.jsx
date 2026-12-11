@@ -252,7 +252,7 @@ function ReportsPage({ token, user }) {
             Urgency
             <select value={filters.urgency} onChange={(event) => updateFilter("urgency", event.target.value)}>
               <option value="">All urgency levels</option>
-              {["Not urgent", "Needs attention soon", "Urgent"].map((value) => <option key={value}>{value}</option>)}
+              {["Not urgent", "Needs attention soon", "Urgent", "Routine", "Urgent or safety concern"].map((value) => <option key={value}>{value}</option>)}
             </select>
           </label>
           <label>
