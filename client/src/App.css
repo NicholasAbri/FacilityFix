@@ -6170,10 +6170,17 @@ footer {
   display: flex;
   min-width: 0;
   max-height: 680px;
+  min-height: 0;
   flex-direction: column;
   gap: 7px;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 5px;
+}
+
+.message-conversation-item {
+  flex: 0 0 auto;
 }
 
 .message-conversation-item {
