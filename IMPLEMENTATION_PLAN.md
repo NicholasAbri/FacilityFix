@@ -552,3 +552,18 @@ The developer approved allowing a Reporter to submit a ticket when the affected 
 - Existing ticket location history must remain unchanged if the Manager later adds or renames a matching registered location.
 
 The exact notification behaviour for unlisted locations and any Manager review queue remain to be designed.
+
+
+### Confirmed review workflow for unlisted ticket locations (11 December 2026)
+
+The developer confirmed the following behaviour:
+
+- When a Reporter submits a ticket with **Location not listed**, FacilityFix creates an in-app notification for the Manager and visibly flags the ticket as needing location review.
+- **Email notification for this event is deferred** until the developer has acquired and verified a sending domain. Do not add a new email dependency/configuration or represent this email as active before domain setup is complete.
+- The Manager can review the unlisted location and either:
+  1. Add the relevant floor/space/category to the official location catalogue; or
+  2. Mark the location review as complete without adding anything, when the description is sufficient or no new registered space is needed.
+- Location review state is separate from ticket workflow status. It must not block submission, assignment, repair progress or resolution.
+- The ticket retains the original Reporter-entered location snapshot regardless of the review outcome.
+
+The exact review-state labels, audit fields and whether the Manager may revise the review outcome later remain implementation details to define.
