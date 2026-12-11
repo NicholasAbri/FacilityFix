@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 
 const validStatuses = ["Submitted", "In Progress", "Work Completed", "Resolved"];
-const validUrgencies = ["Not urgent", "Needs attention soon", "Urgent"];
+const validUrgencies = ["Not urgent", "Needs attention soon", "Urgent", "Routine", "Urgent or safety concern"];
 const validPriorities = ["Low", "Medium", "High"];
 const validCategories = [
   "ticket-history",
@@ -250,7 +250,7 @@ function buildRepairerWorkload(tickets, events) {
     if (!repairer) continue;
     const item = entry(repairer._id || repairer, repairer.name);
     if (item) {
-      item.currentlyAssigned += 1;
+      if (ticket.status !== "Resolved") item.currentlyAssigned += 1;
       item.assignedTicketIds.add(ticket._id.toString());
     }
   }
