@@ -5716,7 +5716,7 @@ footer {
   margin: 14px 0 18px;
   padding: 15px;
   border: 1px solid var(--border-strong);
-  border-left: 4px solid var(--accent);
+  border-left: 4px solid var(--border-strong);
   border-radius: 11px;
   background: var(--surface-soft);
 }
