@@ -71,3 +71,50 @@ test("account default workspace rejects unknown destinations", async () => {
     return true;
   });
 });
+
+
+test("Inbox preferences default to Notifications, enabled categories and automatic reading", () => {
+  const user = makeUser();
+
+  assert.equal(user.preferences.inbox.defaultView, "notifications");
+  assert.equal(user.preferences.inbox.notificationCategories.ticketUpdates, true);
+  assert.equal(user.preferences.inbox.notificationCategories.messages, true);
+  assert.equal(user.preferences.inbox.notificationCategories.profileUpdates, true);
+  assert.equal(user.preferences.inbox.notificationCategories.announcements, true);
+  assert.equal(user.preferences.inbox.notificationCategories.general, true);
+  assert.equal(user.preferences.inbox.markMessagesReadOnOpen, true);
+  assert.equal(user.preferences.inbox.markNotificationsReadOnOpen, true);
+});
+
+test("Inbox preferences accept Messages as the default and user-selected read controls", async () => {
+  const user = makeUser({
+    inbox: {
+      defaultView: "messages",
+      notificationCategories: {
+        messages: false,
+        announcements: false,
+      },
+      markMessagesReadOnOpen: false,
+      markNotificationsReadOnOpen: false,
+    },
+  });
+
+  await assert.doesNotReject(user.validate());
+  assert.equal(user.preferences.inbox.defaultView, "messages");
+  assert.equal(user.preferences.inbox.notificationCategories.messages, false);
+  assert.equal(user.preferences.inbox.notificationCategories.announcements, false);
+  assert.equal(user.preferences.inbox.markMessagesReadOnOpen, false);
+  assert.equal(user.preferences.inbox.markNotificationsReadOnOpen, false);
+});
+
+test("Inbox preferences reject unsupported default views", async () => {
+  const user = makeUser({
+    inbox: {
+      defaultView: "private",
+    },
+  });
+
+  await assert.rejects(user.validate(), (error) =>
+    Boolean(error.errors["preferences.inbox.defaultView"]),
+  );
+});
