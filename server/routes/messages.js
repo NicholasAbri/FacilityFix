@@ -146,7 +146,9 @@ async function buildConversationList(user, requestedType = "all") {
         reporterName: ticket.reporter?.name || "Reporter",
         assignedRepairerName: ticket.assignedRepairer?.name || "",
         lastMessageAt: conversation?.lastMessageAt || null,
-        lastMessagePreview: conversation?.lastMessagePreview || "",
+        lastMessagePreview: type === "internal"
+          ? ""
+          : conversation?.lastMessagePreview || "",
         lastMessageSender: conversation?.lastMessageSender?.toString() || null,
         unread: isConversationUnread(conversation, user._id),
         updatedAt: ticket.updatedAt,
