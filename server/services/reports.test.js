@@ -25,13 +25,12 @@ test("report filters accept the supported category and criteria", () => {
     to: "2026-01-31",
     status: "Resolved",
     urgency: "Urgent",
-    priority: "High",
   });
 
   assert.equal(filters.category, "ticket-history");
   assert.equal(filters.status, "Resolved");
   assert.equal(filters.urgency, "Urgent");
-  assert.equal(filters.priority, "High");
+  assert.equal(filters.priority, undefined);
   assert.equal(filters.createdAt.$gte.toISOString(), "2026-01-01T00:00:00.000Z");
   assert.equal(filters.createdAt.$lte.toISOString(), "2026-01-31T23:59:59.999Z");
 });
@@ -44,6 +43,7 @@ test("report filters reject invalid dates, ranges, categories and statuses", () 
   );
   assert.throws(() => parseReportFilters({ category: "internal-messages" }), /category/i);
   assert.throws(() => parseReportFilters({ status: "Unknown" }), /status/i);
+  assert.throws(() => parseReportFilters({ urgency: "Routine" }), /urgency/i);
 });
 
 test("report filters reject malformed object identifiers", () => {
@@ -58,6 +58,12 @@ test("report query always scopes reporters to their own tickets", () => {
 
   assert.equal(query.reporter.toString(), reporterId.toString());
   assert.equal(query.status, "Resolved");
+});
+
+test("current urgency filters include matching legacy stored values", () => {
+  const filters = parseReportFilters({ urgency: "Not urgent" });
+  const query = buildTicketQuery("manager", new mongoose.Types.ObjectId(), filters);
+  assert.deepEqual(query.urgency.$in, ["Not urgent", "Routine"]);
 });
 
 test("repairer report query returns no tickets when their history scope is empty", () => {
@@ -86,6 +92,10 @@ test("trend reports group ticket creation by month, status and urgency", () => {
   assert.deepEqual(trends.byStatus, [
     { status: "Submitted", count: 1 },
     { status: "Resolved", count: 2 },
+  ]);
+  assert.deepEqual(trends.byUrgency, [
+    { urgency: "Not urgent", count: 1 },
+    { urgency: "Urgent", count: 2 },
   ]);
 });
 
@@ -159,6 +169,8 @@ test("repairer report does not expose another repairer's current assignment", ()
 
   const row = serializeTicket(ticket, "repairer", repairerId, []);
   assert.equal(row.assignedRepairerName, "");
+  assert.equal(row.priority, undefined);
+  assert.equal(row.urgency, "Urgent");
 });
 
 test("CSV export quotes cells and neutralizes spreadsheet formulas", () => {
@@ -169,7 +181,6 @@ test("CSV export quotes cells and neutralizes spreadsheet formulas", () => {
       createdAt: new Date("2026-01-01T00:00:00Z"),
       status: "Submitted",
       urgency: "Urgent",
-      priority: "",
       location: "=HYPERLINK(\"https://example.com\")",
       floor: "",
       spaceType: "",
@@ -189,6 +200,7 @@ test("CSV export quotes cells and neutralizes spreadsheet formulas", () => {
 
   assert.match(csv, /"Report","ticket-history"/);
   assert.match(csv, /"recordedActivity"/);
+  assert.doesNotMatch(csv, /"priority"/);
   assert.match(csv, /assignment_changed/);
   assert.match(csv, /"From","All available dates"/);
   assert.match(csv, /'=HYPERLINK/);
