@@ -417,3 +417,19 @@ This section records the current product discussion. Items marked **recommended 
 - A Repairer specialisation field (for example, plumbing or electrical work) was suggested as a possible future profile enhancement; it is not yet an agreed requirement.
 
 **Implementation status:** These are product-design notes only. No messaging system, Inbox preferences, or View Profile ticket actions are claimed as implemented by this discussion.
+
+
+## Confirmed facility scope — single building (11 December 2026)
+
+The developer confirmed that the initial FacilityFix deployment manages **one physical building**, not a multi-building campus or portfolio. That building contains multiple spaces such as washrooms, rooms and other internal areas.
+
+### Product direction under discussion
+
+- Create one Facility Profile for the building, visible to Manager, Reporter and Repairer.
+- The Manager is the only role permitted to create or edit official facility information and the building's location catalogue. Reporter and Repairer have read-only access.
+- Ticket locations should identify a specific internal space, rather than relying only on unrestricted free text.
+- A proposed location structure is: **Floor/Level → Space type → Specific space/name**. Examples include Second Floor → Washroom → Men's Washroom, or Ground Floor → Room → Room 04.
+- The location catalogue should support the building's actual spaces (for example rooms, washrooms, offices and corridors). The exact fields, categories, floor naming and whether spaces can be added directly during ticket submission remain open decisions.
+- Any location-catalogue design must work consistently for Reporter ticket submission, Manager ticket review/assignment and Repairer assigned-job views.
+
+**Status:** Single-building scope is confirmed. Facility Profile details, location catalogue structure and ticket-form integration remain design decisions; no facility-management code is implied by this note.
