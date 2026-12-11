@@ -105,7 +105,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Preserve the existing authentication/access workflows, ticket lifecycle, profile management, Settings, cache, notification and security improvements; do not rewrite them unnecessarily.
 
 ### Phase 1 — Facility data foundation
-**Status: Starting now.**
+**Status: Backend model implementation complete; 33 server tests passed locally. Live route/database verification remains pending until a separate development database is confirmed.**
 - Create the single-facility domain model.
 - Store facility identity and address, setup state, floors, space categories and spaces.
 - Seed built-in space categories and support Manager-created custom categories.
@@ -118,6 +118,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - This phase establishes the backend foundation; the onboarding and full user interface are Phase 2.
 
 ### Phase 2 — Manager onboarding and Facility Information
+**Status: Initial Manager setup wizard implemented on `facilityfix-development`; local build and browser verification pending. Permanent Facility Information management remains to be implemented.**
 - After initial Manager login, show a resumable first-time setup wizard if no facility exists or setup is incomplete.
 - Collect required facility name and physical address (city/town, region/state and country); optional logo, description, contact email and phone must not block setup.
 - Require at least one floor and at least one registered space before setup can be completed.
@@ -676,3 +677,17 @@ The 28-minute warning and exact warning wording are UX recommendations; the 30-m
 - Added 12 model validation tests. No frontend onboarding, navigation, ticket-location integration or production changes are part of this checkpoint; those belong to later phases.
 
 **Next verification:** pull the branch, run the backend test suite and Node syntax checks, then verify the endpoints with an isolated development database and approved test Manager account. Do not create or modify facility records in production or an unconfirmed database.
+
+## Phase 2 implementation checkpoint — initial Manager setup wizard
+
+The Manager-first-login setup wizard has been implemented on `facilityfix-development`. It uses the existing `/api/facility` endpoints and does not introduce a new backend data model or test-only application feature.
+
+- Manager access to the normal workspace is gated by the Facility setup-status endpoint.
+- An absent or incomplete Facility directs the Manager to the resumable setup wizard.
+- The wizard saves Facility details, floors, categories and spaces through the existing authenticated Manager endpoints.
+- It supports both individual and bulk space creation.
+- Setup completion remains server-validated and requires at least one active floor and one active space.
+- The Facility setup route provides a focused layout with sign-out; the regular workspace sidebar is not shown during setup.
+- Local build, responsive browser review and database-backed behaviour remain to be verified.
+
+The later part of Phase 2 is still required: the permanent Facility Information page for Manager/Reporter/Repairer, Manager editing tools for floors and spaces (including rename/reorder/archive), and facility details management.
