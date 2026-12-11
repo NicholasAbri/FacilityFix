@@ -491,3 +491,26 @@ The developer approved a guided, resumable first-time setup wizard for the initi
 - The Manager can revisit Facility Information later to update permitted facility details and maintain floors/spaces.
 
 This onboarding rule is agreed product scope. Exact required facility fields, validation rules, and the detailed step UI still need design before implementation.
+
+
+### Facility Profile fields — agreed baseline (11 December 2026)
+
+The developer agreed to the proposed Facility Profile structure for the single-building FacilityFix deployment.
+
+**Required during initial setup**
+- Official facility/building name.
+- Physical address/location, structured to capture the relevant locality details: city/town, region/state and country.
+
+**Optional during initial setup; editable later**
+- Facility logo.
+- Brief facility description.
+- Official facility contact email.
+- Main facility contact phone number.
+
+**Visibility and permissions**
+- The Facility Profile is separate from the Manager's personal profile.
+- Manager, Reporter and Repairer can view the same facility information.
+- Manager can edit official facility details.
+- Reporter and Repairer have read-only access.
+
+The facility name and physical location are the minimum required facility identity details. Optional details should not block the Manager from completing first-time setup. Exact address-field validation and display formatting can be determined during implementation design.
