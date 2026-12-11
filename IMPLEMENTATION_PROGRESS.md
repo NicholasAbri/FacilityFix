@@ -559,3 +559,15 @@ The developer confirmed they will securely provision the first Manager account. 
 ### Confirmed first-login facility onboarding rule (11 December 2026)
 
 The developer approved a guided, resumable first-time setup wizard for the initial Manager: facility information → floors → spaces/locations → review. The Manager must register the facility, add at least one floor, and register at least one initial space under a floor before completing setup and accessing the normal dashboard. The Manager is not required to enter every space during onboarding; additional floors and spaces can be added later from Facility Information. Setup progress must be saved so it can be resumed after leaving or closing the browser. Exact mandatory facility fields and validation rules remain to be designed. This is agreed scope; no application code changed.
+
+
+### Facility Profile fields — agreed baseline (11 December 2026)
+
+Agreed Facility Profile baseline for the single-building deployment:
+- Required: official facility name and physical address/location (including city/town, region/state and country).
+- Optional: facility logo, description, official contact email and main contact phone; these can be added later.
+- Facility information is distinct from the Manager's personal profile.
+- All three roles can view it. Only the Manager can edit it; Reporter and Repairer have read-only access.
+- Optional branding/contact information must not block initial onboarding.
+
+This records the approved product structure; no Facility Profile feature has yet been implemented by this decision.
