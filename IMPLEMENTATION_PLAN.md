@@ -173,12 +173,16 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Derive all totals from stored records, not manually maintained numbers.
 
 ### Phase 7 — Settings completion
+
+**Implementation checkpoint:** existing role-aware Settings and preference persistence are in place; Reports has been added to each role's workspace shortcuts. Live verification is still required.
 - Preserve existing account preferences, appearance, role-specific default start page, workspace shortcuts and sign-out.
 - Complete outstanding Manager/Reporter/Repairer visual and interaction verification in desktop and mobile layouts.
 - Preserve the Inbox preferences and notification controls delivered in Phase 5 and complete role-by-role interaction verification.
 - Ensure preference changes are persisted and do not hide mandatory security/account messages.
 
 ### Phase 8 — 30-minute inactivity session security
+
+**First implementation checkpoint:** per-device server sessions, 30-minute backend idle expiry, genuine-activity renewal and the two-minute client warning have been added to `facilityfix-development`. Automated/local verification and multi-device testing are pending.
 - Apply a 30-minute inactivity limit to Manager, Reporter and Repairer.
 - Genuine keyboard, pointer, touch and deliberate scrolling activity resets the idle timer; passive/background polling does not.
 - Warn at the recommended 28-minute point with a Stay signed in action; automatically sign out at 30 minutes.
