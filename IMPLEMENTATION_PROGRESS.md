@@ -792,7 +792,7 @@ Wizard behaviour:
 
 ## Phase 2B — shared Facility Information page
 
-**Implementation added on `facilityfix-development`; latest local build and browser verification pending.**
+**Implementation added on `facilityfix-development`; combined frontend build passed locally. Browser verification pending.**
 
 Files added/updated:
 - Added `client/src/pages/FacilityInformationPage.jsx`.
@@ -810,4 +810,4 @@ Behaviour:
 - Archived catalogue records remain visible to the Manager for reference and are not exposed in the read-only role views.
 - All operations use the existing authenticated `/api/facility` endpoints. No new database collections or endpoints were added.
 
-**Current verification:** the Manager setup wizard passed a local Vite build before this shared page was added. The latest combined frontend changes have not yet been built locally. No live database/API writes, facility records, production settings, or deployment targets were touched.
+**Local build confirmation:** after pulling the combined changes through commit `2fb82b7`, the user ran `npm --prefix client run build`: Vite 8.3.5 transformed 47 modules and completed successfully in 1.77 seconds. Browser interaction checks remain pending. No live database/API writes, facility records, production settings, or deployment targets were touched.
