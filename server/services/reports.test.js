@@ -131,7 +131,7 @@ test("repairer workload counts historical assignments, reassignment and completi
       actor: repairerId,
       actorName: "Repairer One",
       actorRole: "repairer",
-      newValue: { status: "Work Completed" },
+      newValue: "Work Completed",
     },
   ]);
 
