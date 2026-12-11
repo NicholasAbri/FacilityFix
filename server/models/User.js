@@ -62,6 +62,15 @@ const userSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+
+    // Preferences follow the account across browsers and devices.
+    preferences: {
+      appearance: {
+        type: String,
+        enum: ["light", "dark", "system"],
+        default: "system",
+      },
+    },
   },
   {
     timestamps: true,
