@@ -123,7 +123,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     const refresh = () => {
       if (!document.hidden) loadConversations();
     };
-    const interval = setInterval(refresh, 45000);
+    const interval = setInterval(refresh, 15000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
 
@@ -162,7 +162,21 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
         { headers: { Authorization: `Bearer ${token}` } },
       );
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) return;
+
+      if (!response.ok) {
+        if ([403, 404].includes(response.status)) {
+          setTicket(null);
+          setMessages([]);
+          setHasOlderMessages(false);
+          setNextMessageCursor(null);
+          setSelected(null);
+          setThreadError(
+            data.message || "Your access to this conversation has changed.",
+          );
+          navigate("/inbox?view=messages", { replace: true });
+        }
+        return;
+      }
 
       setTicket(data.ticket || null);
       const latestMessages = data.messages || [];
@@ -186,13 +200,13 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     } catch {
       // Preserve the open thread if a background refresh is temporarily unavailable.
     }
-  }, [token]);
+  }, [token, navigate]);
 
   useEffect(() => {
     if (!selected) return undefined;
 
     const refresh = () => refreshOpenThread(selected);
-    const interval = setInterval(refresh, 20000);
+    const interval = setInterval(refresh, 15000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
 
