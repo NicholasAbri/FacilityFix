@@ -365,6 +365,12 @@ router.post("/tickets/:ticketId", async (req, res) => {
       });
     }
 
+    if (type === "internal" && !ticket.assignedRepairer) {
+      return res.status(409).json({
+        message: "An internal discussion requires a currently assigned Repairer.",
+      });
+    }
+
     const conversation = await TicketConversation.findOneAndUpdate(
       { ticket: ticket._id, type },
       {
