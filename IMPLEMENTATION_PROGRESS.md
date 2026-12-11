@@ -2,7 +2,7 @@
 
 ## Current position
 
-**Current active roadmap phase: Phase 2 — Manager onboarding and Facility Information.** The Manager setup wizard and the shared Facility Information page have been added on `facilityfix-development`. The wizard build passed locally before the Facility Information page was added; a fresh build and browser interaction checks for the latest combined changes are pending.
+**Current active roadmap phase: Phase 3 — Ticket location integration.** The Reporter location selector, structured ticket location storage, and Manager unlisted-location review flow have been implemented on `facilityfix-development`. A fresh frontend build and server test run for these changes are pending. Phase 2's combined frontend build passed locally, and the user confirmed that the Manager setup wizard renders in the browser; saving the facility and verifying persisted setup data remain pending.
 
 
 **Phase 1 — demonstration-safe improvements: complete and locally confirmed.**  
@@ -87,10 +87,10 @@ Use a separate test email/account and do not use production data:
 
 ## Next actions
 
-1. Pull `facilityfix-development` locally.
-2. Run `npm --prefix client run build`.
-3. Restart the backend if it does not reload automatically, then test the Pending → Approved and Pending → Rejected flows using test accounts.
-4. Verify repairer manager authorisation, authorised-name/email registration, duplicate registration prevention, revocation, and reactivation using a separate test repairer.
+1. Pull the latest `facilityfix-development` branch.
+2. Run `npm --prefix server test` and `npm --prefix client run build` from the repository root.
+3. Complete the Manager facility setup in the isolated local environment, adding at least one floor and one space.
+4. Verify registered-location ticket submission, the unlisted-location fallback, Manager review (both actions), and Reporter/Repairer/Manager location display. Do not use production data for these write tests.
 
 
 ## User verification update — reporter status
