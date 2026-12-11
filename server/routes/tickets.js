@@ -4,6 +4,8 @@ const mongoose = require("mongoose");
 const Ticket = require("../models/Ticket");
 const Counter = require("../models/Counter");
 const User = require("../models/User");
+const Facility = require("../models/Facility");
+const { SINGLE_FACILITY_KEY } = require("../constants/facility");
 
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
@@ -101,6 +103,144 @@ function uploadPhotoBuffer(buffer) {
   });
 }
 
+
+async function resolveTicketLocation(body) {
+  // Accept the legacy string payload during client rollout. Existing historical
+  // tickets remain readable and older open clients do not lose compatibility.
+  if (!body?.locationType && typeof body?.location === "string" && body.location.trim()) {
+    const legacyLocation = body.location.trim();
+
+    return {
+      ok: true,
+      values: {
+        location: legacyLocation,
+        locationType: "legacy",
+        facilityId: null,
+        floorId: null,
+        spaceTypeId: null,
+        spaceId: null,
+        locationSnapshot: { displayText: legacyLocation, description: legacyLocation },
+        locationReviewStatus: "not_required",
+        locationReviewedAt: null,
+        locationReviewedBy: null,
+      },
+    };
+  }
+
+  const facility = await Facility.findOne({ singletonKey: SINGLE_FACILITY_KEY });
+
+  if (!facility || facility.setupStatus !== "complete") {
+    return {
+      ok: false,
+      status: 409,
+      message: "Facility setup must be completed before maintenance locations can be selected.",
+    };
+  }
+
+  if (body.locationType === "registered") {
+    const { floorId, spaceTypeId, spaceId } = body;
+
+    if (
+      !mongoose.Types.ObjectId.isValid(floorId || "") ||
+      !mongoose.Types.ObjectId.isValid(spaceTypeId || "") ||
+      !mongoose.Types.ObjectId.isValid(spaceId || "")
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        message: "Select a floor, space type and specific space.",
+      };
+    }
+
+    const floor = facility.floors.id(floorId);
+    const spaceType = facility.spaceTypes.id(spaceTypeId);
+    const space = facility.spaces.id(spaceId);
+
+    if (!floor || floor.status !== "active") {
+      return { ok: false, status: 400, message: "The selected floor is no longer available. Refresh and try again." };
+    }
+
+    if (!spaceType || spaceType.status !== "active") {
+      return { ok: false, status: 400, message: "The selected space type is no longer available. Refresh and try again." };
+    }
+
+    if (
+      !space ||
+      space.status !== "active" ||
+      space.floorId.toString() !== floor._id.toString() ||
+      space.spaceTypeId.toString() !== spaceType._id.toString()
+    ) {
+      return { ok: false, status: 400, message: "The selected space does not belong to that floor and space type. Refresh and select it again." };
+    }
+
+    const displayText = [floor.name, spaceType.name, space.name].join(" · ");
+
+    return {
+      ok: true,
+      values: {
+        location: displayText,
+        locationType: "registered",
+        facilityId: facility._id,
+        floorId: floor._id,
+        spaceTypeId: spaceType._id,
+        spaceId: space._id,
+        locationSnapshot: {
+          facilityName: facility.name,
+          floorName: floor.name,
+          spaceTypeName: spaceType.name,
+          spaceName: space.name,
+          displayText,
+        },
+        locationReviewStatus: "not_required",
+        locationReviewedAt: null,
+        locationReviewedBy: null,
+      },
+    };
+  }
+
+  if (body.locationType === "unlisted") {
+    const description = typeof body.unlistedLocationDescription === "string"
+      ? body.unlistedLocationDescription.trim().replace(/\s+/g, " ")
+      : "";
+
+    if (!description) {
+      return { ok: false, status: 400, message: "Describe the location that is not listed." };
+    }
+
+    if (description.length > 500) {
+      return { ok: false, status: 400, message: "The unlisted location description cannot exceed 500 characters." };
+    }
+
+    const displayText = "Location not listed: " + description;
+
+    return {
+      ok: true,
+      values: {
+        location: displayText,
+        locationType: "unlisted",
+        facilityId: facility._id,
+        floorId: null,
+        spaceTypeId: null,
+        spaceId: null,
+        locationSnapshot: {
+          facilityName: facility.name,
+          description,
+          displayText,
+        },
+        locationReviewStatus: "pending",
+        locationReviewedAt: null,
+        locationReviewedBy: null,
+      },
+    };
+  }
+
+  return {
+    ok: false,
+    status: 400,
+    message: "Choose a registered location or select Location not listed.",
+  };
+}
+
 // ========================================
 // REPORTER: CREATE TICKET
 // ========================================
@@ -114,7 +254,7 @@ router.post(
     let uploadedPhotoPublicId = null;
 
     try {
-      const { location, description, urgency } = req.body;
+      const { description, urgency } = req.body;
 
       const authorization = await ReporterAuthorization.findOne({
         email: req.user.email,
@@ -129,14 +269,18 @@ router.post(
         });
       }
 
+      const locationResult = await resolveTicketLocation(req.body);
+
+      if (!locationResult.ok) {
+        return res.status(locationResult.status).json({ message: locationResult.message });
+      }
+
       if (
-        typeof location !== "string" ||
-        !location.trim() ||
         typeof description !== "string" ||
         !description.trim()
       ) {
         return res.status(400).json({
-          message: "Location and description are required.",
+          message: "Issue description is required.",
         });
       }
 
@@ -186,7 +330,7 @@ router.post(
 
       const ticket = await Ticket.create({
         ticketNumber,
-        location: location.trim(),
+        ...locationResult.values,
         description: description.trim(),
         urgency,
         photoUrl,
@@ -219,8 +363,12 @@ router.post(
         }),
         notifyManagers({
           category: "ticket",
-          title: `New maintenance ticket: ${ticket.ticketNumber}`,
-          message: `A new maintenance ticket was submitted for ${ticket.location}. Review it in All Tickets.`,
+          title: ticket.locationReviewStatus === "pending"
+            ? `Location review needed: ${ticket.ticketNumber}`
+            : `New maintenance ticket: ${ticket.ticketNumber}`,
+          message: ticket.locationReviewStatus === "pending"
+            ? `A Reporter submitted an unlisted location: ${ticket.location}. Review the location in All Tickets. The ticket can proceed through its normal workflow.`
+            : `A new maintenance ticket was submitted for ${ticket.location}. Review it in All Tickets.`,
           targetPath: "/manager/tickets",
           relatedTicket: ticket._id,
         }),
@@ -305,16 +453,16 @@ router.patch("/:id", requireAuth, requireRole("reporter"), async (req, res) => {
       });
     }
 
-    const { location, description, urgency } = req.body;
+    const { description, urgency } = req.body;
+    const locationResult = await resolveTicketLocation(req.body);
 
-    if (
-      typeof location !== "string" ||
-      !location.trim() ||
-      typeof description !== "string" ||
-      !description.trim()
-    ) {
+    if (!locationResult.ok) {
+      return res.status(locationResult.status).json({ message: locationResult.message });
+    }
+
+    if (typeof description !== "string" || !description.trim()) {
       return res.status(400).json({
-        message: "Location and description are required.",
+        message: "Issue description is required.",
       });
     }
 
@@ -324,7 +472,7 @@ router.patch("/:id", requireAuth, requireRole("reporter"), async (req, res) => {
       });
     }
 
-    ticket.location = location.trim();
+    Object.assign(ticket, locationResult.values);
     ticket.description = description.trim();
     ticket.urgency = urgency;
 
