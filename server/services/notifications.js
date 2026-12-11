@@ -18,7 +18,7 @@ async function createNotifications(userIds, notification) {
   let eligibleIds = uniqueIds;
 
   // Critical access and email notices bypass optional notification settings.
-  if (!["access", "email"].includes(category)) {
+  if (!["access", "email", "security"].includes(category)) {
     const users = await User.find({ _id: { $in: uniqueIds } })
       .select("preferences.inbox.notificationCategories")
       .lean();
