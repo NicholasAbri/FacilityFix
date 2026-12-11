@@ -951,3 +951,41 @@ The GitHub implementation has not yet been run locally. After pulling the latest
 6. Confirm each successful mutation creates exactly one appropriate event and rejected/unchanged operations do not create events.
 
 No historical backfill has been performed. Existing tickets will not have earlier lifecycle events unless a separate, explicitly designed migration/backfill is approved. Reports must distinguish unavailable pre-implementation history from recorded event history. No production data, production configuration, deployment or `main` branch was changed.
+
+
+## Phase 6 — Reports API, workspace and exports
+
+**Implementation added to `facilityfix-development`; local verification and browser checks are pending.**
+
+### Backend changes
+- Added `server/services/reports.js` for validated report filters, role-aware ticket scoping, ticket history serialization, monthly trends, location breakdowns, repairer workload aggregation and CSV output.
+- Added `server/routes/reports.js` with authenticated `GET /api/reports` and `GET /api/reports/export.csv`.
+- Mounted the Reports router in `server/server.js`.
+- Manager can generate facility-wide reports and filter by registered Reporter or Repairer. Reporter report access is scoped to their own tickets. Repairer report access is scoped to tickets they currently hold or that appear in their own persisted historical assignment events.
+- Filters cover created-date range, status, urgency (including values retained by the Ticket model), priority, floor, space, Reporter and Repairer within the role permissions.
+- Exports use the same filtered, role-scoped data as the report view. CSV cells beginning with spreadsheet formula characters are neutralized.
+- Each report request returns at most 5,000 matching ticket records and includes total/returned/truncated metadata.
+
+### Frontend changes
+- Added `client/src/pages/ReportsPage.jsx`.
+- Added the `/reports` route and Reports navigation link for all three roles.
+- Manager report categories: Ticket history, Maintenance trends, Repairer workload and Location reports.
+- Reporter and Repairer receive their own ticket-history view.
+- Added report filters, activity history, CSV export and browser Print / Save PDF support.
+- Added responsive report layout and print-specific styling to `client/src/App.css`.
+- Manager Reporter-list API now includes the registered user ID so individual Reporter report filtering uses the same ID stored on tickets.
+
+### Historical event coverage
+- Added the `ticket_edited` event type.
+- Reporter edits to eligible unassigned Submitted tickets now save previous/new location snapshots, description and urgency in the same transaction as the ticket edit.
+- Existing pre-event tickets are not backfilled. Historical assignment/edit details are available only where corresponding events have been recorded. Existing ticket snapshots remain available for current ticket/location reporting.
+
+### Pending verification
+- Pull the latest development branch and run the full backend suite.
+- Run Node syntax checks for the new report service/route and changed ticket route.
+- Run the frontend production build.
+- Test Manager/Reporter/Repairer report permissions and filters with approved accounts in the isolated development database.
+- Verify CSV rows, CSV formula-safety, print-to-PDF output, and responsive rendering.
+- Confirm reports with more than 5,000 matching tickets clearly show the truncation notice and can be narrowed with filters.
+
+No production deployment, production data mutation, or `main` branch change was performed.
