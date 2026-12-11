@@ -2,7 +2,7 @@
 
 ## Current position
 
-**Current active roadmap phase: Phase 2 — Manager onboarding and Facility Information.** The initial Manager setup wizard has been added on `facilityfix-development`; its local build and browser interaction checks are pending. Facility Information management for all roles remains a later Phase 2 checkpoint.
+**Current active roadmap phase: Phase 2 — Manager onboarding and Facility Information.** The Manager setup wizard and the shared Facility Information page have been added on `facilityfix-development`. The wizard build passed locally before the Facility Information page was added; a fresh build and browser interaction checks for the latest combined changes are pending.
 
 
 **Phase 1 — demonstration-safe improvements: complete and locally confirmed.**  
@@ -789,3 +789,25 @@ Wizard behaviour:
 - No database credentials, environment variables, Manager accounts, Facility records, production settings or deployment targets were changed by this implementation.
 
 **Current verification required:** pull the latest development branch and run `npm --prefix client run build`. If the build passes, test the wizard only after a verified development database is available. Until then, do not enter real Facility details into an environment that may use production data.
+
+## Phase 2B — shared Facility Information page
+
+**Implementation added on `facilityfix-development`; latest local build and browser verification pending.**
+
+Files added/updated:
+- Added `client/src/pages/FacilityInformationPage.jsx`.
+- Updated `client/src/App.jsx` with a shared `/facility` route and navigation entry for Manager, Reporter and Repairer.
+- Updated `client/src/App.jsx` page title mapping for Facility Information.
+- Updated `client/src/App.css` with responsive styles using the existing theme variables.
+
+Behaviour:
+- All three roles can view the saved Facility Profile and active floors, space types and spaces.
+- Reporter and Repairer views are read-only.
+- The Manager can update official Facility Profile details (name, physical address, city, region, country, description, contact email and phone).
+- The Manager can add, rename, reorder and archive floors. Floor archival is disabled while active spaces remain and when it would leave a completed facility without an active floor.
+- The Manager can add custom space categories, rename/archive custom categories, and see predefined categories as protected.
+- The Manager can add one space or bulk-add up to 100 spaces, edit/move spaces, and archive spaces. UI safeguards mirror the backend's minimum active space/category constraints.
+- Archived catalogue records remain visible to the Manager for reference and are not exposed in the read-only role views.
+- All operations use the existing authenticated `/api/facility` endpoints. No new database collections or endpoints were added.
+
+**Current verification:** the Manager setup wizard passed a local Vite build before this shared page was added. The latest combined frontend changes have not yet been built locally. No live database/API writes, facility records, production settings, or deployment targets were touched.
