@@ -36,3 +36,38 @@ test("account appearance preference rejects unsupported values", async () => {
     return true;
   });
 });
+test("new accounts have no role-specific start page override by default", () => {
+  const user = makeUser();
+
+  assert.equal(user.preferences.defaultWorkspace, "");
+});
+
+test("account default workspace accepts the supported role destinations", async () => {
+  const destinations = [
+    "manager-overview",
+    "manager-new-tickets",
+    "manager-all-tickets",
+    "reporter-overview",
+    "reporter-new-ticket",
+    "reporter-my-tickets",
+    "repairer-overview",
+    "repairer-assigned-jobs",
+    "repairer-work-history",
+  ];
+
+  for (const defaultWorkspace of destinations) {
+    const user = makeUser({ defaultWorkspace });
+    await assert.doesNotReject(user.validate());
+    assert.equal(user.preferences.defaultWorkspace, defaultWorkspace);
+  }
+});
+
+test("account default workspace rejects unknown destinations", async () => {
+  const user = makeUser({ defaultWorkspace: "manager-secret-admin-page" });
+
+  await assert.rejects(user.validate(), (error) => {
+    assert.equal(error.name, "ValidationError");
+    assert.ok(error.errors["preferences.defaultWorkspace"]);
+    return true;
+  });
+});
