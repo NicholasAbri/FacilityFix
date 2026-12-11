@@ -474,7 +474,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
                 {item.status}
               </span>
               <span className="message-conversation-preview">
-                {item.lastMessagePreview || "Start a conversation"}
+                {item.lastMessagePreview || (item.hasMessages ? "Open conversation" : "Start a conversation")}
               </span>
               {item.lastMessageAt && (
                 <time dateTime={item.lastMessageAt}>{formatMessageDate(item.lastMessageAt)}</time>
