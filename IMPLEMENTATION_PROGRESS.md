@@ -989,3 +989,44 @@ No historical backfill has been performed. Existing tickets will not have earlie
 - Confirm reports with more than 5,000 matching tickets clearly show the truncation notice and can be narrowed with filters.
 
 No production deployment, production data mutation, or `main` branch change was performed.
+
+
+## Phase 7 — Settings integration checkpoint
+
+**Existing Settings functionality reviewed; Reports shortcut added for all roles.**
+
+- Confirmed the Settings page already provides account details, link to profile/email management, explicit sign-out, Light/Dark/System appearance, role-specific default start pages, Inbox default view, optional notification categories, automatic/manual read preferences and role-specific workspace shortcuts.
+- Confirmed the backend `PATCH /api/profile/preferences` validates role-specific default workspaces and supported appearance/Inbox values before saving them to the signed-in account.
+- Added a Reports shortcut to Manager, Reporter and Repairer Settings shortcut lists.
+- The Settings implementation and preference persistence still require live interaction checks for all roles and desktop/mobile layouts. No unsupported preference fields or new role permissions were introduced.
+
+## Phase 8 — 30-minute inactivity session security: first implementation
+
+**Server-enforced per-device session architecture and client warning added to `facilityfix-development`; local tests/build and browser verification are pending.**
+
+### Backend
+- Added `server/constants/session.js` with a 30-minute idle duration and two-minute warning threshold.
+- Added `server/models/Session.js` with a unique per-login session ID, owning user, token-version snapshot, last genuine activity, idle expiry and revocation state. Expired session documents have a TTL cleanup index; the API also checks the expiry timestamp directly and does not rely on TTL cleanup timing.
+- Login now creates a separate Session record for the browser/device and includes its session ID (`sid`) in the JWT.
+- Protected APIs validate both the existing account token version and the matching non-revoked, non-expired Session record.
+- Added authenticated `POST /api/auth/session/activity`. It extends only the calling browser/device session by 30 minutes.
+- Background API traffic does not update session activity. Explicit activity reporting is handled by the frontend hook.
+- Explicit account sign-out retains the existing account-wide token-version revocation and marks all of the user's active Session records revoked. Idle expiry is per-session and does not increment the account-wide token version, so an idle browser cannot sign out another active device.
+
+### Frontend
+- Added `client/src/hooks/useIdleSession.js` to report pointer, keyboard, touch and wheel activity to the session activity endpoint, with a small request throttle.
+- The hook tracks the server-confirmed absolute expiry, rechecks it on tab visibility changes and on a one-second elapsed-time check, and shares the latest session deadline between tabs using a session-specific browser-storage key.
+- At two minutes before expiry, the app displays a Stay signed in warning. At 30 minutes without recorded activity, the local session is cleared. Backend validation independently rejects requests after expiry.
+- The warning is styled for desktop and mobile.
+- Login now passes the new session metadata to the application and stores the session ID/deadline for the current browser session.
+
+### Rollout note
+- Existing JWTs created before per-device session IDs do not contain a `sid`; after this change is pulled and the backend restarted, users with those older tokens will need to sign in once to receive a session record. No account, ticket or facility data is removed by this change.
+- No production deployment, production data mutation or `main` branch change was performed.
+
+### Verification still required
+- Run the full backend test suite, including the new Session model tests.
+- Run syntax checks for the Session model, authentication route and authentication middleware.
+- Run the frontend production build.
+- Verify login creates a session, genuine interaction renews it, passive background polling does not, 28-minute warning appears, 30-minute expiry is enforced by the server, and a different active device remains signed in.
+- Test tab sleep/resume and mobile touch/scroll activity.
