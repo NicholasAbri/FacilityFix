@@ -118,7 +118,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - This phase establishes the backend foundation; the onboarding and full user interface are Phase 2.
 
 ### Phase 2 — Manager onboarding and Facility Information
-**Status: Initial Manager setup wizard implemented on `facilityfix-development`; local build and browser verification pending. Permanent Facility Information management remains to be implemented.**
+**Status: Initial Manager setup wizard and shared Facility Information page implemented on `facilityfix-development`; latest combined local build and browser verification pending.**
 - After initial Manager login, show a resumable first-time setup wizard if no facility exists or setup is incomplete.
 - Collect required facility name and physical address (city/town, region/state and country); optional logo, description, contact email and phone must not block setup.
 - Require at least one floor and at least one registered space before setup can be completed.
@@ -691,3 +691,14 @@ The Manager-first-login setup wizard has been implemented on `facilityfix-develo
 - Local build, responsive browser review and database-backed behaviour remain to be verified.
 
 The later part of Phase 2 is still required: the permanent Facility Information page for Manager/Reporter/Repairer, Manager editing tools for floors and spaces (including rename/reorder/archive), and facility details management.
+
+### Phase 2 implementation checkpoint — shared Facility Information page
+
+A role-aware Facility Information page has been added at `/facility`:
+- Manager can edit Facility Profile details and manage the floor/category/space catalogue.
+- Reporter and Repairer can view the completed Facility Profile and active location catalogue but cannot edit it.
+- Manager operations use the current Facility API: edit Facility details; add/rename/reorder/archive floors; add/rename/archive custom categories; add one or many spaces; edit/move/archive spaces.
+- Built-in space types remain protected. Archival retains historical records, and the UI mirrors backend rules that protect required active floors, categories and spaces.
+- The new page is linked in all three role navigation menus.
+
+The shared page has been implemented but the latest combined frontend build and desktop/mobile browser checks are still required. Facility logo upload/display management is not included in this checkpoint; the current Facility API does not expose a logo update operation.
