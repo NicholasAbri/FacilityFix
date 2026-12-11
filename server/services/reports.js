@@ -291,7 +291,23 @@ function rowsForCsv(report) {
   }
 
   if (report.category === "maintenance-trends") {
-    return report.data.monthly;
+    return [
+      ...(report.data.monthly || []).map((row) => ({
+        section: "Monthly submissions",
+        periodOrValue: row.month,
+        tickets: row.count,
+      })),
+      ...(report.data.byStatus || []).map((row) => ({
+        section: "Current status",
+        periodOrValue: row.status,
+        tickets: row.count,
+      })),
+      ...(report.data.byUrgency || []).map((row) => ({
+        section: "Urgency",
+        periodOrValue: row.urgency,
+        tickets: row.count,
+      })),
+    ];
   }
 
   return report.data;
@@ -299,9 +315,21 @@ function rowsForCsv(report) {
 
 function createCsv(report) {
   const rows = rowsForCsv(report);
-  if (!rows.length) return "No report records";
+  const metadata = [
+    ["Report", report.category],
+    ["Generated at", (report.generatedAt || new Date()).toISOString()],
+    ["From", report.filters?.from || "All available dates"],
+    ["To", report.filters?.to || "All available dates"],
+    ["Matching tickets", report.total ?? report.tickets?.length ?? 0],
+  ];
+  const metadataLines = metadata.map((row) => row.map(csvCell).join(","));
+  if (!rows.length) {
+    return [...metadataLines, "", csvCell("No report records")].join("\r\n");
+  }
   const headers = Object.keys(rows[0]);
   return [
+    ...metadataLines,
+    "",
     headers.map(csvCell).join(","),
     ...rows.map((row) => headers.map((header) => csvCell(row[header])).join(",")),
   ].join("\r\n");
