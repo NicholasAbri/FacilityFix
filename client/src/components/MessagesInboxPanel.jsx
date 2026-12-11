@@ -202,7 +202,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
           setNextMessageCursor(null);
           setSelected(null);
           setThreadError("");
-          loadConversations();
+          if (response.status === 401) {
+            setConversations([]);
+            setError("Your session has expired. Sign in again to continue.");
+          } else {
+            loadConversations();
+          }
           navigate("/inbox?view=messages", { replace: true });
         }
         return;
