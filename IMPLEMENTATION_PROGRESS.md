@@ -811,3 +811,38 @@ Behaviour:
 - All operations use the existing authenticated `/api/facility` endpoints. No new database collections or endpoints were added.
 
 **Local build confirmation:** after pulling the combined changes through commit `2fb82b7`, the user ran `npm --prefix client run build`: Vite 8.3.5 transformed 47 modules and completed successfully in 1.77 seconds. Browser interaction checks remain pending. No live database/API writes, facility records, production settings, or deployment targets were touched.
+
+
+## Phase 3 — Ticket location integration (11 December 2026)
+
+### Implemented checkpoint
+
+- Added a shared Reporter location selector with the agreed floor → space type → specific space flow and a search field for spaces.
+- Added the `Location not listed` fallback with a required Reporter-entered description.
+- The selector reads the active facility catalogue. Archived floors, categories and spaces are not selectable.
+- Reporter ticket creation and editing now submit the structured location selection.
+- The API re-reads the Facility record and validates that the selected floor, category and space still exist, are active, and belong together. A stale or mismatched selection is rejected.
+- Ticket records retain the existing human-readable `location` field and add stable facility/floor/space IDs plus a name snapshot. Older ticket records and legacy string payloads remain compatible.
+- Unlisted locations are saved with a pending review state and trigger an in-app Manager notification. This state does not change or block ticket status transitions.
+- Added a Manager review panel to All Maintenance Tickets. The Manager can add the reported location as a new catalogue space on an active floor/category, or mark it reviewed without adding it.
+- The Manager review endpoint is role-protected, validates duplicate active space names, records the review action/time/Manager, and notifies the Reporter.
+- The ticket's submitted location snapshot remains intact after catalogue review; all role views continue to use the ticket's human-readable location.
+- Added five Ticket model tests for legacy compatibility, registered references, and unlisted review requirements.
+
+### Files changed
+
+- `server/models/Ticket.js`
+- `server/models/Ticket.test.js` (new)
+- `server/routes/tickets.js`
+- `client/src/components/FacilityLocationSelector.jsx` (new)
+- `client/src/pages/ReporterPage.jsx`
+- `client/src/pages/TicketsPage.jsx`
+- `client/src/App.css`
+
+### Verification state
+
+- The 47-module frontend build passed before these Phase 3 changes. A fresh build has not yet been run.
+- The five new Ticket model tests have been added but have not yet been run; the existing server test suite has not been rerun after these changes.
+- No live facility or ticket records were created or modified by the implementation work.
+- The facility setup wizard has rendered locally, but its save/persisted-data flow has not yet been exercised. Phase 3 end-to-end checks require the local development facility to have a completed setup with at least one active floor and space.
+- Do not test data-changing workflows against production.
