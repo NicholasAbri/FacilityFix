@@ -549,3 +549,8 @@ The developer confirmed the single building contains multiple floors. The locati
 ### Confirmed location-category decision — predefined and custom types (11 December 2026)
 
 The developer confirmed FacilityFix will support both built-in space types and Manager-created custom space types. The Manager maintains categories and specific spaces per floor. Reporters select from configured locations when creating tickets; they do not manage the building catalogue. The selected location is visible consistently to Manager, Reporter and assigned Repairer. This is agreed product scope; no implementation is claimed.
+
+
+## Confirmed initial Manager provisioning authority — developer-controlled (11 December 2026)
+
+The developer confirmed they will securely provision the first Manager account. The developer is not an in-app role. There are only three FacilityFix roles: Manager (highest application authority), Reporter and Repairer. The first Manager is created through a trusted server-side provisioning process, never public self-registration. The Manager then signs in and configures the Facility Profile, floors and spaces. Reporter access remains Manager-approved and Repairer access remains Manager-authorised. The existing initial Manager creation script is the starting point. This is an agreed design decision; no application code changed.
