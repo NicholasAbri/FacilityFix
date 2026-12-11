@@ -1,7 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { canViewTicketParticipantProfile } = require("./ticketProfileAccess");
+const {
+  canViewTicketParticipantProfile,
+  serializeTicketParticipantProfile,
+} = require("./ticketProfileAccess");
 
 const managerId = "manager-user";
 const reporterId = "reporter-user";
@@ -109,4 +112,46 @@ test("Ticket profile access rejects a missing participant ID", () => {
     }),
     false,
   );
+});
+
+test("Manager profile previews include the participant email", () => {
+  const profile = serializeTicketParticipantProfile({
+    _id: reporterId,
+    name: "A Reporter",
+    username: "reporter",
+    email: "reporter@example.test",
+    role: "reporter",
+    isActive: true,
+    profilePhotoUrl: "https://example.test/reporter.png",
+    passwordHash: "never-return-this",
+  }, "manager");
+
+  assert.equal(profile.email, "reporter@example.test");
+  assert.equal(profile.name, "A Reporter");
+  assert.equal(profile.role, "reporter");
+  assert.equal(profile.username, "reporter");
+  assert.equal(profile.profilePhotoUrl, "https://example.test/reporter.png");
+  assert.equal(Object.hasOwn(profile, "passwordHash"), false);
+});
+
+test("Reporter profile previews do not expose participant email addresses", () => {
+  const profile = serializeTicketParticipantProfile({
+    _id: repairerId,
+    name: "A Repairer",
+    email: "repairer@example.test",
+    role: "repairer",
+  }, "reporter");
+
+  assert.equal(profile.email, null);
+});
+
+test("Repairer profile previews do not expose participant email addresses", () => {
+  const profile = serializeTicketParticipantProfile({
+    _id: reporterId,
+    name: "A Reporter",
+    email: "reporter@example.test",
+    role: "reporter",
+  }, "repairer");
+
+  assert.equal(profile.email, null);
 });
