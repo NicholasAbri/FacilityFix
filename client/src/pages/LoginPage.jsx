@@ -29,7 +29,7 @@ function LoginPage({ onLogin }) {
         throw new Error(data.message || "Login failed.");
       }
 
-      onLogin(data.token, data.user);
+      onLogin(data.token, data.user, data.session);
 
       const destination = {
         manager: "/manager",
