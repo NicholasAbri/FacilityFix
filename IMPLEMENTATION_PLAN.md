@@ -433,3 +433,17 @@ The developer confirmed that the initial FacilityFix deployment manages **one ph
 - Any location-catalogue design must work consistently for Reporter ticket submission, Manager ticket review/assignment and Repairer assigned-job views.
 
 **Status:** Single-building scope is confirmed. Facility Profile details, location catalogue structure and ticket-form integration remain design decisions; no facility-management code is implied by this note.
+
+
+### Confirmed building layout — multiple floors (11 December 2026)
+
+The developer confirmed the single building has **multiple floors**. The FacilityFix location catalogue should therefore support multiple named or numbered floors/levels within the one building, with spaces belonging to a specific floor. A proposed ticket-location hierarchy is:
+
+**Facility → Floor/Level → Space type → Specific space/name**
+
+Examples:
+- Ground Floor → Washroom → Men's Washroom
+- First Floor → Room → Room 104
+- Second Floor → Office → Accounts Office
+
+The exact floor labels, space categories, and whether sub-areas are needed remain to be agreed. Do not assume floor count or invent the building's actual spaces.
