@@ -558,7 +558,7 @@ function FacilityInformationPage({ token, user }) {
                 {isManager && type.source === "custom" && type.status === "active" && !isEditing && (
                   <div className="facility-info-row-actions">
                     <button type="button" className="facility-text-button" onClick={() => beginTypeEdit(type)}>Rename</button>
-                    <button type="button" className="facility-text-button danger" onClick={() => requestArchive("spaceType", type)} disabled={saving || activeUseCount > 0} title={activeUseCount ? "Reassign or archive spaces using this category first." : ""}>Archive</button>
+                    <button type="button" className="facility-text-button danger" onClick={() => requestArchive("spaceType", type)} disabled={saving || activeUseCount > 0 || (facility.setupStatus === "complete" && activeSpaceTypes.length <= 1)} title={activeUseCount ? "Reassign or archive spaces using this category first." : (facility.setupStatus === "complete" && activeSpaceTypes.length <= 1) ? "A completed facility must retain at least one active space type." : ""}>Archive</button>
                   </div>
                 )}
               </article>
