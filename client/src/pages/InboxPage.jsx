@@ -41,10 +41,18 @@ function InboxPage({ token, user, onUnreadCountChange }) {
 
   useEffect(() => {
     const requestedView = new URLSearchParams(location.search).get("view");
+
     if (["messages", "notifications"].includes(requestedView)) {
       setActiveView(requestedView);
+      return;
     }
-  }, [location.search]);
+
+    setActiveView(
+      user?.preferences?.inbox?.defaultView === "messages"
+        ? "messages"
+        : "notifications",
+    );
+  }, [location.search, user?.preferences?.inbox?.defaultView]);
 
   const loadNotifications = useCallback(
     async (append = false, { force = false, showLoading = true } = {}) => {
