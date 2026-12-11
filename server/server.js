@@ -35,6 +35,7 @@ app.use("/api/auth", require("./routes/auth"));
 app.use("/api/profile", require("./routes/profile"));
 app.use("/api/notifications", require("./routes/notifications"));
 app.use("/api/announcements", require("./routes/announcements"));
+app.use("/api/facility", require("./routes/facility"));
 
 // Access requests must be mounted before the general manager router.
 app.use("/api/manager/access-requests", require("./routes/accessRequests"));
