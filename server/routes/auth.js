@@ -277,10 +277,11 @@ router.post("/register", async (req, res) => {
       !email ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       typeof password !== "string" ||
-      password.length < 8
+      password.length < 8 ||
+      Buffer.byteLength(password, "utf8") > 72
     ) {
       return res.status(400).json({
-        message: "Enter a valid email and a password of at least 8 characters.",
+        message: "Enter a valid email and a password of at least 8 characters and no more than 72 bytes.",
       });
     }
 
