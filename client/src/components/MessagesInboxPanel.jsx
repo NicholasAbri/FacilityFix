@@ -123,7 +123,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     const refresh = () => {
       if (!document.hidden) loadConversations();
     };
-    const interval = setInterval(refresh, 15000);
+    const interval = setInterval(refresh, 45000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
 
@@ -170,9 +170,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
           setHasOlderMessages(false);
           setNextMessageCursor(null);
           setSelected(null);
-          setThreadError(
-            data.message || "Your access to this conversation has changed.",
-          );
+          setThreadError("");
+          loadConversations();
           navigate("/inbox?view=messages", { replace: true });
         }
         return;
@@ -200,7 +199,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     } catch {
       // Preserve the open thread if a background refresh is temporarily unavailable.
     }
-  }, [token, navigate]);
+  }, [token, navigate, loadConversations]);
 
   useEffect(() => {
     if (!selected) return undefined;
