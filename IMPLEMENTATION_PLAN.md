@@ -160,6 +160,8 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - The initial implementation does not include attachments or read receipts showing other participants' read state. Messages are not automatically deleted; a formal retention/cleanup policy remains a later product decision.
 
 ### Phase 6 — Reports and exports
+
+**Implementation in progress:** historical ticket events, role-aware Reports APIs/UI, CSV export and print-to-PDF layout have been added to `facilityfix-development`. Local verification and browser testing remain outstanding.
 - Build a dedicated Reports area.
 - Manager: facility-wide reports and reports filtered to an individual Reporter or Repairer.
 - Reporter: own submitted ticket history and reports only.
@@ -732,4 +734,40 @@ The first backend foundation for reliable historical reporting has been added on
 - Events are created from the authenticated server-side user and server-derived previous/current values; request payloads cannot provide actor snapshots.
 - Private assignment notes are not copied into event records.
 
-**Not yet verified:** local Node tests, syntax checks, MongoDB transaction behaviour against the isolated development database, and route-level event assertions. The Reports API/UI and exports have not started. Existing tickets are not backfilled; historical event reporting begins only for actions recorded after this implementation is deployed to the development environment.
+**Not yet verified:** local Node tests, syntax checks, MongoDB transaction behaviour against the isolated development database, and route-level event assertions. The first role-aware Reports API/UI and CSV/print-to-PDF exports have since been added; see the implementation checkpoint below. Local verification and additional refinements remain outstanding. Existing tickets are not backfilled; historical event reporting begins only for actions recorded after this implementation is deployed to the development environment.
+
+### Phase 6 implementation checkpoint — Reports API, workspace and exports
+
+The first Reports feature slice has been added to `facilityfix-development`. It is implemented in code but has **not yet been locally verified or browser-tested**.
+
+**Backend**
+- Added `server/services/reports.js` for date/status/urgency/priority/location/account filter validation, role-based ticket scoping, trend/location/workload aggregations, report row serialization and CSV generation.
+- Added `server/routes/reports.js` with authenticated `GET /api/reports` and `GET /api/reports/export.csv` endpoints.
+- Mounted the Reports router in `server/server.js`.
+- Manager reports can cover the facility and filter to an individual registered Reporter or Repairer. Reporter reports are restricted to their own submitted tickets. Repairer reports are restricted to tickets assigned to that Repairer now or recorded in their own historical assignment events.
+- Report categories: ticket history, monthly maintenance trends/status/urgency breakdowns, Repairer workload, and location reports.
+- Supported filters: created date range, status, urgency (including legacy model values), priority, floor, space, Reporter and Repairer where permitted.
+- CSV export follows the same authentication, role scope and filters as the on-screen report. Spreadsheet formula-leading cells are neutralized.
+- Report query results are capped at 5,000 tickets per request and expose total/returned/truncated metadata so the user can narrow filters for large result sets.
+
+**Frontend**
+- Added `client/src/pages/ReportsPage.jsx` and the Reports route/navigation entry for Manager, Reporter and Repairer.
+- Manager sees the four report categories; Reporter and Repairer see their own ticket-history view only.
+- Added date, status, urgency, priority, floor, space, Reporter and Repairer filters (the account filters are Manager-only).
+- Added CSV export and browser print layout for Print / Save PDF.
+- Added responsive report tables, summary cards, activity history and print styling in `client/src/App.css`.
+
+**Historical integrity**
+- Added the `ticket_edited` event type and records Reporter edits to an eligible unassigned Submitted ticket, preserving previous/new location snapshots, description and urgency in the same transaction as the edit.
+- Assignment history is read from immutable assignment-event snapshots, so a former Repairer can see only tickets linked to their own assignment history; the current assignee name is not exposed to a former Repairer.
+- Existing tickets/events are not backfilled. The report must be understood as complete only from the point at which the corresponding events began being recorded; older records remain usable as current ticket records, but earlier lifecycle changes cannot be reconstructed reliably.
+- The current trend report groups ticket creation by month and provides current status/urgency totals. More advanced duration/SLA trends are not claimed because the full pre-feature status history is unavailable.
+
+**Not yet verified**
+- Run the backend suite and syntax checks after pulling the implementation.
+- Run the Vite production build.
+- Verify report authorization, filters and exports with the isolated development database and approved test accounts.
+- Check CSV contents and browser Print / Save PDF on desktop and mobile.
+- Validate the 5,000-ticket cap and report performance against realistic development data.
+
+No production data, production configuration, deployment or `main` branch was changed by this implementation.
