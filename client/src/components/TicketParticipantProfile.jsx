@@ -77,7 +77,12 @@ function TicketParticipantProfile({ token, ticketId, participantId, label }) {
     if (!isOpen) return undefined;
 
     function handleKeyDown(event) {
-      if (event.key === "Escape") closeProfile();
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        setProfile(null);
+        setError("");
+        setPhotoFailed(false);
+      }
     }
 
     window.addEventListener("keydown", handleKeyDown);
