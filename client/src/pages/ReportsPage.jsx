@@ -331,7 +331,15 @@ function ReportsPage({ token, user }) {
             </article>
             <article className="reports-summary-card">
               <span>Report generated</span>
-              <strong className="reports-date-value">{new Date().toLocaleDateString()}</strong>
+              <strong className="reports-date-value">{formatDate(report.generatedAt)}</strong>
+            </article>
+            <article className="reports-summary-card">
+              <span>Reporting period</span>
+              <strong className="reports-date-value">
+                {report.filters?.from || report.filters?.to
+                  ? `${report.filters?.from || "Beginning"} – ${report.filters?.to || "Present"}`
+                  : "All available dates"}
+              </strong>
             </article>
           </section>
 
