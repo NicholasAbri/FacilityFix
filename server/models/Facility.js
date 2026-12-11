@@ -264,29 +264,33 @@ facilitySchema.pre("validate", function () {
   const activeSpaceNames = new Set();
 
   this.floors.forEach((floor, index) => {
-    if (floor.status !== "active" || !floor.nameKey) return;
+    const floorNameKey = normalizeName(floor.name);
 
-    if (activeFloorNames.has(floor.nameKey)) {
+    if (floor.status !== "active" || !floorNameKey) return;
+
+    if (activeFloorNames.has(floorNameKey)) {
       this.invalidate(
         "floors." + index + ".name",
         "An active floor with this name already exists.",
       );
     }
 
-    activeFloorNames.add(floor.nameKey);
+    activeFloorNames.add(floorNameKey);
   });
 
   this.spaceTypes.forEach((spaceType, index) => {
-    if (spaceType.status !== "active" || !spaceType.nameKey) return;
+    const spaceTypeNameKey = normalizeName(spaceType.name);
 
-    if (activeSpaceTypeNames.has(spaceType.nameKey)) {
+    if (spaceType.status !== "active" || !spaceTypeNameKey) return;
+
+    if (activeSpaceTypeNames.has(spaceTypeNameKey)) {
       this.invalidate(
         "spaceTypes." + index + ".name",
         "An active space type with this name already exists.",
       );
     }
 
-    activeSpaceTypeNames.add(spaceType.nameKey);
+    activeSpaceTypeNames.add(spaceTypeNameKey);
   });
 
   this.spaces.forEach((space, index) => {
@@ -323,9 +327,11 @@ facilitySchema.pre("validate", function () {
       );
     }
 
-    if (!floor || !space.nameKey) return;
+    const spaceNameKey = normalizeName(space.name);
 
-    const key = floor._id.toString() + ":" + space.nameKey;
+    if (!floor || !spaceNameKey) return;
+
+    const key = floor._id.toString() + ":" + spaceNameKey;
 
     if (activeSpaceNames.has(key)) {
       this.invalidate(
