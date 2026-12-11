@@ -476,3 +476,18 @@ The developer confirmed that **the FacilityFix developer provisions the initial 
 - The existing server-side initial Manager provisioning script is the starting point. Any future activation/invitation flow must preserve the rule that only the developer-controlled trusted provisioning process can establish the first Manager.
 
 This is an agreed product and security decision. No application code has been changed by recording it.
+
+
+### Confirmed first-login facility onboarding rule (11 December 2026)
+
+The developer approved a guided, resumable first-time setup wizard for the initial Manager.
+
+- After first successful login, if no facility setup has been completed, route the Manager to the Facility Setup welcome screen rather than the normal Manager dashboard.
+- Use a guided sequence: (1) facility information, (2) building floors, (3) spaces/locations, and (4) review and confirmation.
+- Save progress between steps so leaving or closing the browser does not discard completed setup information.
+- The Manager must provide the facility's required core information, add at least one floor, and register at least one initial space/location under a floor before completing setup and entering the normal dashboard.
+- Do not require the Manager to catalogue every space in the building during onboarding. Additional floors, categories and spaces can be added later from Facility Information management.
+- Once setup is complete, normal role workflows become available. Facility-dependent ticket creation and management must use the configured facility and location data.
+- The Manager can revisit Facility Information later to update permitted facility details and maintain floors/spaces.
+
+This onboarding rule is agreed product scope. Exact required facility fields, validation rules, and the detailed step UI still need design before implementation.
