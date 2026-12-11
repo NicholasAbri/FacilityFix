@@ -182,6 +182,33 @@ function publicMessage(message, viewerId) {
   };
 }
 
+async function findOrCreateConversation(ticketId, type) {
+  try {
+    return await TicketConversation.findOneAndUpdate(
+      { ticket: ticketId, type },
+      {
+        $setOnInsert: {
+          ticket: ticketId,
+          type,
+          readStates: [],
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    // A concurrent first message may win the unique ticket/type insert.
+    if (error.code !== 11000) throw error;
+
+    const existing = await TicketConversation.findOne({
+      ticket: ticketId,
+      type,
+    });
+
+    if (!existing) throw error;
+    return existing;
+  }
+}
+
 async function messageRecipients(ticket, type, senderId) {
   const managerUsers = await User.find({
     role: "manager",
@@ -417,17 +444,7 @@ router.post("/tickets/:ticketId", async (req, res) => {
       });
     }
 
-    const conversation = await TicketConversation.findOneAndUpdate(
-      { ticket: ticket._id, type },
-      {
-        $setOnInsert: {
-          ticket: ticket._id,
-          type,
-          readStates: [],
-        },
-      },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
-    );
+    const conversation = await findOrCreateConversation(ticket._id, type);
 
     const now = new Date();
     const message = await TicketMessage.create({
