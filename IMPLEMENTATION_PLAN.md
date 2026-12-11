@@ -607,3 +607,31 @@ Backend authorization must enforce these data boundaries; hiding report filters 
 - Pagination, large-export handling and export limits.
 
 The Manager's ability to generate reports for an individual Reporter or Repairer is specifically approved.
+
+
+## Confirmed 30-minute inactivity sign-out policy (11 December 2026)
+
+The developer requires automatic sign-out after **30 minutes without user activity**, consistently for all three FacilityFix roles: Manager, Reporter and Repairer.
+
+### Required behaviour
+
+- Apply the same 30-minute idle limit to every authenticated role.
+- Count genuine user interaction with the FacilityFix interface as activity (for example, keyboard, pointer/click, touch and deliberate scrolling).
+- Background polling, automatic Inbox refreshes, unread-count refreshes and other passive API requests must **not** reset the inactivity clock.
+- When 30 minutes of inactivity are reached, end the authenticated session, clear the local session and require the user to sign in again.
+- The idle duration must be measured using elapsed time, not a timer that assumes the browser tab/device remained awake. Re-check elapsed idle time when a hidden tab becomes visible or the device resumes.
+- Enforce expiry on the backend as well as in the frontend. A client-only timer is not sufficient because an old token must not continue authorising API requests after the idle limit.
+- Keep this policy separate from the existing JWT absolute expiry and account-wide token-version revocation.
+
+### Session architecture consideration
+
+The current logout endpoint increments the User tokenVersion, which invalidates every session belonging to that account. An inactivity timeout should ideally expire only the idle browser/device session, not sign the same user out of another actively used device. Before implementation, design per-session idle tracking/revocation (for example, a server-side session record tied to a unique session identifier), while preserving account-wide revocation for security events such as access revocation. Do not simply call the existing account-wide logout endpoint from an idle timer without addressing this distinction.
+
+### Recommended user experience (proposal)
+
+- Show a brief warning shortly before expiry (recommended: at 28 minutes), explaining that the session will end after two more minutes of inactivity.
+- Provide a **Stay signed in** action. A deliberate selection counts as activity and renews the idle period.
+- If the user does nothing, sign out at the 30-minute mark.
+- After timeout, show a clear message on the sign-in screen explaining that the user was signed out due to inactivity.
+
+The 28-minute warning and exact warning wording are UX recommendations; the 30-minute inactivity limit and coverage of all three roles are confirmed requirements.
