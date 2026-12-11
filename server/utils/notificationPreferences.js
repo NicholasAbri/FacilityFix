@@ -8,7 +8,7 @@ const PREFERENCE_KEY_BY_CATEGORY = {
   general: "general",
 };
 
-const REQUIRED_CATEGORIES = new Set(["access", "email"]);
+const REQUIRED_CATEGORIES = new Set(["access", "email", "security"]);
 
 function isNotificationEnabled(category, userPreferences = {}) {
   if (REQUIRED_CATEGORIES.has(category)) return true;
