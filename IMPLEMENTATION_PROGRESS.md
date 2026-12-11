@@ -78,7 +78,7 @@ Use a separate test email/account and do not use production data:
 ## Known issues and limitations
 
 - Frontend lint previously reported five `react-hooks/set-state-in-effect` errors. Review/refactor them deliberately; do not suppress the rule.
-- Backend automated tests have not yet been established; the current test script is only a placeholder.
+- Backend automated tests are established with Node's built-in test runner (`node --test`). The latest user-reported run passed all 33 tests; see the Phase 1 local test confirmation below.
 - The user has confirmed the reporter status experience is working locally. The complete set of pending/approved/rejected outcomes and incorrect-password cases should still be checked with separate test records where not already covered.
 - Do not deploy, merge or modify `main` as part of this checkpoint.
 
@@ -725,7 +725,7 @@ Post-change source syntax parsing passed for:
 - `server/models/Facility.test.js`
 - `server/routes/facility.js`
 
-**Important:** the actual Node test runner has not yet been run against this second correction. The developer must pull the latest branch and rerun `npm --prefix server test`. Expected total remains 32 tests. Phase 1 stays open until the reported local test suite passes.
+**Historical note:** at the time this correction was committed, the actual Node test runner had not yet been rerun and the expected count was 32. This was superseded by the subsequent local run recorded below: 33 tests passed, including the added required-creator test.
 
 ### Phase 1 local test confirmation — 11 December 2026
 
