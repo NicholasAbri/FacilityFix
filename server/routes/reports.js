@@ -111,6 +111,11 @@ async function buildReport(req) {
       throw error;
     }
     data = buildRepairerWorkload(tickets, events);
+    if (filters.repairerId) {
+      data = data.filter(
+        (row) => row.repairerId === filters.repairerId.toString(),
+      );
+    }
   } else if (filters.category === "location-reports") {
     if (req.user.role !== "manager") {
       const error = new Error("Location reports are only available to the Facility Manager.");
