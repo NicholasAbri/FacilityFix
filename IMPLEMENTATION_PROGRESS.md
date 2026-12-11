@@ -649,3 +649,41 @@ The current authoritative phase sequence is now the 12 implementation phases (1�
 
 The existing access, ticket workflow, profile, Settings, caching, email code and security work remains part of the existing codebase and will be preserved and verified; this roadmap is not a reason to rebuild it. The new feature phases are sequenced so the facility model is established before onboarding, ticket-location selectors, reports or messaging depend on it.
 
+
+
+## Phase 1 — Facility data foundation: implementation checkpoint
+
+**Status: Backend source added; local runtime verification pending.**
+
+Files added:
+- `server/constants/facility.js` — single-facility key, built-in space categories and name normalization.
+- `server/models/Facility.js` — singleton Facility model with embedded floors, space types and spaces, stable subdocument IDs, validation and setup state.
+- `server/models/Facility.test.js` — 12 model validation tests.
+- `server/routes/facility.js` — authenticated facility read and Manager-only facility/floor/category/space/setup APIs.
+
+Existing file updated:
+- `server/server.js` — mounts `/api/facility`.
+
+Implemented API capabilities:
+- Manager setup status, initial facility creation, facility detail updates and setup completion.
+- All-role facility viewing after setup completion; Manager can view draft and archived records.
+- Floor creation, rename, reorder and archive (archiving is blocked while active spaces remain; a completed facility retains an active floor).
+- Built-in space categories plus Manager-created custom categories; custom categories can be renamed/archived subject to usage checks, while built-in categories are protected.
+- Individual and bulk space creation (up to 100 per request with all-or-nothing validation), editing/moving and archiving.
+- Duplicate active names are prevented within the relevant scope. Stable floor/space IDs are preserved when display names or floor order change.
+- Setup completion requires at least one active floor and one active space.
+
+Verification performed in this work session:
+- JavaScript source compilation checks passed for all five changed/added JavaScript files using the available V8 parser.
+- The Node test runner, database-backed route tests, local development server and frontend build have **not** been run in this work session.
+- No facility records or user accounts were created or modified. No production configuration, deployment or `main` branch was changed.
+
+Next local verification after pulling `facilityfix-development`:
+1. `npm --prefix server test` — expected 31 tests total (19 existing + 12 new), subject to the user's local result.
+2. `node --check server/constants/facility.js`
+3. `node --check server/models/Facility.js`
+4. `node --check server/models/Facility.test.js`
+5. `node --check server/routes/facility.js`
+6. `node --check server/server.js`
+
+After those pass, perform endpoint and permission checks only against a confirmed isolated development database with an approved test Manager account. Phase 1 remains open until those checks are completed.
