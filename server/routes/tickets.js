@@ -2,6 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const Ticket = require("../models/Ticket");
+const Notification = require("../models/Notification");
 const Counter = require("../models/Counter");
 const User = require("../models/User");
 const Facility = require("../models/Facility");
@@ -772,6 +773,28 @@ router.patch(
       }
 
       await ticket.save();
+
+      if (wasReassigned && previousRepairer) {
+        try {
+          // A former assignee keeps no active access to either ticket thread.
+          // Preserve the messages, but clear stale message alerts that now lead
+          // to a conversation the former assignee can no longer open.
+          await Notification.updateMany(
+            {
+              recipient: previousRepairer,
+              relatedTicket: ticket._id,
+              category: "message",
+              readAt: null,
+            },
+            { $set: { readAt: new Date() } },
+          );
+        } catch (notificationError) {
+          console.error(
+            "Clearing former assignee message alerts failed:",
+            notificationError.message,
+          );
+        }
+      }
 
       await ticket.populate("assignedRepairer", "name email");
 
