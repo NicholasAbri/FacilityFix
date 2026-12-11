@@ -77,6 +77,21 @@ test("facility requires its official name and physical location fields", async (
     assert.ok(error.errors.city);
     assert.ok(error.errors.region);
     assert.ok(error.errors.country);
+    assert.equal(error.errors.createdBy, undefined);
+    return true;
+  });
+});
+
+test("facility requires a creator reference", async () => {
+  const facility = new Facility({
+    name: "Example Facility",
+    address: "10 Main Street",
+    city: "Accra",
+    region: "Greater Accra",
+    country: "Ghana",
+  });
+
+  await assert.rejects(facility.validate(), (error) => {
     assert.ok(error.errors.createdBy);
     return true;
   });
