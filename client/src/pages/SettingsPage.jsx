@@ -352,7 +352,7 @@ function SettingsPage({
           <p className="settings-note">
             {savingInbox
               ? "Saving Inbox preferences…"
-              : "Account-access and email-verification notices are always delivered and cannot be disabled."}
+              : "Account-access, security and email-verification notices are always delivered and cannot be disabled."}
           </p>
         </section>
 
