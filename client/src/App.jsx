@@ -582,6 +582,13 @@ function App() {
   const expireSessionLocally = useCallback((message) => {
     const activeSession = sessionRef.current;
     if (activeSession.token) clearSessionCache(activeSession.token);
+    if (sessionId) {
+      try {
+        localStorage.removeItem(`facilityfix_idle_expiry_${sessionId}`);
+      } catch {
+        // Local sign-out still proceeds if storage is unavailable.
+      }
+    }
 
     sessionStorage.removeItem("facilityfix_token");
     sessionStorage.removeItem("facilityfix_user");
@@ -596,7 +603,7 @@ function App() {
     setTicketCount(null);
     setUnreadCount(0);
     setLogoutWarning(message || "");
-  }, []);
+  }, [sessionId]);
 
   const { warningVisible: idleWarningVisible, staySignedIn } = useIdleSession({
     token,
