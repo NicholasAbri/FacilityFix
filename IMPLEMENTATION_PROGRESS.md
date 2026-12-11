@@ -613,3 +613,15 @@ The developer approved a dedicated Reports area; design only, not implemented.
 - CSV and PDF are the proposed initial export formats. Exports must respect role permissions and active filters.
 - Report totals must be derived from stored ticket records/history. Historical location and assignment information must remain accurate after later changes.
 - Final metrics, export permissions for Reporter/Repairer, report layouts and audit-history requirements remain to be designed.
+
+
+## Confirmed 30-minute inactivity sign-out policy (11 December 2026)
+
+The developer requires automatic sign-out after 30 minutes without user activity for Manager, Reporter and Repairer.
+
+- Real user interaction resets the idle clock; passive/background polling and automatic refreshes do not.
+- The client must check elapsed time again when a hidden tab/device becomes active, so sleep/throttling cannot extend the session.
+- The backend must reject an idle session after 30 minutes; frontend-only sign-out is insufficient.
+- Recommended UX: warn at 28 minutes with a Stay signed in action; if no action occurs, sign out at 30 minutes and explain the timeout on the sign-in screen.
+- Architecture note: current logout endpoint increments User tokenVersion and therefore revokes all sessions for that account. Idle expiry should ideally be per browser/device session, so it does not log a user out of another actively used device. Design per-session tracking/revocation while preserving account-wide revocation for security events.
+- The 30-minute limit and all-role coverage are agreed. The warning timing/wording is a recommendation. This feature has not been implemented or tested.
