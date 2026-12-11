@@ -176,10 +176,20 @@ test("CSV export quotes cells and neutralizes spreadsheet formulas", () => {
       space: "",
       reporterName: "A \"Quoted\" Name",
       assignedRepairerName: "",
+      history: [{
+        eventType: "assignment_changed",
+        actorName: "Manager",
+        actorRole: "manager",
+        previousValue: null,
+        newValue: { repairerName: "Repairer One" },
+        occurredAt: "2026-01-02T00:00:00.000Z",
+      }],
     }],
   });
 
   assert.match(csv, /"Report","ticket-history"/);
+  assert.match(csv, /"recordedActivity"/);
+  assert.match(csv, /assignment_changed/);
   assert.match(csv, /"From","All available dates"/);
   assert.match(csv, /'=HYPERLINK/);
   assert.match(csv, /""Quoted""/);
