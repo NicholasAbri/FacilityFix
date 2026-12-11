@@ -917,10 +917,14 @@ Behaviour:
 - `client/src/pages/RepairerHistoryPage.jsx`
 - `client/src/App.css`
 
-### Verification required
+### Verification performed
 
-- Run the server test suite; the previous user-reported baseline was 38 passing tests, and 12 new profile access/privacy tests have since been added.
-- Run JavaScript syntax checks for `server/routes/tickets.js` and `server/utils/ticketProfileAccess.js`.
-- Run the frontend production build.
-- In the isolated local development environment, sign in as Manager, Reporter and Repairer and verify the profile buttons, correct participant profiles, email visibility, unauthorized-access rejection, modal closing and mobile layout.
+- The user ran `npm --prefix server test`: **50 passed, 0 failed**.
+- The user ran `npm --prefix client run build`: **49 modules transformed; build succeeded**.
+- The user ran `node --check server/routes/tickets.js` and `node --check server/utils/ticketProfileAccess.js`; both completed without syntax errors.
+- The local frontend and backend were started after the user added the current IP to MongoDB Atlas Network Access. A failed API fetch was traced to Atlas connectivity and cleared after the user confirmed the connection.
+
+### Browser verification still pending
+
+- In the isolated local environment, verify the profile buttons and correct participant profiles for Manager, Reporter and Repairer; confirm Manager-only email visibility, unauthorized-access rejection, modal closing and mobile layout.
 - No ticket, user or facility database records were changed by the Phase 4 implementation. No production deployment or `main` branch changes were made.
