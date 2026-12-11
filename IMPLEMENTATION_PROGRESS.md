@@ -705,3 +705,24 @@ Fix applied on `facilityfix-development`:
 Post-fix source syntax parsing passed for `server/models/Facility.js` and `server/models/Facility.test.js`. This is a source parse check, not the Node test runner. The user must rerun `npm --prefix server test` locally to verify the fix.
 
 Updated expected local test count: **32 total** (19 previously passing tests + 13 Facility model tests). Phase 1 remains open until the full suite passes and the five Phase 1 `node --check` commands complete successfully.
+
+
+### Phase 1 duplicate-validation follow-up — schema-level array validators
+
+The developer reran the earlier parent-hook correction and confirmed the duplicate-floor and duplicate-space tests still failed. The prior correction is superseded.
+
+A second correction has now been applied on `facilityfix-development`:
+- Moved duplicate active floor-name validation to a custom validator on the `floors` document-array schema path.
+- Moved duplicate active space-type-name validation to a custom validator on the `spaceTypes` document-array schema path.
+- Moved duplicate active space-name-per-floor validation to a custom validator on the `spaces` document-array schema path.
+- Validators normalise the actual submitted names directly and compare case-insensitively after collapsing repeated whitespace.
+- Updated the tests to assert the relevant array validation error paths and messages.
+
+Why this approach: Mongoose supports validators on schema paths, including array/document-array paths, where the validator receives the array value. See the official Mongoose validation documentation. This avoids relying on manually invalidating dynamically indexed nested paths from the parent pre-validation hook.
+
+Post-change source syntax parsing passed for:
+- `server/models/Facility.js`
+- `server/models/Facility.test.js`
+- `server/routes/facility.js`
+
+**Important:** the actual Node test runner has not yet been run against this second correction. The developer must pull the latest branch and rerun `npm --prefix server test`. Expected total remains 32 tests. Phase 1 stays open until the reported local test suite passes.
