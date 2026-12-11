@@ -1,8 +1,18 @@
 const mongoose = require("mongoose");
 
 const validStatuses = ["Submitted", "In Progress", "Work Completed", "Resolved"];
-const validUrgencies = ["Not urgent", "Needs attention soon", "Urgent", "Routine", "Urgent or safety concern"];
-const validPriorities = ["Low", "Medium", "High"];
+const urgencyAliases = {
+  "Not urgent": ["Not urgent", "Routine"],
+  "Needs attention soon": ["Needs attention soon"],
+  Urgent: ["Urgent", "Urgent or safety concern"],
+};
+const validUrgencies = Object.keys(urgencyAliases);
+
+function normalizeUrgency(value) {
+  if (value === "Routine") return "Not urgent";
+  if (value === "Urgent or safety concern") return "Urgent";
+  return value || "";
+}
 const validCategories = [
   "ticket-history",
   "maintenance-trends",
@@ -59,13 +69,6 @@ function parseReportFilters(query = {}) {
     filters.urgency = query.urgency;
   }
 
-  if (query.priority) {
-    if (!validPriorities.includes(query.priority)) {
-      throw new Error("Choose a valid priority.");
-    }
-    filters.priority = query.priority;
-  }
-
   for (const field of ["floorId", "spaceId", "reporterId", "repairerId"]) {
     if (!query[field]) continue;
     if (!mongoose.Types.ObjectId.isValid(query[field])) {
@@ -82,8 +85,9 @@ function buildTicketQuery(role, userId, filters, scopedTicketIds) {
 
   if (filters.createdAt) query.createdAt = filters.createdAt;
   if (filters.status) query.status = filters.status;
-  if (filters.urgency) query.urgency = filters.urgency;
-  if (filters.priority) query.priority = filters.priority;
+  if (filters.urgency) {
+    query.urgency = { $in: urgencyAliases[filters.urgency] };
+  }
   if (filters.floorId) query.floorId = filters.floorId;
   if (filters.spaceId) query.spaceId = filters.spaceId;
 
@@ -134,8 +138,7 @@ function serializeTicket(ticket, role, userId, events = []) {
     createdAt: ticket.createdAt,
     updatedAt: ticket.updatedAt,
     status: ticket.status,
-    urgency: ticket.urgency,
-    priority: ticket.priority || "",
+    urgency: normalizeUrgency(ticket.urgency),
     description: ticket.description,
     location: ticket.locationSnapshot?.displayText || ticket.location,
     floor: ticket.locationSnapshot?.floorName || "",
@@ -174,7 +177,9 @@ function buildTrends(tickets) {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([month, count]) => ({ month, count })),
     byStatus: [...byStatus.entries()].map(([status, count]) => ({ status, count })),
-    byUrgency: [...byUrgency.entries()].map(([urgency, count]) => ({ urgency, count })),
+    byUrgency: ["Not urgent", "Needs attention soon", "Urgent"]
+      .filter((urgency) => byUrgency.has(urgency))
+      .map((urgency) => ({ urgency, count: byUrgency.get(urgency) })),
   };
 }
 
@@ -279,8 +284,7 @@ function rowsForCsv(report) {
       ticketNumber: ticket.ticketNumber,
       createdAt: ticket.createdAt,
       status: ticket.status,
-      urgency: ticket.urgency,
-      priority: ticket.priority,
+      urgency: normalizeUrgency(ticket.urgency),
       location: ticket.location,
       floor: ticket.floor,
       spaceType: ticket.spaceType,
