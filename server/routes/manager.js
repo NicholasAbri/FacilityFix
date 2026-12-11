@@ -30,6 +30,15 @@ function validNameAndEmail(name, email) {
   );
 }
 
+async function invalidateUserSessions(userId) {
+  if (!userId) return;
+
+  await User.updateOne(
+    { _id: userId },
+    { $inc: { tokenVersion: 1 } },
+  );
+}
+
 // ========================================
 // REPORTER MANAGEMENT
 // ========================================
@@ -87,6 +96,11 @@ router.post("/reporters", async (req, res) => {
     const existing = await ReporterAuthorization.findOne({ email });
 
     if (existing) {
+      // A revoked account must sign in again after reactivation.
+      if (!existing.isActive && existing.registeredUser) {
+        await invalidateUserSessions(existing.registeredUser);
+      }
+
       existing.name = name;
       existing.isActive = true;
       existing.authorizedBy = req.user._id;
@@ -167,6 +181,10 @@ router.patch("/reporters/:id/revoke", async (req, res) => {
       });
     }
 
+    if (reporter.isActive && reporter.registeredUser) {
+      await invalidateUserSessions(reporter.registeredUser);
+    }
+
     reporter.isActive = false;
     await reporter.save();
 
@@ -243,6 +261,11 @@ router.post("/repairers", async (req, res) => {
     const existing = await RepairerAuthorization.findOne({ email });
 
     if (existing) {
+      // A revoked account must sign in again after reactivation.
+      if (!existing.isActive && existing.registeredUser) {
+        await invalidateUserSessions(existing.registeredUser);
+      }
+
       existing.name = name;
       existing.isActive = true;
       existing.authorizedBy = req.user._id;
@@ -326,6 +349,10 @@ router.patch("/repairers/:id/revoke", async (req, res) => {
       return res.status(404).json({
         message: "Repairer authorization not found.",
       });
+    }
+
+    if (repairer.isActive && repairer.registeredUser) {
+      await invalidateUserSessions(repairer.registeredUser);
     }
 
     repairer.isActive = false;
