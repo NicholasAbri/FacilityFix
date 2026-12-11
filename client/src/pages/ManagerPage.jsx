@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
+import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -703,6 +704,17 @@ function ManagerPage({ token, view = "overview" }) {
                   <strong>Priority</strong>
                   <span>{ticket.priority || "Not assigned"}</span>
                 </div>
+              </div>
+
+              <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
+                {ticket.reporter && (
+                  <TicketParticipantProfile
+                    token={token}
+                    ticketId={ticket._id}
+                    participantId={ticket.reporter}
+                    label="Reporter"
+                  />
+                )}
               </div>
 
               <small className="ticket-timestamp">
