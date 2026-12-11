@@ -24,6 +24,7 @@ const notificationSchema = new mongoose.Schema(
         "email",
         "access",
         "announcement",
+        "message",
         "general",
       ],
       default: "general",
@@ -50,6 +51,11 @@ const notificationSchema = new mongoose.Schema(
     relatedTicket: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Ticket",
+      default: null,
+    },
+    relatedConversationType: {
+      type: String,
+      enum: ["public", "internal"],
       default: null,
     },
     announcement: {
