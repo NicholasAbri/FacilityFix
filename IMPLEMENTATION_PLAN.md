@@ -711,3 +711,7 @@ The shared page has been implemented but the latest combined frontend build and 
 ## Phase 3 implementation checkpoint — 11 December 2026
 
 The first implementation checkpoint covers the Reporter selector, structured location references/snapshots, legacy compatibility, and Manager review of unlisted locations. Implementation is on `facilityfix-development`; frontend build, server tests and local end-to-end verification are pending. No live ticket or facility records were changed. Review remains independent of the ticket's maintenance status.
+
+## Phase 4 implementation checkpoint — 11 December 2026
+
+The first implementation checkpoint adds a shared, responsive ticket-participant profile preview to Manager, Reporter and Repairer ticket experiences. It includes a backend relationship-checked profile endpoint, an explicit email visibility policy (Manager only), and automated access/privacy helper tests. Implementation is on `facilityfix-development`; local tests, syntax checks, frontend build and browser verification are pending.
