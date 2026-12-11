@@ -624,7 +624,14 @@ function App() {
 
     const nextSession = {
       ...currentSession,
-      user: { ...currentSession.user, ...updatedUser },
+      user: {
+        ...currentSession.user,
+        ...updatedUser,
+        preferences: {
+          ...(currentSession.user.preferences || {}),
+          ...(updatedUser.preferences || {}),
+        },
+      },
     };
 
     const accountAppearance = updatedUser?.preferences?.appearance;
