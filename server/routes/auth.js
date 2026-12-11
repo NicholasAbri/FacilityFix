@@ -16,6 +16,22 @@ function normalizeName(name) {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+function inboxPreferences(value = {}) {
+  const categories = value.notificationCategories || {};
+  return {
+    defaultView: value.defaultView === "messages" ? "messages" : "notifications",
+    notificationCategories: {
+      ticketUpdates: categories.ticketUpdates !== false,
+      messages: categories.messages !== false,
+      profileUpdates: categories.profileUpdates !== false,
+      announcements: categories.announcements !== false,
+      general: categories.general !== false,
+    },
+    markMessagesReadOnOpen: value.markMessagesReadOnOpen !== false,
+    markNotificationsReadOnOpen: value.markNotificationsReadOnOpen !== false,
+  };
+}
+
 // ========================================
 // REPORTER: REQUEST ACCOUNT ACCESS
 // ========================================
@@ -369,6 +385,7 @@ router.post("/register", async (req, res) => {
         preferences: {
           appearance: user.preferences?.appearance || "system",
           defaultWorkspace: user.preferences?.defaultWorkspace || "",
+          inbox: inboxPreferences(user.preferences?.inbox),
         },
       },
     });
@@ -533,6 +550,7 @@ router.get("/me", requireAuth, (req, res) => {
       preferences: {
         appearance: req.user.preferences?.appearance || "system",
         defaultWorkspace: req.user.preferences?.defaultWorkspace || "",
+        inbox: inboxPreferences(req.user.preferences?.inbox),
       },
     },
   });
