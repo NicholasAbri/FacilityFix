@@ -3,6 +3,40 @@ const { normalizeName, SINGLE_FACILITY_KEY } = require("../constants/facility");
 
 const { Schema } = mongoose;
 
+function hasUniqueActiveNames(items) {
+  const names = new Set();
+
+  return (items || []).every((item) => {
+    if (!item || item.status !== "active") return true;
+
+    const key = normalizeName(item.name);
+    if (!key) return true;
+    if (names.has(key)) return false;
+
+    names.add(key);
+    return true;
+  });
+}
+
+function hasUniqueActiveSpaceNames(spaces) {
+  const names = new Set();
+
+  return (spaces || []).every((space) => {
+    if (!space || space.status !== "active") return true;
+
+    const floorId = space.floorId ? space.floorId.toString() : "";
+    const name = normalizeName(space.name);
+
+    if (!floorId || !name) return true;
+
+    const key = floorId + ":" + name;
+    if (names.has(key)) return false;
+
+    names.add(key);
+    return true;
+  });
+}
+
 const actorField = {
   type: Schema.Types.ObjectId,
   ref: "User",
@@ -240,14 +274,26 @@ const facilitySchema = new Schema(
     floors: {
       type: [floorSchema],
       default: [],
+      validate: {
+        validator: hasUniqueActiveNames,
+        message: "Active floor names must be unique.",
+      },
     },
     spaceTypes: {
       type: [spaceTypeSchema],
       default: [],
+      validate: {
+        validator: hasUniqueActiveNames,
+        message: "Active space type names must be unique.",
+      },
     },
     spaces: {
       type: [spaceSchema],
       default: [],
+      validate: {
+        validator: hasUniqueActiveSpaceNames,
+        message: "Active space names must be unique within each floor.",
+      },
     },
     createdBy: {
       ...actorField,
@@ -259,40 +305,6 @@ const facilitySchema = new Schema(
 );
 
 facilitySchema.pre("validate", function () {
-  const activeFloorNames = new Set();
-  const activeSpaceTypeNames = new Set();
-  const activeSpaceNames = new Set();
-
-  this.floors.forEach((floor, index) => {
-    const floorNameKey = normalizeName(floor.name);
-
-    if (floor.status !== "active" || !floorNameKey) return;
-
-    if (activeFloorNames.has(floorNameKey)) {
-      this.invalidate(
-        "floors." + index + ".name",
-        "An active floor with this name already exists.",
-      );
-    }
-
-    activeFloorNames.add(floorNameKey);
-  });
-
-  this.spaceTypes.forEach((spaceType, index) => {
-    const spaceTypeNameKey = normalizeName(spaceType.name);
-
-    if (spaceType.status !== "active" || !spaceTypeNameKey) return;
-
-    if (activeSpaceTypeNames.has(spaceTypeNameKey)) {
-      this.invalidate(
-        "spaceTypes." + index + ".name",
-        "An active space type with this name already exists.",
-      );
-    }
-
-    activeSpaceTypeNames.add(spaceTypeNameKey);
-  });
-
   this.spaces.forEach((space, index) => {
     const floor = this.floors.id(space.floorId);
     const spaceType = this.spaceTypes.id(space.spaceTypeId);
@@ -327,20 +339,6 @@ facilitySchema.pre("validate", function () {
       );
     }
 
-    const spaceNameKey = normalizeName(space.name);
-
-    if (!floor || !spaceNameKey) return;
-
-    const key = floor._id.toString() + ":" + spaceNameKey;
-
-    if (activeSpaceNames.has(key)) {
-      this.invalidate(
-        "spaces." + index + ".name",
-        "An active space with this name already exists on the selected floor.",
-      );
-    }
-
-    activeSpaceNames.add(key);
   });
 
   if (this.setupStatus === "complete") {
