@@ -34,6 +34,7 @@ app.use("/api/tickets", require("./routes/tickets"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/profile", require("./routes/profile"));
 app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/messages", require("./routes/messages"));
 app.use("/api/announcements", require("./routes/announcements"));
 app.use("/api/facility", require("./routes/facility"));
 
