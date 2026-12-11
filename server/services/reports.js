@@ -169,7 +169,8 @@ function buildTrends(tickets) {
     const month = new Date(ticket.createdAt).toISOString().slice(0, 7);
     months.set(month, (months.get(month) || 0) + 1);
     byStatus.set(ticket.status, (byStatus.get(ticket.status) || 0) + 1);
-    byUrgency.set(ticket.urgency, (byUrgency.get(ticket.urgency) || 0) + 1);
+    const urgency = normalizeUrgency(ticket.urgency);
+    if (urgency) byUrgency.set(urgency, (byUrgency.get(urgency) || 0) + 1);
   }
 
   return {
