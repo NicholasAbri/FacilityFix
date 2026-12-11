@@ -44,12 +44,41 @@ function getSavedTheme() {
   }
 }
 
-function homeFor(role) {
-  if (role === "manager") return "/manager/overview";
-  if (role === "repairer") return "/repairer/overview";
-  if (role === "reporter") return "/report/overview";
+function homeFor(userOrRole) {
+  const role =
+    typeof userOrRole === "string" ? userOrRole : userOrRole?.role;
+  const preferredWorkspace =
+    typeof userOrRole === "object"
+      ? userOrRole?.preferences?.defaultWorkspace
+      : "";
 
-  return "/login";
+  const destinations = {
+    manager: {
+      "manager-overview": "/manager/overview",
+      "manager-new-tickets": "/manager/new-tickets",
+      "manager-all-tickets": "/manager/tickets",
+    },
+    reporter: {
+      "reporter-overview": "/report/overview",
+      "reporter-new-ticket": "/report/new",
+      "reporter-my-tickets": "/report/tickets",
+    },
+    repairer: {
+      "repairer-overview": "/repairer/overview",
+      "repairer-assigned-jobs": "/repairer/jobs",
+      "repairer-work-history": "/repairer/history",
+    },
+  };
+
+  const defaultWorkspace = {
+    manager: "manager-overview",
+    reporter: "reporter-overview",
+    repairer: "repairer-overview",
+  }[role];
+
+  return destinations[role]?.[preferredWorkspace] ||
+    destinations[role]?.[defaultWorkspace] ||
+    "/login";
 }
 
 function roleLabel(role) {
@@ -159,7 +188,7 @@ function RequireAuth({ user, allowedRoles, children }) {
   }
 
   if (!allowedRoles.includes(user.role)) {
-    return <Navigate to={homeFor(user.role)} replace />;
+    return <Navigate to={homeFor(user)} replace />;
   }
 
   return children;
@@ -716,14 +745,14 @@ function App() {
     <Routes>
       <Route
         path="/"
-        element={<Navigate to={user ? homeFor(user.role) : "/login"} replace />}
+        element={<Navigate to={user ? homeFor(user) : "/login"} replace />}
       />
 
       <Route
         path="/login"
         element={
           user ? (
-            <Navigate to={homeFor(user.role)} replace />
+            <Navigate to={homeFor(user)} replace />
           ) : (
             <LoginPage onLogin={handleLogin} />
           )
@@ -733,7 +762,7 @@ function App() {
       <Route
         path="/register"
         element={
-          user ? <Navigate to={homeFor(user.role)} replace /> : <RegisterPage />
+          user ? <Navigate to={homeFor(user)} replace /> : <RegisterPage />
         }
       />
 
@@ -741,7 +770,7 @@ function App() {
         path="/request-status"
         element={
           user ? (
-            <Navigate to={homeFor(user.role)} replace />
+            <Navigate to={homeFor(user)} replace />
           ) : (
             <RequestStatusPage />
           )
@@ -868,6 +897,9 @@ function App() {
               token={token}
               user={user}
               onThemeChange={handleThemeChange}
+              onDefaultWorkspaceChange={(defaultWorkspace) =>
+                handleUserUpdated({ preferences: { defaultWorkspace } })
+              }
               onLogout={handleLogout}
             />
           </RequireAuth>
@@ -944,7 +976,7 @@ function App() {
 
       <Route
         path="*"
-        element={<Navigate to={user ? homeFor(user.role) : "/login"} replace />}
+        element={<Navigate to={user ? homeFor(user) : "/login"} replace />}
       />
     </Routes>
   );
