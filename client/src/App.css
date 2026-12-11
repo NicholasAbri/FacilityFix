@@ -6521,3 +6521,27 @@ footer {
     flex-direction: column;
   }
 }
+
+
+.message-load-older {
+  align-self: center;
+  min-height: 34px;
+  margin: 0 auto 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.message-load-older:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--text-primary);
+}
+
+.message-load-older:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
