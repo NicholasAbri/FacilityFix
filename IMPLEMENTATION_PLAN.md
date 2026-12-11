@@ -717,3 +717,19 @@ The first implementation checkpoint covers the Reporter selector, structured loc
 ## Phase 4 implementation checkpoint — 11 December 2026
 
 The first implementation checkpoint adds a shared, responsive ticket-participant profile preview to Manager, Reporter and Repairer ticket experiences. It includes a backend relationship-checked profile endpoint, an explicit email visibility policy (Manager only), and automated access/privacy helper tests. Implementation is on `facilityfix-development`; local tests, syntax checks, frontend build and browser verification are pending.
+
+## Phase 6 — Reports and exports: historical event foundation
+
+### Implementation checkpoint — ticket lifecycle events
+
+The first backend foundation for reliable historical reporting has been added on `facilityfix-development`.
+
+- Added `server/models/TicketEvent.js`, an append-only event model with ticket and ticket-number references/snapshots, unique event key, event type, authenticated actor identity/name/role snapshots, previous/new values and occurrence timestamp.
+- Added indexes for ticket chronology, actor chronology, event-type chronology and unique event keys.
+- Added `server/services/ticketEvents.js` to persist ticket mutations and their event records in one MongoDB transaction. This prevents a ticket update from being committed without its corresponding history record.
+- Integrated event recording into ticket creation, initial assignment/reassignment, Repairer status transitions, Manager resolution, priority changes and unlisted-location review.
+- Location catalogue addition during review is committed in the same transaction as the ticket review state and event.
+- Events are created from the authenticated server-side user and server-derived previous/current values; request payloads cannot provide actor snapshots.
+- Private assignment notes are not copied into event records.
+
+**Not yet verified:** local Node tests, syntax checks, MongoDB transaction behaviour against the isolated development database, and route-level event assertions. The Reports API/UI and exports have not started. Existing tickets are not backfilled; historical event reporting begins only for actions recorded after this implementation is deployed to the development environment.
