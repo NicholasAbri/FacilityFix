@@ -993,7 +993,7 @@ function App() {
             user={user}
             allowedRoles={["manager", "reporter", "repairer"]}
           >
-            <InboxPage token={token} onUnreadCountChange={setUnreadCount} />
+            <InboxPage token={token} user={user} onUnreadCountChange={setUnreadCount} />
           </RequireAuth>
         }
       />
@@ -1045,6 +1045,9 @@ function App() {
               onThemeChange={handleThemeChange}
               onDefaultWorkspaceChange={(defaultWorkspace) =>
                 handleUserUpdated({ preferences: { defaultWorkspace } })
+              }
+              onInboxPreferencesChange={(inbox) =>
+                handleUserUpdated({ preferences: { inbox } })
               }
               onLogout={handleLogout}
             />
