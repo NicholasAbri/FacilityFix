@@ -2,6 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const Ticket = require("../models/Ticket");
+const { persistTicketMutation } = require("../services/ticketEvents");
 const Notification = require("../models/Notification");
 const Counter = require("../models/Counter");
 const User = require("../models/User");
@@ -339,13 +340,27 @@ router.post(
 
       const ticketNumber = `#FFX-${year}-${String(counter.seq).padStart(6, "0")}`;
 
-      const ticket = await Ticket.create({
+      const ticket = new Ticket({
         ticketNumber,
         ...locationResult.values,
         description: description.trim(),
         urgency,
         photoUrl,
         reporter: req.user._id,
+      });
+
+      await persistTicketMutation({
+        ticket,
+        actor: req.user,
+        events: [{
+          eventType: "ticket_created",
+          newValue: {
+            status: ticket.status,
+            urgency: ticket.urgency,
+            priority: ticket.priority,
+            location: ticket.locationSnapshot?.displayText || ticket.location,
+          },
+        }],
       });
 
       const submissionEmailSent = await deliverTicketEmailSafely(
@@ -611,8 +626,6 @@ router.patch(
 
         const addedSpace = facility.spaces[facility.spaces.length - 1];
         addedSpaceId = addedSpace._id;
-        await facility.save();
-
         ticket.locationCatalogueSpaceId = addedSpace._id;
         ticket.locationReviewAction = "added_to_catalogue";
       } else {
@@ -625,20 +638,25 @@ router.patch(
       ticket.locationReviewedAt = new Date();
       ticket.locationReviewedBy = req.user._id;
 
-      try {
-        await ticket.save();
-      } catch (ticketSaveError) {
-        if (facility && addedSpaceId) {
-          try {
-            facility.spaces.id(addedSpaceId)?.deleteOne();
-            await facility.save();
-          } catch (rollbackError) {
-            console.error("Could not roll back a space added during location review:", rollbackError.message);
-          }
-        }
-
-        throw ticketSaveError;
-      }
+      await persistTicketMutation({
+        ticket,
+        actor: req.user,
+        events: [{
+          eventType: "location_reviewed",
+          previousValue: { reviewStatus: "pending" },
+          newValue: {
+            reviewStatus: "completed",
+            action: ticket.locationReviewAction,
+            locationSnapshot: ticket.locationSnapshot?.toObject
+              ? ticket.locationSnapshot.toObject()
+              : ticket.locationSnapshot,
+            catalogueSpaceId: ticket.locationCatalogueSpaceId || null,
+          },
+        }],
+        beforeSave: facility && addedSpaceId
+          ? (session) => facility.save({ session })
+          : undefined,
+      });
 
       if (ticket.reporter) {
         await createNotifications([ticket.reporter], {
@@ -752,6 +770,9 @@ router.patch(
       }
 
       const previousRepairer = ticket.assignedRepairer;
+      const previousRepairerUser = previousRepairer
+        ? await User.findById(previousRepairer).select("name")
+        : null;
       const wasReassigned =
         previousRepairer &&
         previousRepairer.toString() !== repairer._id.toString();
@@ -772,7 +793,25 @@ router.patch(
         ticket.assignmentEmailSentAt = null;
       }
 
-      await ticket.save();
+      await persistTicketMutation({
+        ticket,
+        actor: req.user,
+        events: isNewAssignmentEvent
+          ? [{
+              eventType: "assignment_changed",
+              previousValue: previousRepairer
+                ? {
+                    repairerId: previousRepairer,
+                    repairerName: previousRepairerUser?.name || "Former Repairer",
+                  }
+                : null,
+              newValue: {
+                repairerId: repairer._id,
+                repairerName: repairer.name,
+              },
+            }]
+          : [],
+      });
 
       if (wasReassigned && previousRepairer) {
         try {
@@ -1001,8 +1040,17 @@ router.patch(
         });
       }
 
+      const previousStatus = ticket.status;
       ticket.status = body.status;
-      await ticket.save();
+      await persistTicketMutation({
+        ticket,
+        actor: req.user,
+        events: [{
+          eventType: "status_changed",
+          previousValue: previousStatus,
+          newValue: ticket.status,
+        }],
+      });
       await ticket.populate("assignedRepairer", "name email");
 
       const statusNotifications = [];
@@ -1124,6 +1172,8 @@ router.patch(
       }
 
       let didResolve = false;
+      const previousStatus = ticket.status;
+      const previousPriority = ticket.priority;
 
       if (hasStatus && body.status !== ticket.status) {
         if (ticket.status !== "Work Completed" || body.status !== "Resolved") {
@@ -1150,7 +1200,29 @@ router.patch(
         ticket.priority = body.priority === "" ? null : body.priority;
       }
 
-      await ticket.save();
+      const ticketEvents = [];
+
+      if (didResolve) {
+        ticketEvents.push({
+          eventType: "status_changed",
+          previousValue: previousStatus,
+          newValue: ticket.status,
+        });
+      }
+
+      if (hasPriority && previousPriority !== ticket.priority) {
+        ticketEvents.push({
+          eventType: "priority_changed",
+          previousValue: previousPriority,
+          newValue: ticket.priority,
+        });
+      }
+
+      await persistTicketMutation({
+        ticket,
+        actor: req.user,
+        events: ticketEvents,
+      });
 
       await ticket.populate("assignedRepairer", "name email");
 
