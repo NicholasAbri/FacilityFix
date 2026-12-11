@@ -257,6 +257,9 @@ function publicUser(user) {
     role: user.role,
     isActive: user.isActive,
     profilePhotoUrl: user.profilePhotoUrl || "",
+    preferences: {
+      appearance: user.preferences?.appearance || "system",
+    },
   };
 }
 
@@ -345,6 +348,39 @@ router.get("/", async (req, res) => {
 
     return res.status(500).json({
       message: "Unable to load your profile.",
+    });
+  }
+});
+
+// ========================================
+// UPDATE ACCOUNT PREFERENCES
+// ========================================
+
+router.patch("/preferences", async (req, res) => {
+  try {
+    const appearance = req.body?.appearance;
+
+    if (!["light", "dark", "system"].includes(appearance)) {
+      return res.status(400).json({
+        message: "Choose Light, Dark or System appearance.",
+      });
+    }
+
+    req.user.preferences = req.user.preferences || {};
+    req.user.preferences.appearance = appearance;
+    await req.user.save();
+
+    return res.json({
+      message: "Your appearance preference has been saved to your account.",
+      preferences: {
+        appearance: req.user.preferences.appearance,
+      },
+    });
+  } catch (error) {
+    console.error("Updating account preferences failed:", error.message);
+
+    return res.status(500).json({
+      message: "Unable to save your account preferences.",
     });
   }
 });
