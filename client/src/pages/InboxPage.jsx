@@ -281,7 +281,7 @@ function InboxPage({ token, user, onUnreadCountChange }) {
         </div>
         <div className="inbox-unread-summary">
           <strong>{unreadCount}</strong>
-          <span>unread</span>
+          <span>unread notifications</span>
         </div>
       </section>
 
@@ -308,7 +308,11 @@ function InboxPage({ token, user, onUnreadCountChange }) {
       </div>
 
       {activeView === "messages" ? (
-        <MessagesInboxPanel token={token} user={user} />
+        <MessagesInboxPanel
+          token={token}
+          user={user}
+          onUnreadCountChange={onUnreadCountChange}
+        />
       ) : (
       <section className="inbox-panel">
         <div className="inbox-toolbar">
