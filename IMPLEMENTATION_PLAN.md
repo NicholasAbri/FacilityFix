@@ -656,3 +656,23 @@ The current logout endpoint increments the User tokenVersion, which invalidates 
 - After timeout, show a clear message on the sign-in screen explaining that the user was signed out due to inactivity.
 
 The 28-minute warning and exact warning wording are UX recommendations; the 30-minute inactivity limit and coverage of all three roles are confirmed requirements.
+
+
+### Phase 1 implementation checkpoint — Facility backend foundation
+
+**Backend foundation added on `facilityfix-development`; runtime and local test verification pending.**
+
+- Added a singleton Facility model for the one-building deployment. Floors, space types and spaces are embedded subdocuments with stable MongoDB IDs; this keeps the single-building structure and its updates in one atomic Facility document.
+- Added the required facility name and structured physical location fields, plus optional description/contact/logo fields and draft/complete setup state.
+- Added the agreed predefined categories: Washroom, Room, Office, Corridor, Store, Reception, Staircase and Kitchen. Manager-created custom categories are supported.
+- Added floor ordering, active/archive state, and Manager endpoints for floor creation, renaming, reordering and guarded archiving.
+- Added Manager endpoints for custom space-type creation, renaming and guarded archiving. Built-in category names are protected from rename/archive.
+- Added single-space and bulk-space creation (up to 100 per request, all-or-nothing validation), space editing/moving and archival.
+- Added duplicate checks for active floor names, active space-type names, and active space names on the same floor. The same space name remains allowed on different floors.
+- Active spaces must reference an active floor and active space type. A completed facility must retain at least one active floor and one active space. Floors cannot be archived while active spaces remain on them.
+- Added authenticated facility read access and Manager-only mutation/setup routes. Reporters and Repairers cannot retrieve draft facility information; the Manager can resume a draft.
+- Added Manager setup-status endpoint and a setup-completion endpoint requiring at least one active floor and space.
+- Mounted the new router at `/api/facility`. Existing Manager provisioning remains the trusted developer-controlled entry point; no public Manager registration was added.
+- Added 12 model validation tests. No frontend onboarding, navigation, ticket-location integration or production changes are part of this checkpoint; those belong to later phases.
+
+**Next verification:** pull the branch, run the backend test suite and Node syntax checks, then verify the endpoints with an isolated development database and approved test Manager account. Do not create or modify facility records in production or an unconfirmed database.
