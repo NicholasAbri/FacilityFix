@@ -30,7 +30,6 @@ const sessionSchema = new mongoose.Schema(
     idleExpiresAt: {
       type: Date,
       required: true,
-      index: true,
     },
     revokedAt: {
       type: Date,
