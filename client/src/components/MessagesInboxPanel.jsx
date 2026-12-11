@@ -183,8 +183,6 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       });
       setUnread(Boolean(data.unread));
       setCanMarkRead(Boolean(data.canMarkRead));
-      setHasOlderMessages(Boolean(data.hasMore));
-      setNextMessageCursor(data.nextCursor || null);
     } catch {
       // Preserve the open thread if a background refresh is temporarily unavailable.
     }
