@@ -573,6 +573,16 @@ router.post("/floors/:floorId/archive", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const activeFloorCount = facility.floors.filter(
+      (item) => item.status === "active",
+    ).length;
+
+    if (facility.setupStatus === "complete" && activeFloorCount <= 1) {
+      return res.status(409).json({
+        message: "A completed facility must retain at least one active floor.",
+      });
+    }
+
     floor.status = "archived";
     floor.archivedAt = new Date();
     floor.updatedBy = req.user._id;
@@ -585,6 +595,127 @@ router.post("/floors/:floorId/archive", MANAGER_ONLY, async (req, res) => {
     });
   } catch (error) {
     return sendModelError(res, error, "Unable to archive the floor.");
+  }
+});
+
+// Rename a custom space type. Built-in categories keep their standard names.
+router.patch("/space-types/:spaceTypeId", MANAGER_ONLY, async (req, res) => {
+  try {
+    if (!validId(req.params.spaceTypeId)) {
+      return res.status(400).json({ message: "Invalid space type ID." });
+    }
+
+    const name = displayName(req.body?.name);
+
+    if (!name || name.length > 80) {
+      return res.status(400).json({
+        message: "Enter a space type name (maximum 80 characters).",
+      });
+    }
+
+    const facility = await loadFacility();
+
+    if (!facility) {
+      return res.status(404).json({ message: "Facility not found." });
+    }
+
+    const type = facility.spaceTypes.id(req.params.spaceTypeId);
+
+    if (!type || type.status !== "active") {
+      return res.status(404).json({ message: "Active space type not found." });
+    }
+
+    if (type.source !== "custom") {
+      return res.status(403).json({
+        message: "Built-in space types cannot be renamed. Add a custom type instead.",
+      });
+    }
+
+    if (activeNameExists(facility.spaceTypes, name, type._id.toString())) {
+      return res.status(409).json({
+        message: "An active space type with this name already exists.",
+      });
+    }
+
+    type.name = name;
+    type.updatedBy = req.user._id;
+    facility.updatedBy = req.user._id;
+    await facility.save();
+
+    return res.json({
+      message: "Custom space type updated successfully.",
+      spaceType: {
+        id: type._id.toString(),
+        name: type.name,
+        source: type.source,
+        status: type.status,
+      },
+    });
+  } catch (error) {
+    return sendModelError(res, error, "Unable to update the space type.");
+  }
+});
+
+// A custom type can be archived only after its active spaces are reassigned or archived.
+router.post("/space-types/:spaceTypeId/archive", MANAGER_ONLY, async (req, res) => {
+  try {
+    if (!validId(req.params.spaceTypeId)) {
+      return res.status(400).json({ message: "Invalid space type ID." });
+    }
+
+    const facility = await loadFacility();
+
+    if (!facility) {
+      return res.status(404).json({ message: "Facility not found." });
+    }
+
+    const type = facility.spaceTypes.id(req.params.spaceTypeId);
+
+    if (!type || type.status !== "active") {
+      return res.status(404).json({ message: "Active space type not found." });
+    }
+
+    if (type.source !== "custom") {
+      return res.status(403).json({
+        message: "Built-in space types cannot be archived.",
+      });
+    }
+
+    const activeSpaces = facility.spaces.filter(
+      (space) =>
+        space.status === "active" &&
+        space.spaceTypeId.toString() === type._id.toString(),
+    );
+
+    if (activeSpaces.length) {
+      return res.status(409).json({
+        message: "Reassign or archive all active spaces using this type before archiving it.",
+        activeSpaceCount: activeSpaces.length,
+      });
+    }
+
+    const activeTypeCount = facility.spaceTypes.filter(
+      (item) => item.status === "active",
+    ).length;
+
+    if (facility.setupStatus === "complete" && activeTypeCount <= 1) {
+      return res.status(409).json({
+        message: "A completed facility must retain at least one active space type.",
+      });
+    }
+
+    type.status = "archived";
+    type.archivedAt = new Date();
+    type.updatedBy = req.user._id;
+    facility.updatedBy = req.user._id;
+    await facility.save();
+
+    return res.json({
+      message: "Custom space type archived.",
+      spaceTypeId: type._id.toString(),
+    });
+  } catch (error) {
+    return sendModelError(res, error, "Unable to archive the space type.");
   }
 });
 
@@ -928,6 +1059,16 @@ router.post("/spaces/:spaceId/archive", MANAGER_ONLY, async (req, res) => {
 
     if (!space || space.status !== "active") {
       return res.status(404).json({ message: "Active space not found." });
+    }
+
+    const activeSpaceCount = facility.spaces.filter(
+      (item) => item.status === "active",
+    ).length;
+
+    if (facility.setupStatus === "complete" && activeSpaceCount <= 1) {
+      return res.status(409).json({
+        message: "A completed facility must retain at least one active space.",
+      });
     }
 
     space.status = "archived";
