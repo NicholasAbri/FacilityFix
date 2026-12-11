@@ -1,7 +1,8 @@
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache, setSessionCache } from "../utils/sessionCache";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import MessagesInboxPanel from "../components/MessagesInboxPanel";
 
 const API = API_URLS.base;
 
@@ -17,7 +18,11 @@ function formatDate(value) {
   return new Date(value).toLocaleString();
 }
 
-function InboxPage({ token, onUnreadCountChange }) {
+function InboxPage({ token, user, onUnreadCountChange }) {
+  const location = useLocation();
+  const [activeView, setActiveView] = useState(
+    user?.preferences?.inbox?.defaultView === "messages" ? "messages" : "notifications",
+  );
   const [filter, setFilter] = useState("all");
   const cacheKey = `inbox:${filter}`;
   const initialCache = getSessionCache(token, cacheKey)?.data;
@@ -33,6 +38,13 @@ function InboxPage({ token, onUnreadCountChange }) {
   const [updatingId, setUpdatingId] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const requestedView = new URLSearchParams(location.search).get("view");
+    if (["messages", "notifications"].includes(requestedView)) {
+      setActiveView(requestedView);
+    }
+  }, [location.search]);
 
   const loadNotifications = useCallback(
     async (append = false, { force = false, showLoading = true } = {}) => {
@@ -249,7 +261,10 @@ function InboxPage({ token, onUnreadCountChange }) {
   }
 
   async function openTarget(notification) {
-    if (!notification.readAt) {
+    if (
+      !notification.readAt &&
+      user?.preferences?.inbox?.markNotificationsReadOnOpen !== false
+    ) {
       await markAsRead(notification.id);
     }
   }
@@ -270,6 +285,31 @@ function InboxPage({ token, onUnreadCountChange }) {
         </div>
       </section>
 
+      <div className="inbox-view-tabs" role="tablist" aria-label="Inbox sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === "messages"}
+          className={activeView === "messages" ? "inbox-view-tab active" : "inbox-view-tab"}
+          onClick={() => setActiveView("messages")}
+        >
+          Messages
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === "notifications"}
+          className={activeView === "notifications" ? "inbox-view-tab active" : "inbox-view-tab"}
+          onClick={() => setActiveView("notifications")}
+        >
+          Notifications
+          {unreadCount > 0 && <span>{unreadCount}</span>}
+        </button>
+      </div>
+
+      {activeView === "messages" ? (
+        <MessagesInboxPanel token={token} user={user} />
+      ) : (
       <section className="inbox-panel">
         <div className="inbox-toolbar">
           <div className="inbox-filters" role="group" aria-label="Filter Inbox messages">
@@ -382,6 +422,7 @@ function InboxPage({ token, onUnreadCountChange }) {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }
