@@ -5615,3 +5615,96 @@ footer {
     flex-direction: column;
   }
 }
+
+
+/* Guided floor → space type → space selection on Reporter ticket forms. */
+.facility-location-selector {
+  display: grid;
+  gap: 11px;
+  margin: 0 0 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.facility-location-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.facility-location-heading strong {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.facility-location-heading span,
+.facility-location-message,
+.facility-location-unlisted small {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.facility-location-selector label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.facility-location-selector input,
+.facility-location-selector select,
+.facility-location-selector textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.facility-location-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.facility-location-space-field {
+  grid-column: 1 / -1;
+}
+
+.facility-location-space-field input {
+  margin-bottom: 10px;
+}
+
+.facility-location-unlisted {
+  display: grid;
+  gap: 6px;
+}
+
+.facility-location-unlisted small {
+  display: block;
+}
+
+.facility-location-message {
+  margin: 0;
+}
+
+.facility-location-selector .error-message {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .facility-location-selector {
+    padding: 13px;
+  }
+
+  .facility-location-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .facility-location-space-field {
+    grid-column: auto;
+  }
+}
