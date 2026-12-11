@@ -599,3 +599,17 @@ Agreed behaviour:
 - Review-state labels/audit details remain to be designed.
 
 This is agreed product scope; no code is claimed as implemented.
+
+
+## Reports and ticket-history design — 11 December 2026
+
+The developer approved a dedicated Reports area; design only, not implemented.
+
+- Manager: facility-wide reports plus reports filtered to an individual Reporter or Repairer.
+- Reporter: reports/history restricted to their own submitted tickets.
+- Repairer: reports/history restricted to their assigned jobs and work history.
+- Proposed report groups: ticket history, maintenance trends, Repairer workload, and location-based reports.
+- Candidate filters: date range, status, urgency, priority, floor/space, Reporter and Repairer.
+- CSV and PDF are the proposed initial export formats. Exports must respect role permissions and active filters.
+- Report totals must be derived from stored ticket records/history. Historical location and assignment information must remain accurate after later changes.
+- Final metrics, export permissions for Reporter/Repairer, report layouts and audit-history requirements remain to be designed.
