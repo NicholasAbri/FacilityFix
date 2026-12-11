@@ -308,13 +308,14 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     const message = draft.trim();
 
     if (!message || !selected || sending) return;
+    const selection = selected;
 
     setSending(true);
     setThreadError("");
 
     try {
       const response = await fetch(
-        `${API}/messages/tickets/${selected.ticketId}?type=${selected.type}`,
+        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
         {
           method: "POST",
           headers: {
@@ -330,11 +331,22 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
         throw new Error(data.message || "Unable to send your message.");
       }
 
-      setDraft("");
-      await loadThread(selected);
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setDraft("");
+        await loadThread(selection);
+      }
+
       await loadConversations();
     } catch (err) {
-      setThreadError(err.message || "Unable to send your message.");
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setThreadError(err.message || "Unable to send your message.");
+      }
     } finally {
       setSending(false);
     }
@@ -342,10 +354,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
 
   async function markConversationRead() {
     if (!selected || !unread) return;
+    const selection = selected;
 
     try {
       const response = await fetch(
-        `${API}/messages/tickets/${selected.ticketId}/read?type=${selected.type}`,
+        `${API}/messages/tickets/${selection.ticketId}/read?type=${selection.type}`,
         {
           method: "PATCH",
           headers: { Authorization: `Bearer ${token}` },
@@ -357,15 +370,27 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
         throw new Error(data.message || "Unable to mark this conversation as read.");
       }
 
-      setUnread(false);
       setConversations((current) => current.map((item) =>
-        item.ticketId === selected.ticketId && item.type === selected.type
+        item.ticketId === selection.ticketId && item.type === selection.type
           ? { ...item, unread: false }
           : item
       ));
+
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setUnread(false);
+      }
+
       refreshNotificationUnreadCount();
     } catch (err) {
-      setThreadError(err.message || "Unable to update this conversation.");
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setThreadError(err.message || "Unable to update this conversation.");
+      }
     }
   }
 
