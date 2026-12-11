@@ -32,6 +32,11 @@ const ticketConversationSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    lastMessageId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "TicketMessage",
+      default: null,
+    },
     lastMessagePreview: {
       type: String,
       default: "",
