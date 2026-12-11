@@ -1,5 +1,6 @@
 import { API_URLS } from "./config/api";
 import { clearSessionCache, fetchSessionCache } from "./utils/sessionCache";
+import useIdleSession from "./hooks/useIdleSession";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Navigate,
@@ -558,6 +559,12 @@ function App() {
     }
   });
 
+  const [sessionId, setSessionId] = useState(() => (
+    sessionStorage.getItem("facilityfix_session_id") || ""
+  ));
+  const [idleExpiresAt, setIdleExpiresAt] = useState(() => (
+    sessionStorage.getItem("facilityfix_idle_expires_at") || ""
+  ));
   const [ticketCount, setTicketCount] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
@@ -571,6 +578,32 @@ function App() {
   const { token, user } = session;
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
+  const expireSessionLocally = useCallback((message) => {
+    const activeSession = sessionRef.current;
+    if (activeSession.token) clearSessionCache(activeSession.token);
+
+    sessionStorage.removeItem("facilityfix_token");
+    sessionStorage.removeItem("facilityfix_user");
+    sessionStorage.removeItem("facilityfix_session_id");
+    sessionStorage.removeItem("facilityfix_idle_expires_at");
+
+    const signedOutSession = { token: null, user: null };
+    sessionRef.current = signedOutSession;
+    setSession(signedOutSession);
+    setSessionId("");
+    setIdleExpiresAt("");
+    setTicketCount(null);
+    setUnreadCount(0);
+    setLogoutWarning(message || "");
+  }, []);
+
+  const { warningVisible: idleWarningVisible, staySignedIn } = useIdleSession({
+    token,
+    sessionId,
+    idleExpiresAt,
+    onExpire: expireSessionLocally,
+  });
 
   useEffect(() => {
     if (!token || user?.role !== "manager") return undefined;
@@ -715,7 +748,7 @@ function App() {
     };
   }, [token, refreshUnreadCount]);
 
-  function handleLogin(newToken, newUser) {
+  function handleLogin(newToken, newUser, loginSession) {
     if (sessionRef.current.token && sessionRef.current.token !== newToken) {
       clearSessionCache(sessionRef.current.token);
     }
@@ -725,10 +758,17 @@ function App() {
       setTheme(accountAppearance);
     }
 
+    const nextSessionId = loginSession?.id || "";
+    const nextIdleExpiresAt = loginSession?.idleExpiresAt || "";
+
     const nextSession = { token: newToken, user: newUser };
     sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
+    sessionStorage.setItem("facilityfix_session_id", nextSessionId);
+    sessionStorage.setItem("facilityfix_idle_expires_at", nextIdleExpiresAt);
+    setSessionId(nextSessionId);
+    setIdleExpiresAt(nextIdleExpiresAt);
     setLogoutWarning("");
     setSession(nextSession);
   }
@@ -780,18 +820,8 @@ function App() {
           response.status === 401 &&
           sessionRef.current.token === token
         ) {
-          // Do not leave an invalid JWT in sessionStorage. This can happen
-          // when another tab/device signs out and revokes earlier tokens.
-          clearSessionCache(token);
-          sessionStorage.removeItem("facilityfix_token");
-          sessionStorage.removeItem("facilityfix_user");
-
-          const expiredSession = { token: null, user: null };
-          sessionRef.current = expiredSession;
-          setSession(expiredSession);
-          setTicketCount(null);
-          setUnreadCount(0);
-          setLogoutWarning("Your session has ended. Please log in again.");
+          // A backend-rejected session must be cleared locally as well.
+          expireSessionLocally("Your session has ended. Please log in again.");
         }
 
         return;
@@ -805,7 +835,7 @@ function App() {
     } catch {
       // Keep the last known profile visible if a refresh is temporarily unavailable.
     }
-  }, [token, handleUserUpdated]);
+  }, [token, handleUserUpdated, expireSessionLocally]);
 
   useEffect(() => {
     if (!token) return undefined;
@@ -847,16 +877,7 @@ function App() {
       revocationFailed = true;
     } finally {
       // Always end the local session, even if the network is unavailable.
-      clearSessionCache(token);
-      sessionStorage.removeItem("facilityfix_token");
-      sessionStorage.removeItem("facilityfix_user");
-      const signedOutSession = { token: null, user: null };
-      sessionRef.current = signedOutSession;
-      setSession(signedOutSession);
-      setTicketCount(null);
-      setUnreadCount(0);
-
-      setLogoutWarning(
+      expireSessionLocally(
         revocationFailed
           ? "You have been signed out on this device, but the server could not confirm session revocation. Your previous token may remain valid until it expires."
           : "",
@@ -1146,6 +1167,24 @@ function App() {
 
   return (
     <div className={user ? "app app-authenticated" : "app app-public"}>
+      {user && idleWarningVisible && (
+        <div className="idle-session-overlay" role="presentation">
+          <section
+            className="idle-session-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="idle-session-title"
+          >
+            <p className="eyebrow">SESSION SECURITY</p>
+            <h2 id="idle-session-title">Are you still using FacilityFix?</h2>
+            <p>Your session will end in two minutes due to inactivity.</p>
+            <button type="button" onClick={staySignedIn}>
+              Stay signed in
+            </button>
+          </section>
+        </div>
+      )}
+
       {!user && logoutWarning && (
         <p className="error-message" role="alert">
           {logoutWarning}
