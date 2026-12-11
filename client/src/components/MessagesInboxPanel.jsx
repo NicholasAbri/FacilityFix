@@ -165,7 +165,22 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       if (!response.ok) return;
 
       setTicket(data.ticket || null);
-      setMessages(data.messages || []);
+      const latestMessages = data.messages || [];
+      setMessages((current) => {
+        const oldestLatest = latestMessages[0]?.createdAt
+          ? new Date(latestMessages[0].createdAt).getTime()
+          : null;
+        const latestIds = new Set(latestMessages.map((message) => message.id));
+        const previouslyLoadedOlder = oldestLatest
+          ? current.filter(
+              (message) =>
+                !latestIds.has(message.id) &&
+                new Date(message.createdAt).getTime() < oldestLatest,
+            )
+          : current;
+
+        return [...previouslyLoadedOlder, ...latestMessages];
+      });
       setUnread(Boolean(data.unread));
       setCanMarkRead(Boolean(data.canMarkRead));
       setHasOlderMessages(Boolean(data.hasMore));
