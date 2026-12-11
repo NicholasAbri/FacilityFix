@@ -56,13 +56,8 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
   const activeFloors = (facility?.floors || []).filter((floor) => floor.status === "active");
   const activeSpaceTypes = (facility?.spaceTypes || []).filter((type) => type.status === "active");
 
-  useEffect(() => {
-    if (!floorId && activeFloors.length) setFloorId(activeFloors[0].id);
-  }, [facility, floorId]);
-
-  useEffect(() => {
-    if (!spaceTypeId && activeSpaceTypes.length) setSpaceTypeId(activeSpaceTypes[0].id);
-  }, [facility, spaceTypeId]);
+  const selectedFloorId = floorId || activeFloors[0]?.id || "";
+  const selectedSpaceTypeId = spaceTypeId || activeSpaceTypes[0]?.id || "";
 
   async function submitReview(action) {
     setSaving(true);
@@ -70,7 +65,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
 
     try {
       const body = action === "add_to_catalogue"
-        ? { action, floorId, spaceTypeId, spaceName }
+        ? { action, floorId: selectedFloorId, spaceTypeId: selectedSpaceTypeId, spaceName }
         : { action };
 
       const response = await fetch(`${API_URL}/${ticket._id}/location-review`, {
@@ -122,7 +117,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
               <label htmlFor={`review-floor-${ticket._id}`}>Floor / level</label>
               <select
                 id={`review-floor-${ticket._id}`}
-                value={floorId}
+                value={selectedFloorId}
                 onChange={(event) => setFloorId(event.target.value)}
                 disabled={saving}
                 required
@@ -135,7 +130,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
               <label htmlFor={`review-type-${ticket._id}`}>Space type</label>
               <select
                 id={`review-type-${ticket._id}`}
-                value={spaceTypeId}
+                value={selectedSpaceTypeId}
                 onChange={(event) => setSpaceTypeId(event.target.value)}
                 disabled={saving}
                 required
@@ -155,7 +150,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
                 disabled={saving}
               />
 
-              <button type="submit" disabled={saving || !floorId || !spaceTypeId}>
+              <button type="submit" disabled={saving || !selectedFloorId || !selectedSpaceTypeId}>
                 {saving ? "Adding..." : "Add to catalogue and complete review"}
               </button>
             </form>
