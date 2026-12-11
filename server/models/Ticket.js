@@ -71,6 +71,15 @@ const ticketSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    locationReviewAction: {
+      type: String,
+      enum: ["marked_reviewed", "added_to_catalogue"],
+      default: null,
+    },
+    locationCatalogueSpaceId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
 
     description: {
       type: String,
