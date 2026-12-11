@@ -402,3 +402,35 @@ Implemented on `facilityfix-development`. Local Node test execution and real Res
 
 Do not run data-changing workflow tests against production or a database whose separation from production has not been confirmed. Do not deploy until local verification and provider configuration are complete.
 
+## Blueprint Phase 9 — Security and account management
+
+Security audit and targeted hardening have been applied to `facilityfix-development`. Local test execution and safe end-to-end verification remain pending.
+
+### Changes implemented
+
+- Reporter and Repairer access revocation now increments the linked user's `tokenVersion`, invalidating all currently issued sessions.
+- Reactivating a previously revoked Reporter or Repairer also increments `tokenVersion`. A token issued before revocation cannot become usable again after access is restored; the user must sign in again.
+- Uploads still enforce the existing 5 MB and one-file limits and accepted MIME types. The upload middleware now also checks the JPEG, PNG or WebP file signature against the declared MIME type before either ticket or profile images reach Cloudinary.
+- Authorized Reporter/Repairer registration now enforces bcrypt's 72-byte password input limit, matching the Reporter access-request flow.
+- The initial Manager setup script also enforces bcrypt's 72-byte limit, while retaining its existing 12-character minimum.
+- Added five Node built-in tests for accepted image signatures, MIME/signature mismatch, unsupported formats and invalid input.
+
+### Existing protections confirmed during the audit
+
+- Protected APIs use JWT verification, active-account checks, token-version checks and role authorization.
+- Reporter and Repairer requests additionally require a matching active authorization record.
+- Manager-only management routes use server-side Manager authorization.
+- Login and registration have dedicated rate limits, with an additional API-wide rate limit.
+- Helmet security headers and an explicit CORS origin allowlist are enabled.
+- Email-change verification uses a random single-use token stored as a SHA-256 hash, with a 30-minute expiry; Reporter/Repairer authorization email updates are part of the same MongoDB transaction.
+- Profile photo changes for Reporter/Repairer remain subject to Manager approval; Managers can manage their own photo directly.
+
+### Local verification required
+
+1. Pull `facilityfix-development`.
+2. Run `npm --prefix server test`. The suite now contains the existing eight email tests plus five image-validation tests.
+3. Run `node --check` on `server/routes/auth.js`, `server/routes/manager.js`, `server/middleware/upload.js`, `server/utils/imageValidation.js` and `server/scripts/createManager.js`.
+4. Do not test revocation/reactivation or image-upload mutations against the original database. Those end-to-end checks must wait until an isolated development environment is available and explicitly confirmed.
+5. In that isolated environment, verify Reporter and Repairer revocation blocks an existing token, reactivation still rejects the old token, and a fresh login works. Also test valid and MIME-mismatched image uploads for both ticket and profile endpoints.
+
+No production branch, deployed service, production database or production environment setting has been changed.
