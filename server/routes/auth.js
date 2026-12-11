@@ -1,8 +1,11 @@
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { randomUUID } = require("crypto");
 
 const User = require("../models/User");
+const Session = require("../models/Session");
+const { SESSION_IDLE_TIMEOUT_MS } = require("../constants/session");
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const ReporterAccessRequest = require("../models/ReporterAccessRequest");
@@ -473,12 +476,26 @@ router.post("/login", async (req, res) => {
       throw new Error("JWT_SECRET is not configured.");
     }
 
+    const tokenVersion = Number.isInteger(user.tokenVersion)
+      ? user.tokenVersion
+      : 0;
+    const sessionId = randomUUID();
+    const now = new Date();
+    const idleExpiresAt = new Date(now.getTime() + SESSION_IDLE_TIMEOUT_MS);
+
+    await Session.create({
+      user: user._id,
+      sessionId,
+      tokenVersion,
+      lastActivityAt: now,
+      idleExpiresAt,
+    });
+
     const token = jwt.sign(
       {
         sub: user._id.toString(),
-        tokenVersion: Number.isInteger(user.tokenVersion)
-          ? user.tokenVersion
-          : 0,
+        tokenVersion,
+        sid: sessionId,
       },
       process.env.JWT_SECRET,
       { expiresIn: "8h" },
@@ -487,6 +504,10 @@ router.post("/login", async (req, res) => {
     return res.json({
       message: "Login successful.",
       token,
+      session: {
+        id: sessionId,
+        idleExpiresAt,
+      },
       user: {
         id: user._id,
         name: user.name,
@@ -511,14 +532,64 @@ router.post("/login", async (req, res) => {
 });
 
 // ========================================
+// EXTEND THIS DEVICE'S SESSION AFTER GENUINE USER ACTIVITY
+// ========================================
+
+router.post("/session/activity", requireAuth, async (req, res) => {
+  try {
+    const now = new Date();
+    const idleExpiresAt = new Date(now.getTime() + SESSION_IDLE_TIMEOUT_MS);
+
+    const updatedSession = await Session.findOneAndUpdate(
+      {
+        _id: req.sessionRecord._id,
+        revokedAt: null,
+        idleExpiresAt: { $gt: now },
+      },
+      {
+        $set: {
+          lastActivityAt: now,
+          idleExpiresAt,
+        },
+      },
+      { new: true },
+    ).select("sessionId idleExpiresAt");
+
+    if (!updatedSession) {
+      return res.status(401).json({
+        message: "Your session has expired. Please sign in again.",
+      });
+    }
+
+    return res.json({
+      message: "Session activity recorded.",
+      session: {
+        id: updatedSession.sessionId,
+        idleExpiresAt: updatedSession.idleExpiresAt,
+      },
+    });
+  } catch (error) {
+    console.error("Recording session activity failed:", error.message);
+    return res.status(500).json({
+      message: "Unable to extend your session right now.",
+    });
+  }
+});
+
+// ========================================
 // LOG OUT AND REVOKE EXISTING TOKENS
 // ========================================
 
 router.post("/logout", requireAuth, async (req, res) => {
   try {
+    const revokedAt = new Date();
     await User.updateOne(
       { _id: req.user._id },
       { $inc: { tokenVersion: 1 } },
+    );
+    await Session.updateMany(
+      { user: req.user._id, revokedAt: null },
+      { $set: { revokedAt } },
     );
 
     return res.json({
