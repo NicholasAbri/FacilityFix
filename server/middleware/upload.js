@@ -1,4 +1,5 @@
 const multer = require("multer");
+const { isAllowedImageBuffer } = require("../utils/imageValidation");
 
 // Image formats allowed by FacilityFix.
 const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -6,7 +7,7 @@ const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
 // Store the uploaded image temporarily in server memory.
 const storage = multer.memoryStorage();
 
-// Check the file before accepting it.
+// Check the declared MIME type before accepting the file.
 function fileFilter(req, file, callback) {
   if (!allowedImageTypes.includes(file.mimetype)) {
     return callback(
@@ -24,11 +25,11 @@ const upload = multer({
   fileFilter,
   limits: {
     fileSize: 5 * 1024 * 1024, // 5 MB
-    files: 1, // One photo per ticket
+    files: 1, // One photo per request
   },
 });
 
-// Handle upload errors and pass valid requests forward.
+// Handle upload errors and verify the actual file signature before continuing.
 function handlePhotoUpload(req, res, next) {
   upload.single("photo")(req, res, (error) => {
     if (error) {
@@ -40,6 +41,12 @@ function handlePhotoUpload(req, res, next) {
 
       return res.status(400).json({
         message: error.message || "Photo upload failed.",
+      });
+    }
+
+    if (req.file && !isAllowedImageBuffer(req.file.buffer, req.file.mimetype)) {
+      return res.status(400).json({
+        message: "The uploaded file content does not match a supported JPG, PNG or WebP image.",
       });
     }
 
