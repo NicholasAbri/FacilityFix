@@ -653,12 +653,12 @@ The existing access, ticket workflow, profile, Settings, caching, email code and
 
 ## Phase 1 — Facility data foundation: implementation checkpoint
 
-**Status: Backend source added; local runtime verification pending.**
+**Status: Backend source and model validation are implemented; the full server test suite has passed locally. Isolated-database endpoint and permission verification remains pending.**
 
 Files added:
 - `server/constants/facility.js` — single-facility key, built-in space categories and name normalization.
 - `server/models/Facility.js` — singleton Facility model with embedded floors, space types and spaces, stable subdocument IDs, validation and setup state.
-- `server/models/Facility.test.js` — 12 model validation tests.
+- `server/models/Facility.test.js` — 14 model validation tests.
 - `server/routes/facility.js` — authenticated facility read and Manager-only facility/floor/category/space/setup APIs.
 
 Existing file updated:
@@ -679,7 +679,7 @@ Verification performed in this work session:
 - No facility records or user accounts were created or modified. No production configuration, deployment or `main` branch was changed.
 
 Next local verification after pulling `facilityfix-development`:
-1. `npm --prefix server test` — expected 31 tests total (19 existing + 12 new), subject to the user's local result.
+1. The user has run `npm --prefix server test`: **33 passed, 0 failed** (19 existing tests + 14 Facility model tests).
 2. `node --check server/constants/facility.js`
 3. `node --check server/models/Facility.js`
 4. `node --check server/models/Facility.test.js`
@@ -726,3 +726,27 @@ Post-change source syntax parsing passed for:
 - `server/routes/facility.js`
 
 **Important:** the actual Node test runner has not yet been run against this second correction. The developer must pull the latest branch and rerun `npm --prefix server test`. Expected total remains 32 tests. Phase 1 stays open until the reported local test suite passes.
+
+### Phase 1 local test confirmation — 11 December 2026
+
+The user pulled commit `d25cbc2` on `facilityfix-development` and ran:
+
+```powershell
+npm --prefix server test
+```
+
+**Result: 33 tests passed, 0 failed, 0 skipped.**
+
+The passing suite includes 14 Facility model tests covering:
+- Singleton/default draft state and the built-in category list.
+- Required facility identity/location fields and required creator reference.
+- Optional contact fields and contact-email validation.
+- Predefined/custom space types.
+- Case/whitespace-insensitive uniqueness for active space types and floors.
+- Same-floor space-name uniqueness while allowing the same name on different floors.
+- Active-space floor references and completed-facility requirements.
+
+The other 19 existing tests also passed (appearance preferences, email-service behaviour and image-signature validation).
+
+This confirms the full server test suite locally. It does **not** yet confirm live API behaviour, route-level authorization against a database, the local frontend build, or end-to-end onboarding. Those checks must use a confirmed isolated development database and approved test Manager account. No production data or deployment was touched.
+
