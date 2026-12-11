@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
+import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
@@ -623,6 +624,17 @@ function RepairerPage({ token }) {
                         </button>
                       </div>
                     )}
+
+                    <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
+                      {ticket.reporter && (
+                        <TicketParticipantProfile
+                          token={token}
+                          ticketId={ticket._id}
+                          participantId={ticket.reporter}
+                          label="Reporter"
+                        />
+                      )}
+                    </div>
 
                     {/* TICKET DETAILS */}
                     <div className="ticket-details">
