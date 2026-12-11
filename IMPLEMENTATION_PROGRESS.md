@@ -845,3 +845,39 @@ Behaviour:
 - No live facility or ticket records were created or modified by the implementation work.
 - The facility setup wizard has rendered locally, but its save/persisted-data flow has not yet been exercised. Phase 3 end-to-end checks require the local development facility to have a completed setup with at least one active floor and space.
 - Do not test data-changing workflows against production.
+
+## Phase 4 — View Profile from tickets (11 December 2026)
+
+### Implemented checkpoint
+
+- Added a reusable ticket participant profile preview modal with loading, error and retry states, Escape/backdrop/close handling, responsive layout and theme-aware styling.
+- Added **View Reporter profile** to Manager ticket cards.
+- Added **View Repairer profile** to Reporter ticket cards when a Repairer is assigned.
+- Added **View Reporter profile** to Repairer Assigned Jobs and Work History cards.
+- Manager ticket cards also expose the assigned Repairer's profile when a Repairer is assigned.
+- Preview fields: active full name, username, role, approved profile photo (with initials fallback) and account status.
+- Email privacy rule: email is returned only to a Manager viewing a participant on a ticket. Reporter and Repairer previews do not return email addresses.
+- Removed the assigned Repairer's email from the general ticket-list payload. The card's existing assigned-name display remains unchanged.
+- Added a backend endpoint that validates ticket ID/participant ID and confirms the viewer's relationship to the specific ticket before returning profile data.
+- Access rules: Manager can view the ticket's Reporter and currently assigned Repairer; Reporter can view the currently assigned Repairer on their own ticket; the currently assigned Repairer can view the Reporter on that ticket.
+- Profile endpoint selects only approved public identity fields; password hashes and unrelated account details are not exposed.
+- Added unit tests for ticket-participant access checks and role-based email serialization.
+
+### Files changed
+
+- `server/routes/tickets.js`
+- `server/utils/ticketProfileAccess.js` (new)
+- `server/utils/ticketProfileAccess.test.js` (new; 12 tests)
+- `client/src/components/TicketParticipantProfile.jsx` (new)
+- `client/src/pages/TicketsPage.jsx`
+- `client/src/pages/RepairerPage.jsx`
+- `client/src/pages/RepairerHistoryPage.jsx`
+- `client/src/App.css`
+
+### Verification required
+
+- Run the server test suite; the previous user-reported baseline was 38 passing tests, and 12 new profile access/privacy tests have since been added.
+- Run JavaScript syntax checks for `server/routes/tickets.js` and `server/utils/ticketProfileAccess.js`.
+- Run the frontend production build.
+- In the isolated local development environment, sign in as Manager, Reporter and Repairer and verify the profile buttons, correct participant profiles, email visibility, unauthorized-access rejection, modal closing and mobile layout.
+- No ticket, user or facility database records were changed by the Phase 4 implementation. No production deployment or `main` branch changes were made.
