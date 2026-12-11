@@ -31,6 +31,7 @@ app.use("/api/auth/reporter-requests", registerLimiter);
 app.use("/api/auth/reporter-request-status", registerLimiter);
 
 app.use("/api/tickets", require("./routes/tickets"));
+app.use("/api/reports", require("./routes/reports"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/profile", require("./routes/profile"));
 app.use("/api/notifications", require("./routes/notifications"));
