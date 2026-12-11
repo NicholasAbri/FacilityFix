@@ -26,6 +26,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const [messages, setMessages] = useState([]);
   const messageHistoryRef = useRef(null);
   const shouldScrollLatestRef = useRef(false);
+  const hasLoadedOlderMessagesRef = useRef(false);
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [nextMessageCursor, setNextMessageCursor] = useState(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -82,6 +83,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     if (!selection?.ticketId || !selection?.type) return;
 
     const requestVersion = ++threadRequestVersionRef.current;
+    hasLoadedOlderMessagesRef.current = false;
     shouldScrollLatestRef.current = true;
     setLoadingThread(true);
     setThreadError("");
@@ -220,26 +222,34 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       shouldScrollLatestRef.current = isNearLatest;
 
       const latestMessages = data.messages || [];
-      setMessages((current) => {
-        const oldestLatestMessage = latestMessages[0] || null;
-        const oldestLatestTime = oldestLatestMessage
-          ? new Date(oldestLatestMessage.createdAt).getTime()
-          : null;
-        const latestIds = new Set(latestMessages.map((message) => message.id));
-        const previouslyLoadedOlder = oldestLatestMessage
-          ? current.filter((message) => {
-              if (latestIds.has(message.id)) return false;
 
-              const messageTime = new Date(message.createdAt).getTime();
-              return (
-                messageTime < oldestLatestTime ||
-                (messageTime === oldestLatestTime && message.id < oldestLatestMessage.id)
-              );
-            })
-          : current;
+      if (!hasLoadedOlderMessagesRef.current) {
+        setMessages(latestMessages);
+        setHasOlderMessages(Boolean(data.hasMore));
+        setNextMessageCursor(data.nextCursor || null);
+      } else {
+        setMessages((current) => {
+          const oldestLatestMessage = latestMessages[0] || null;
+          const oldestLatestTime = oldestLatestMessage
+            ? new Date(oldestLatestMessage.createdAt).getTime()
+            : null;
+          const latestIds = new Set(latestMessages.map((message) => message.id));
+          const previouslyLoadedOlder = oldestLatestMessage
+            ? current.filter((message) => {
+                if (latestIds.has(message.id)) return false;
 
-        return [...previouslyLoadedOlder, ...latestMessages];
-      });
+                const messageTime = new Date(message.createdAt).getTime();
+                return (
+                  messageTime < oldestLatestTime ||
+                  (messageTime === oldestLatestTime && message.id < oldestLatestMessage.id)
+                );
+              })
+            : current;
+
+          return [...previouslyLoadedOlder, ...latestMessages];
+        });
+      }
+
       setUnread(Boolean(data.unread));
       setCanMarkRead(Boolean(data.canMarkRead));
     } catch {
@@ -283,6 +293,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
 
   function closeConversation() {
     threadRequestVersionRef.current += 1;
+    hasLoadedOlderMessagesRef.current = false;
     setSelected(null);
     setTicket(null);
     setMessages([]);
@@ -321,6 +332,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
         return;
       }
 
+      hasLoadedOlderMessagesRef.current = true;
       setMessages((current) => [...(data.messages || []), ...current]);
       setHasOlderMessages(Boolean(data.hasMore));
       setNextMessageCursor(data.nextCursor || null);
