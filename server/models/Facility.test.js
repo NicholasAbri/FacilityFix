@@ -110,6 +110,19 @@ test("facility allows predefined and custom space type sources", async () => {
   await assert.doesNotReject(facility.validate());
 });
 
+
+
+test("facility rejects duplicate active space type names ignoring case", async () => {
+  const facility = makeFacility();
+  addSpaceType(facility, "Generator Room", "custom");
+  addSpaceType(facility, " generator   room ", "custom");
+
+  await assert.rejects(facility.validate(), (error) => {
+    assert.ok(error.errors["spaceTypes.1.name"]);
+    return true;
+  });
+});
+
 test("facility rejects duplicate active floor names ignoring case", async () => {
   const facility = makeFacility();
   addFloor(facility, "First Floor");
