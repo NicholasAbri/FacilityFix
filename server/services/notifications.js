@@ -1,5 +1,6 @@
 const User = require("../models/User");
 const Notification = require("../models/Notification");
+const { isNotificationEnabled } = require("../utils/notificationPreferences");
 
 async function createNotifications(userIds, notification) {
   const uniqueIds = [
@@ -14,37 +15,18 @@ async function createNotifications(userIds, notification) {
 
   try {
   const category = notification.category || "general";
-  const preferenceKeyByCategory = {
-    ticket: "ticketUpdates",
-    assignment: "ticketUpdates",
-    ticket_status: "ticketUpdates",
-    message: "messages",
-    profile: "profileUpdates",
-    announcement: "announcements",
-    general: "general",
-  };
-
   let eligibleIds = uniqueIds;
 
-  // Account-access and email-verification notices are essential and cannot
-  // be disabled from Inbox preferences.
-  if (!["access", "email"].includes(category)) {
-    const preferenceKey = preferenceKeyByCategory[category];
-    if (preferenceKey) {
-      const users = await User.find({ _id: { $in: uniqueIds } })
-        .select("preferences.inbox.notificationCategories")
-        .lean();
+  const users = await User.find({ _id: { $in: uniqueIds } })
+    .select("preferences.inbox.notificationCategories")
+    .lean();
 
-      const allowed = new Set(
-        users
-          .filter((user) =>
-            user.preferences?.inbox?.notificationCategories?.[preferenceKey] !== false
-          )
-          .map((user) => user._id.toString()),
-      );
-      eligibleIds = uniqueIds.filter((id) => allowed.has(id));
-    }
-  }
+  const allowed = new Set(
+    users
+      .filter((user) => isNotificationEnabled(category, user.preferences))
+      .map((user) => user._id.toString()),
+  );
+  eligibleIds = uniqueIds.filter((id) => allowed.has(id));
 
   if (!eligibleIds.length) return 0;
 
