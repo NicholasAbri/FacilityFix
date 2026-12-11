@@ -571,3 +571,8 @@ Agreed Facility Profile baseline for the single-building deployment:
 - Optional branding/contact information must not block initial onboarding.
 
 This records the approved product structure; no Facility Profile feature has yet been implemented by this decision.
+
+
+### Confirmed floor-order management (11 December 2026)
+
+The developer approved Manager-controlled floor reordering. Reordering affects only display order in Facility Information and location selectors; it must not rename floors, change floor/space identities, or alter historical ticket location references. This is agreed design scope; not yet implemented.
