@@ -2,7 +2,7 @@
 
 ## Current position
 
-**Current active roadmap phase: Phase 3 — Ticket location integration.** The Reporter location selector, structured ticket location storage, and Manager unlisted-location review flow have been implemented on `facilityfix-development`. A fresh frontend build and server test run for these changes are pending. Phase 2's combined frontend build passed locally, and the user confirmed that the Manager setup wizard renders in the browser; saving the facility and verifying persisted setup data remain pending.
+**Current active roadmap phase: Phase 4 — View Profile from tickets.** Phase 2 setup was completed locally in the isolated `facilityfix_local_development` database. Phase 3's location selector, structured ticket references and Manager review controls are implemented; the user confirmed 38 server tests passed and the frontend build passed with 48 modules. Full browser end-to-end checks for Phase 3's location workflow remain outstanding. Phase 4 profile preview, role-based API access and email visibility rules are now implemented on `facilityfix-development`; its fresh local test/build and browser verification are pending.
 
 
 **Phase 1 — demonstration-safe improvements: complete and locally confirmed.**  
@@ -516,18 +516,17 @@ Visual and interaction verification is still required while signed in as Manager
 No real account data was modified by the build or automated tests. Do not change preferences on genuine accounts unless the user chooses to do so for testing.
 
 
-## Product-design notes — Inbox messaging and ticket profiles (11 December 2026)
+## Product-design notes — Inbox messaging (11 December 2026)
 
 The following decisions and proposals were captured during product discussion; they are not implemented features:
 
 - The existing Inbox contains system notifications and Manager announcements. A proposed redesign separates **Messages** (ticket conversations) from **Notifications**.
 - Recommended messaging direction is ticket-based communication with a shared Reporter–Manager–assigned Repairer conversation, plus a separate Manager/Repairer-only internal discussion area. Exact permissions and first-release scope remain to be settled.
-- Add **View Profile** on both ticket cards and ticket detail pages across Manager, Reporter and Repairer workspaces, on desktop and mobile. Profile access must be limited by ticket relationship and role.
-- Current minimum profile identity is name, email and role. Profile photo and username are possible additions, not yet confirmed for this profile preview. Email visibility rules still need a final decision.
+- **View Profile from tickets** has moved from product proposal to implementation. See the Phase 4 checkpoint below for the exact profile fields, role relationship checks and email visibility policy.
 - Repairer responsibilities: review assigned maintenance work, carry it out, communicate progress, move jobs through In Progress and Work Completed; Manager performs final resolution.
 - Inbox preferences inside Settings are under discussion; default view, notification categories and read behaviour are candidate controls.
 
-See the corresponding discussion section in `IMPLEMENTATION_PLAN.md` for detail. Do not start implementation until the messaging and profile visibility rules are finalised with the developer.
+Messaging scope remains under discussion; Phase 4 ticket-profile visibility rules have now been decided and implemented as recorded below.
 
 
 ## Confirmed product scope — one building (11 December 2026)
