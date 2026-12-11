@@ -434,3 +434,16 @@ Security audit and targeted hardening have been applied to `facilityfix-developm
 5. In that isolated environment, verify Reporter and Repairer revocation blocks an existing token, reactivation still rejects the old token, and a fresh login works. Also test valid and MIME-mismatched image uploads for both ticket and profile endpoints.
 
 No production branch, deployed service, production database or production environment setting has been changed.
+
+## Blueprint Phase 9 — local automated verification update
+
+The user pulled the Phase 9 security changes and confirmed the following checks on the local development environment:
+
+- `npm --prefix server test`: **13 tests passed, 0 failed** (8 email-service tests and 5 image-validation tests).
+- `node --check server/routes/auth.js`: passed.
+- `node --check server/routes/manager.js`: passed.
+- `node --check server/middleware/upload.js`: passed.
+- `node --check server/utils/imageValidation.js`: passed.
+- `node --check server/scripts/createManager.js`: passed.
+
+These results verify the automated tests and JavaScript syntax only. End-to-end account revocation/reactivation and real file-upload checks remain pending and must be performed only in an isolated development database/environment. No production account, ticket, file or deployment was changed.
