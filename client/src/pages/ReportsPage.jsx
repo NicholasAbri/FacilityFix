@@ -282,14 +282,14 @@ function ReportsPage({ token, user }) {
                 Reporter
                 <select value={filters.reporterId} onChange={(event) => updateFilter("reporterId", event.target.value)}>
                   <option value="">All reporters</option>
-                  {reporters.map((reporter) => <option value={reporter.id} key={reporter.id}>{reporter.name}</option>)}
+                  {reporters.filter((reporter) => reporter.registered && reporter.registeredUser).map((reporter) => <option value={reporter.registeredUser} key={reporter.id}>{reporter.name}</option>)}
                 </select>
               </label>
               <label>
                 Repairer
                 <select value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
                   <option value="">All repairers</option>
-                  {repairers.map((repairer) => <option value={repairer.registeredUser || repairer.id} key={repairer.id}>{repairer.name}</option>)}
+                  {repairers.filter((repairer) => repairer.registered && repairer.registeredUser).map((repairer) => <option value={repairer.registeredUser} key={repairer.id}>{repairer.name}</option>)}
                 </select>
               </label>
             </>
