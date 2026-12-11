@@ -784,9 +784,13 @@ router.patch(
               recipient: previousRepairer,
               relatedTicket: ticket._id,
               category: "message",
-              readAt: null,
             },
-            { $set: { readAt: new Date() } },
+            {
+              $set: {
+                readAt: new Date(),
+                targetPath: "",
+              },
+            },
           );
         } catch (notificationError) {
           console.error(
