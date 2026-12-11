@@ -62,16 +62,21 @@ async function markConversationRead(conversation, userId) {
 }
 
 async function markMessageNotificationsRead(userId, ticketId, type, readAt) {
-  await Notification.updateMany(
-    {
-      recipient: userId,
-      category: "message",
-      relatedTicket: ticketId,
-      relatedConversationType: type,
-      readAt: null,
-    },
-    { $set: { readAt } },
-  );
+  try {
+    await Notification.updateMany(
+      {
+        recipient: userId,
+        category: "message",
+        relatedTicket: ticketId,
+        relatedConversationType: type,
+        readAt: null,
+      },
+      { $set: { readAt } },
+    );
+  } catch (error) {
+    // A notification update must not block access to the conversation itself.
+    console.error("Marking message notifications as read failed:", error.message);
+  }
 }
 
 async function findVisibleTickets(user) {
@@ -441,22 +446,27 @@ router.post("/tickets/:ticketId", async (req, res) => {
 
     await markConversationRead(conversation, req.user._id);
 
-    const recipients = await messageRecipients(ticket, type, req.user._id);
-    const targetPath =
-      `/inbox?view=messages&ticketId=${ticket._id.toString()}&type=${type}`;
+    try {
+      const recipients = await messageRecipients(ticket, type, req.user._id);
+      const targetPath =
+        `/inbox?view=messages&ticketId=${ticket._id.toString()}&type=${type}`;
 
-    await createNotifications(recipients, {
-      category: "message",
-      title: `New message on ticket #${ticket.ticketNumber}`,
-      message: type === "internal"
-        ? `${req.user.name} sent a message in the internal discussion.`
-        : `${req.user.name} sent a message about this maintenance ticket.`,
-      targetPath,
-      relatedTicket: ticket._id,
-      relatedConversationType: type,
-      sender: req.user._id,
-      senderName: req.user.name,
-    });
+      await createNotifications(recipients, {
+        category: "message",
+        title: `New message on ticket #${ticket.ticketNumber}`,
+        message: type === "internal"
+          ? `${req.user.name} sent a message in the internal discussion.`
+          : `${req.user.name} sent a message about this maintenance ticket.`,
+        targetPath,
+        relatedTicket: ticket._id,
+        relatedConversationType: type,
+        sender: req.user._id,
+        senderName: req.user.name,
+      });
+    } catch (notificationError) {
+      // The message is already stored; a failed alert must not invite a duplicate resend.
+      console.error("Delivering ticket message alerts failed:", notificationError.message);
+    }
 
     return res.status(201).json({
       message: "Your message has been sent.",
