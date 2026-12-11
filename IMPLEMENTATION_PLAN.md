@@ -745,19 +745,20 @@ The first backend foundation for reliable historical reporting has been added on
 The first Reports feature slice has been added to `facilityfix-development`. It is implemented in code but has **not yet been locally verified or browser-tested**.
 
 **Backend**
-- Added `server/services/reports.js` for date/status/urgency/priority/location/account filter validation, role-based ticket scoping, trend/location/workload aggregations, report row serialization and CSV generation.
+- Added `server/services/reports.js` for date/status/urgency/location/account filter validation, role-based ticket scoping, trend/location/workload aggregations, report row serialization and CSV generation.
 - Added `server/routes/reports.js` with authenticated `GET /api/reports` and `GET /api/reports/export.csv` endpoints.
 - Mounted the Reports router in `server/server.js`.
 - Manager reports can cover the facility and filter to an individual registered Reporter or Repairer. Reporter reports are restricted to their own submitted tickets. Repairer reports are restricted to tickets assigned to that Repairer now or recorded in their own historical assignment events.
 - Report categories: ticket history, monthly maintenance trends/status/urgency breakdowns, Repairer workload, and location reports.
-- Supported filters: created date range, status, urgency (including legacy model values), priority, floor, space, Reporter and Repairer where permitted.
+- Supported filters are scoped to the report category: ticket history uses date range, status, current urgency labels, Reporter and Repairer; maintenance trends use date range; repairer workload supports Repairer selection; location reports support floor and space.
+- Legacy stored urgency values are mapped to current user-facing labels. Priority is intentionally not exposed as a report filter until Manager priority assignment is available in the site.
 - CSV export follows the same authentication, role scope and filters as the on-screen report. Spreadsheet formula-leading cells are neutralized.
 - Report query results are capped at 5,000 tickets per request and expose total/returned/truncated metadata so the user can narrow filters for large result sets.
 
 **Frontend**
 - Added `client/src/pages/ReportsPage.jsx` and the Reports route/navigation entry for Manager, Reporter and Repairer.
 - Manager sees the four report categories; Reporter and Repairer see their own ticket-history view only.
-- Added date, status, urgency, priority, floor, space, Reporter and Repairer filters (the account filters are Manager-only).
+- Added category-specific date, status, urgency, floor, space, Reporter and Repairer filters; account filters are Manager-only. Unsupported priority filtering was removed until the Manager UI exposes priority assignment.
 - Added CSV export and browser print layout for Print / Save PDF.
 - Added responsive report tables, summary cards, activity history and print styling in `client/src/App.css`.
 
