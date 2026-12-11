@@ -567,3 +567,43 @@ The developer confirmed the following behaviour:
 - The ticket retains the original Reporter-entered location snapshot regardless of the review outcome.
 
 The exact review-state labels, audit fields and whether the Manager may revise the review outcome later remain implementation details to define.
+
+
+## Reports and ticket-history design — 11 December 2026
+
+The developer approved adding a dedicated **Reports** area to FacilityFix. This is product scope for design and later implementation; it is not currently claimed as implemented.
+
+### Role-based access
+
+- **Manager:** Facility-wide maintenance reports and complete ticket history. The Manager can filter and generate reports for the whole facility, a date range, floor/location, status, urgency/priority, and an individual Reporter or Repairer.
+- **Reporter:** Personal reports and ticket history limited to tickets they submitted.
+- **Repairer:** Personal work reports and job history limited to tickets assigned to them, including their assignment/work history.
+
+Backend authorization must enforce these data boundaries; hiding report filters in the frontend is not sufficient.
+
+### Proposed Manager reports
+
+- Ticket history: all tickets, historical statuses and dates.
+- Maintenance trends over a selected period.
+- Repairer workload and work history.
+- Location-based reports by floor and space.
+- Individual Reporter reports showing only that person's submitted tickets.
+- Individual Repairer reports showing that person's assigned/completed work.
+
+### Filters and export
+
+- Candidate filters: date range, ticket status, urgency, manager-set priority, floor, space, Reporter and Repairer.
+- Initial export formats proposed: CSV for spreadsheet analysis and PDF for printable reports.
+- Exports must respect the active filters and the signed-in user's report permissions. Include the report generation date and selected reporting period.
+- Report totals and summaries must be derived from persisted ticket records and the authoritative ticket history, not hand-maintained counters.
+- Historical location and assignment details must remain accurate when locations are renamed/moved or tickets are reassigned.
+
+### Remaining design decisions
+
+- Final list of report types and metrics.
+- Whether CSV/PDF export is available to Reporter and Repairer or limited by role.
+- Exact columns and presentation for each report.
+- Ticket status-change/audit history data required to calculate reliable resolution and work-duration metrics.
+- Pagination, large-export handling and export limits.
+
+The Manager's ability to generate reports for an individual Reporter or Repairer is specifically approved.
