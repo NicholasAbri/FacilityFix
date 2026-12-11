@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const Announcement = require("../models/Announcement");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
+const { isNotificationEnabled } = require("../utils/notificationPreferences");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
 
@@ -160,8 +161,7 @@ router.post("/", async (req, res) => {
     }
 
     const eligibleRecipients = recipients.filter(
-      (recipient) =>
-        recipient.preferences?.inbox?.notificationCategories?.announcements !== false,
+      (recipient) => isNotificationEnabled("announcement", recipient.preferences),
     );
 
     if (!eligibleRecipients.length) {
