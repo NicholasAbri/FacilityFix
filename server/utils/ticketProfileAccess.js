@@ -21,6 +21,19 @@ function canViewTicketParticipantProfile({ user, ticket, participantId }) {
   return isReporterParticipant || isAssignedRepairerParticipant;
 }
 
+function serializeTicketParticipantProfile(participant, viewerRole) {
+  return {
+    id: participant._id.toString(),
+    name: participant.name,
+    username: participant.username || "",
+    role: participant.role,
+    profilePhotoUrl: participant.profilePhotoUrl || "",
+    accountStatus: participant.isActive ? "Active" : "Inactive",
+    email: viewerRole === "manager" ? participant.email : null,
+  };
+}
+
 module.exports = {
   canViewTicketParticipantProfile,
+  serializeTicketParticipantProfile,
 };
