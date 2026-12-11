@@ -24,6 +24,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const threadRequestVersionRef = useRef(0);
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
+  const messageHistoryRef = useRef(null);
+  const shouldScrollLatestRef = useRef(false);
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [nextMessageCursor, setNextMessageCursor] = useState(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -80,6 +82,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     if (!selection?.ticketId || !selection?.type) return;
 
     const requestVersion = ++threadRequestVersionRef.current;
+    shouldScrollLatestRef.current = true;
     setLoadingThread(true);
     setThreadError("");
 
@@ -206,6 +209,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       }
 
       setTicket(data.ticket || null);
+      const historyContainer = messageHistoryRef.current;
+      const isNearLatest = !historyContainer ||
+        historyContainer.scrollHeight - historyContainer.scrollTop - historyContainer.clientHeight < 100;
+      if (isNearLatest) shouldScrollLatestRef.current = true;
+
       const latestMessages = data.messages || [];
       setMessages((current) => {
         const oldestLatestMessage = latestMessages[0] || null;
@@ -233,6 +241,15 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       // Preserve the open thread if a background refresh is temporarily unavailable.
     }
   }, [token, navigate, loadConversations]);
+
+  const latestMessageId = messages[messages.length - 1]?.id;
+
+  useEffect(() => {
+    if (!shouldScrollLatestRef.current || !messageHistoryRef.current) return;
+
+    messageHistoryRef.current.scrollTop = messageHistoryRef.current.scrollHeight;
+    shouldScrollLatestRef.current = false;
+  }, [latestMessageId]);
 
   useEffect(() => {
     if (!selected) return undefined;
@@ -273,6 +290,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     if (!selected || !nextMessageCursor || loadingOlder) return;
     const selection = selected;
 
+    shouldScrollLatestRef.current = false;
     setLoadingOlder(true);
     setThreadError("");
 
@@ -506,7 +524,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
                 )}
               </header>
 
-              <div className="message-thread-history" aria-live="polite">
+              <div
+                className="message-thread-history"
+                aria-live="polite"
+                ref={messageHistoryRef}
+              >
                 {hasOlderMessages && (
                   <button
                     type="button"
