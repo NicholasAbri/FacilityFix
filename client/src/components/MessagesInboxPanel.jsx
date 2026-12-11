@@ -13,7 +13,7 @@ function conversationKey(ticketId, type) {
   return `${ticketId}:${type}`;
 }
 
-function MessagesInboxPanel({ token, user }) {
+function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
@@ -42,6 +42,20 @@ function MessagesInboxPanel({ token, user }) {
       : null,
     [conversations, selected],
   );
+
+  const refreshNotificationUnreadCount = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `${API}/notifications?filter=all&limit=1`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      onUnreadCountChange?.(Number(data.unreadCount) || 0);
+    } catch {
+      // Keep the last known Inbox badge while notifications are unavailable.
+    }
+  }, [token, onUnreadCountChange]);
 
   const loadConversations = useCallback(async () => {
     setError("");
@@ -93,6 +107,7 @@ function MessagesInboxPanel({ token, user }) {
             ? { ...item, unread: false }
             : item
         ));
+        refreshNotificationUnreadCount();
       }
     } catch (err) {
       setTicket(null);
@@ -101,7 +116,7 @@ function MessagesInboxPanel({ token, user }) {
     } finally {
       setLoadingThread(false);
     }
-  }, [token, markOnOpen]);
+  }, [token, markOnOpen, refreshNotificationUnreadCount]);
 
   useEffect(() => {
     setLoadingList(true);
@@ -214,6 +229,7 @@ function MessagesInboxPanel({ token, user }) {
           ? { ...item, unread: false }
           : item
       ));
+      refreshNotificationUnreadCount();
     } catch (err) {
       setThreadError(err.message || "Unable to update this conversation.");
     }
