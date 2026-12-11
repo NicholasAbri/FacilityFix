@@ -73,3 +73,13 @@ test("missing preferences keep optional notifications enabled by default", () =>
 test("unknown notification categories remain enabled by default", () => {
   assert.equal(isNotificationEnabled("unknown_category", {}), true);
 });
+
+
+test("security notifications cannot be disabled", () => {
+  assert.equal(
+    isNotificationEnabled("security", {
+      inbox: { notificationCategories: { security: false } },
+    }),
+    true,
+  );
+});
