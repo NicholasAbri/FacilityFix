@@ -703,3 +703,8 @@ A role-aware Facility Information page has been added at `/facility`:
 - The new page is linked in all three role navigation menus.
 
 The shared page has been implemented but the latest combined frontend build and desktop/mobile browser checks are still required. Facility logo upload/display management is not included in this checkpoint; the current Facility API does not expose a logo update operation.
+
+
+## Phase 3 implementation checkpoint — 11 December 2026
+
+The first implementation checkpoint covers the Reporter selector, structured location references/snapshots, legacy compatibility, and Manager review of unlisted locations. Implementation is on `facilityfix-development`; frontend build, server tests and local end-to-end verification are pending. No live ticket or facility records were changed. Review remains independent of the ticket's maintenance status.
