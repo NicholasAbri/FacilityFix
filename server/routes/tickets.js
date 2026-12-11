@@ -6,7 +6,10 @@ const Counter = require("../models/Counter");
 const User = require("../models/User");
 const Facility = require("../models/Facility");
 const { SINGLE_FACILITY_KEY, normalizeName } = require("../constants/facility");
-const { canViewTicketParticipantProfile } = require("../utils/ticketProfileAccess");
+const {
+  canViewTicketParticipantProfile,
+  serializeTicketParticipantProfile,
+} = require("../utils/ticketProfileAccess");
 
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
@@ -1255,16 +1258,7 @@ router.get(
       }
 
       return res.json({
-        profile: {
-          id: participant._id.toString(),
-          name: participant.name,
-          username: participant.username || "",
-          role: participant.role,
-          profilePhotoUrl: participant.profilePhotoUrl || "",
-          accountStatus: participant.isActive ? "Active" : "Inactive",
-          // Email addresses are limited to the Facility Manager view.
-          email: req.user.role === "manager" ? participant.email : null,
-        },
+        profile: serializeTicketParticipantProfile(participant, req.user.role),
       });
     } catch (error) {
       console.error("Fetching ticket participant profile failed:", error.message);
