@@ -37,8 +37,8 @@ async function requireAuth(req, res, next) {
       });
     }
 
-    // Tokens issued before tokenVersion existed are treated as version zero.
-    // This preserves existing sessions until the user signs out once.
+    // Older accounts without tokenVersion are treated as version zero.
+    // The per-device session ID is still required below for authenticated access.
     const tokenVersion = Number.isInteger(user.tokenVersion)
       ? user.tokenVersion
       : 0;
