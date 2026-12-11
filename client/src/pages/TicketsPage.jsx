@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
+import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
@@ -51,7 +52,13 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
   const [editingTicket, setEditingTicket] = useState(null);
   const [editForm, setEditForm] = useState({
-    location: "",
+    locationSelection: {
+      locationType: "registered",
+      floorId: "",
+      spaceTypeId: "",
+      spaceId: "",
+      unlistedLocationDescription: "",
+    },
     description: "",
     urgency: "Not urgent",
   });
@@ -185,7 +192,21 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     setEditingTicket(ticket);
 
     setEditForm({
-      location: ticket.location || "",
+      locationSelection: ticket.locationType === "registered"
+        ? {
+            locationType: "registered",
+            floorId: ticket.floorId || "",
+            spaceTypeId: ticket.spaceTypeId || "",
+            spaceId: ticket.spaceId || "",
+            unlistedLocationDescription: "",
+          }
+        : {
+            locationType: "unlisted",
+            floorId: "",
+            spaceTypeId: "",
+            spaceId: "",
+            unlistedLocationDescription: ticket.locationSnapshot?.description || ticket.location || "",
+          },
       description: ticket.description || "",
       urgency: editableUrgency(ticket.urgency),
     });
@@ -280,7 +301,11 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify({
+          ...editForm.locationSelection,
+          description: editForm.description,
+          urgency: editForm.urgency,
+        }),
       });
 
       const data = await response.json();
@@ -661,16 +686,14 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                       >
                         <h3>Edit {ticket.ticketNumber}</h3>
 
-                        <label htmlFor={`edit-location-${ticket._id}`}>
-                          Location
-                        </label>
-
-                        <input
-                          id={`edit-location-${ticket._id}`}
-                          name="location"
-                          value={editForm.location}
-                          onChange={handleEditChange}
-                          required
+                        <FacilityLocationSelector
+                          token={token}
+                          value={editForm.locationSelection}
+                          onChange={(locationSelection) => setEditForm((current) => ({
+                            ...current,
+                            locationSelection,
+                          }))}
+                          disabled={savingEdit}
                         />
 
                         <label htmlFor={`edit-description-${ticket._id}`}>
