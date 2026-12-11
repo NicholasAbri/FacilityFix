@@ -537,3 +537,18 @@ The developer approved **both individual and bulk space creation** for the Manag
 - Tickets must reference the individual space record and preserve a location snapshot for historical accuracy.
 
 The exact bulk-entry interaction (for example, entering a list of room names in a multi-row form) remains a UI design detail.
+
+
+### Confirmed Reporter location fallback (11 December 2026)
+
+The developer approved allowing a Reporter to submit a ticket when the affected area is not present in the registered location catalogue.
+
+- The normal flow is to select a registered active floor, space type and specific space.
+- Include a **Location not listed** fallback.
+- When selected, require the Reporter to enter a useful free-text location description. Additional directions/landmarks can also be supplied.
+- Do not block ticket submission solely because the location is not yet registered.
+- Preserve the Reporter-entered location as a snapshot on the ticket, clearly distinguishing it from a registered location reference.
+- The Manager can review the unlisted location and decide whether to add a new floor/space or category to the official catalogue. Reporters cannot directly modify the catalogue.
+- Existing ticket location history must remain unchanged if the Manager later adds or renames a matching registered location.
+
+The exact notification behaviour for unlisted locations and any Manager review queue remain to be designed.
