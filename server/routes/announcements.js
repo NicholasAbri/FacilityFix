@@ -140,7 +140,7 @@ router.post("/", async (req, res) => {
           { _id: { $ne: req.user._id } },
         ],
         isActive: true,
-      }).select("_id name email role");
+      }).select("_id name email role preferences.inbox.notificationCategories");
 
       if (!recipient) {
         return res.status(404).json({
@@ -150,12 +150,23 @@ router.post("/", async (req, res) => {
 
       recipients = [recipient];
     } else {
-      recipients = await User.find(recipientFilter).select("_id name email role");
+      recipients = await User.find(recipientFilter).select("_id name email role preferences.inbox.notificationCategories");
     }
 
     if (!recipients.length) {
       return res.status(409).json({
         message: "There are no active users in the selected audience.",
+      });
+    }
+
+    const eligibleRecipients = recipients.filter(
+      (recipient) =>
+        recipient.preferences?.inbox?.notificationCategories?.announcements !== false,
+    );
+
+    if (!eligibleRecipients.length) {
+      return res.status(409).json({
+        message: "The selected audience currently has Inbox announcements turned off.",
       });
     }
 
@@ -167,13 +178,13 @@ router.post("/", async (req, res) => {
       message,
       audience,
       targetUser: individualRecipient?._id || null,
-      recipientCount: recipients.length,
+      recipientCount: eligibleRecipients.length,
       createdBy: req.user._id,
     });
 
     try {
       await Notification.insertMany(
-        recipients.map((recipient) => ({
+        eligibleRecipients.map((recipient) => ({
           recipient: recipient._id,
           sourceType: "announcement",
           category: "announcement",
@@ -198,15 +209,15 @@ router.post("/", async (req, res) => {
 
     return res.status(201).json({
       message:
-        recipients.length === 1
+        eligibleRecipients.length === 1
           ? "Announcement sent to 1 user."
-          : `Announcement sent to ${recipients.length} users.`,
+          : `Announcement sent to ${eligibleRecipients.length} users.`,
       announcement: {
         id: announcement._id.toString(),
         title: announcement.title,
         message: announcement.message,
         audience: announcement.audience,
-        recipientCount: recipients.length,
+        recipientCount: eligibleRecipients.length,
         targetUser: individualRecipient
           ? {
               id: individualRecipient._id.toString(),
