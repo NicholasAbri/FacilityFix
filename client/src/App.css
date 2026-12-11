@@ -5708,3 +5708,98 @@ footer {
     grid-column: auto;
   }
 }
+
+
+.ticket-location-review {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 18px;
+  padding: 15px;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent);
+  border-radius: 11px;
+  background: var(--surface-soft);
+}
+
+.ticket-location-review > div:first-child strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.ticket-location-review > div:first-child p {
+  margin: 0 0 5px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.ticket-location-review > div:first-child small {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.ticket-location-review-add {
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+}
+
+.ticket-location-review-add summary {
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ticket-location-review-add form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ticket-location-review-add form label {
+  margin: 4px 0 0;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.ticket-location-review-add form input,
+.ticket-location-review-add form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.ticket-location-review-add form button {
+  margin-top: 6px;
+}
+
+.ticket-location-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.ticket-location-reviewed {
+  width: fit-content;
+  margin: 7px 0 12px !important;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--surface-soft);
+  color: var(--text-secondary) !important;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .ticket-location-review {
+    padding: 12px;
+  }
+
+  .ticket-location-review-actions button,
+  .ticket-location-review-add form button {
+    width: 100%;
+  }
+}
