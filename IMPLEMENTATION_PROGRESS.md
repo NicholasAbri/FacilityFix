@@ -2,6 +2,9 @@
 
 ## Current position
 
+**Current active roadmap phase: Phase 2 — Manager onboarding and Facility Information.** The initial Manager setup wizard has been added on `facilityfix-development`; its local build and browser interaction checks are pending. Facility Information management for all roles remains a later Phase 2 checkpoint.
+
+
 **Phase 1 — demonstration-safe improvements: complete and locally confirmed.**  
 **Phase 2 — access experiences: implemented and locally confirmed.**  
 **Phase 3 — ticket workflow and server-enforced logout: implemented and locally confirmed.**  
@@ -645,7 +648,7 @@ The current authoritative phase sequence is now the 12 implementation phases (1�
 11. Full application verification.
 12. Release and deployment, approval-gated.
 
-**Current active phase: Phase 1 — Facility data foundation.**
+**Current active phase: Phase 2 — Manager onboarding and Facility Information. Phase 1 model-test verification is complete; live database/API verification remains an explicit pending check.**
 
 The existing access, ticket workflow, profile, Settings, caching, email code and security work remains part of the existing codebase and will be preserved and verified; this roadmap is not a reason to rebuild it. The new feature phases are sequenced so the facility model is established before onboarding, ticket-location selectors, reports or messaging depend on it.
 
@@ -750,3 +753,39 @@ The other 19 existing tests also passed (appearance preferences, email-service b
 
 This confirms the full server test suite locally. It does **not** yet confirm live API behaviour, route-level authorization against a database, the local frontend build, or end-to-end onboarding. Those checks must use a confirmed isolated development database and approved test Manager account. No production data or deployment was touched.
 
+## Phase 1 API source review and verification boundary
+
+The Facility route implementation was reviewed directly from the current development-branch source.
+
+Source review confirms:
+- The router applies `requireAuth` to all Facility endpoints.
+- Facility creation, edits, floor/category/space management and setup completion use Manager-only authorization.
+- The setup-status endpoint is Manager-only.
+- Other authenticated roles can read the Facility only after setup is complete; draft Facility information is not exposed to Reporter or Repairer.
+- Duplicate, reference and archive constraints are validated in the route/model layers.
+
+**Not verified:** no authenticated requests were sent to a running local API, and no database records were created or changed. The local `MONGODB_URI` target is not confirmed as separate from production. Do not run write-based endpoint checks until a verified development database is available. This is a verification limitation, not an additional in-app feature.
+
+## Phase 2A — first-login Manager setup wizard
+
+**Implementation added on `facilityfix-development`; local build and browser verification pending.**
+
+Files added/updated:
+- Added `client/src/pages/FacilitySetupPage.jsx`.
+- Added `API_URLS.facility` to `client/src/config/api.js`.
+- Updated `client/src/App.jsx` with a Manager facility-setup status gate and the authenticated `/facility-setup` route.
+- Updated `client/src/App.jsx` so the setup route uses a focused layout with a sign-out action instead of the normal workspace navigation.
+- Added responsive, theme-token-based styling to `client/src/App.css`.
+
+Wizard behaviour:
+- After Manager login, the app checks `GET /api/facility/setup/status`. Managers with no facility or an incomplete setup are directed to `/facility-setup` before entering the normal Manager workspace.
+- The wizard loads an existing draft and resumes based on saved facility/floor/space records. It does not rely on local browser-only form state to preserve progress.
+- Step 1 saves required building identity/address fields and optional description/contact details using the existing Facility API.
+- Step 2 adds floors.
+- Step 3 supports adding a custom space type, adding one space, and bulk-adding spaces to a selected floor.
+- Step 4 reviews the saved facility, floors, space types and spaces, then calls the existing setup-completion endpoint.
+- The wizard requires at least one floor and one space before allowing completion.
+- On successful completion, the Manager is returned to the normal Manager overview.
+- No database credentials, environment variables, Manager accounts, Facility records, production settings or deployment targets were changed by this implementation.
+
+**Current verification required:** pull the latest development branch and run `npm --prefix client run build`. If the build passes, test the wizard only after a verified development database is available. Until then, do not enter real Facility details into an environment that may use production data.
