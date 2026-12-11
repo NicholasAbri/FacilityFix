@@ -33,6 +33,19 @@ const WORKSPACE_PREFERENCES = {
   ],
 };
 
+const DEFAULT_INBOX_PREFERENCES = {
+  defaultView: "notifications",
+  notificationCategories: {
+    ticketUpdates: true,
+    messages: true,
+    profileUpdates: true,
+    announcements: true,
+    general: true,
+  },
+  markMessagesReadOnOpen: true,
+  markNotificationsReadOnOpen: true,
+};
+
 const WORKSPACE_SHORTCUTS = {
   manager: [
     { label: "Overview", description: "Review the facility workspace.", to: "/manager/overview" },
@@ -58,10 +71,12 @@ function SettingsPage({
   user,
   onThemeChange,
   onDefaultWorkspaceChange,
+  onInboxPreferencesChange,
   onLogout,
 }) {
   const [savingTheme, setSavingTheme] = useState(false);
   const [savingWorkspace, setSavingWorkspace] = useState(false);
+  const [savingInbox, setSavingInbox] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", message: "" });
 
   const shortcuts = WORKSPACE_SHORTCUTS[user?.role] || [];
@@ -69,6 +84,14 @@ function SettingsPage({
   const roleName = ROLE_LABELS[user?.role] || "FacilityFix user";
   const selectedWorkspace =
     user?.preferences?.defaultWorkspace || workspaceOptions[0]?.value || "";
+  const inboxPreferences = {
+    ...DEFAULT_INBOX_PREFERENCES,
+    ...(user?.preferences?.inbox || {}),
+    notificationCategories: {
+      ...DEFAULT_INBOX_PREFERENCES.notificationCategories,
+      ...(user?.preferences?.inbox?.notificationCategories || {}),
+    },
+  };
 
   async function savePreference(field, value) {
     const response = await fetch(`${API_URLS.base}/profile/preferences`, {
@@ -135,6 +158,29 @@ function SettingsPage({
       });
     } finally {
       setSavingWorkspace(false);
+    }
+  }
+
+  async function saveInboxPreferences(nextPreferences) {
+    if (!token || savingInbox) return;
+
+    setSavingInbox(true);
+    setFeedback({ type: "", message: "" });
+
+    try {
+      const data = await savePreference("inbox", nextPreferences);
+      onInboxPreferencesChange?.(data.preferences?.inbox || nextPreferences);
+      setFeedback({
+        type: "success",
+        message: "Your Inbox preferences have been saved.",
+      });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message: error.message || "Unable to save your Inbox preferences.",
+      });
+    } finally {
+      setSavingInbox(false);
     }
   }
 
@@ -208,6 +254,106 @@ function SettingsPage({
           <button className="settings-signout-button" type="button" onClick={onLogout}>
             Sign out of FacilityFix
           </button>
+        </section>
+
+        <section className="settings-card settings-inbox-card" aria-labelledby="inbox-settings-heading">
+          <div className="settings-card-heading">
+            <div className="settings-heading-icon" aria-hidden="true">✉</div>
+            <div>
+              <h3 id="inbox-settings-heading">Inbox</h3>
+              <p>Choose how Messages and Notifications behave.</p>
+            </div>
+          </div>
+
+          <label className="settings-select-label" htmlFor="settings-inbox-default-view">
+            Default Inbox view
+          </label>
+          <select
+            id="settings-inbox-default-view"
+            value={inboxPreferences.defaultView}
+            onChange={(event) =>
+              saveInboxPreferences({ ...inboxPreferences, defaultView: event.target.value })
+            }
+            disabled={savingInbox}
+          >
+            <option value="messages">Messages</option>
+            <option value="notifications">Notifications</option>
+          </select>
+
+          <div className="settings-inbox-options">
+            <label className="settings-inbox-toggle">
+              <input
+                type="checkbox"
+                checked={inboxPreferences.markMessagesReadOnOpen}
+                onChange={(event) =>
+                  saveInboxPreferences({
+                    ...inboxPreferences,
+                    markMessagesReadOnOpen: event.target.checked,
+                  })
+                }
+                disabled={savingInbox}
+              />
+              <span>
+                <strong>Mark conversations as read when opened</strong>
+                <small>Turn this off to mark each conversation as read manually.</small>
+              </span>
+            </label>
+            <label className="settings-inbox-toggle">
+              <input
+                type="checkbox"
+                checked={inboxPreferences.markNotificationsReadOnOpen}
+                onChange={(event) =>
+                  saveInboxPreferences({
+                    ...inboxPreferences,
+                    markNotificationsReadOnOpen: event.target.checked,
+                  })
+                }
+                disabled={savingInbox}
+              />
+              <span>
+                <strong>Mark notifications as read when opened</strong>
+                <small>Turn this off to use the Mark as read action yourself.</small>
+              </span>
+            </label>
+          </div>
+
+          <div className="settings-inbox-categories">
+            <strong>Optional notification categories</strong>
+            {[
+              ["ticketUpdates", "Ticket updates", "Submission, assignment and work-status updates."],
+              ["messages", "New messages", "Alerts when someone sends a ticket message."],
+              ["profileUpdates", "Profile updates", "Profile photo and account-profile workflow updates."],
+              ["announcements", "Manager announcements", "Announcements sent to your role or account."],
+              ["general", "General updates", "Other non-critical FacilityFix updates."],
+            ].map(([key, label, description]) => (
+              <label className="settings-inbox-toggle" key={key}>
+                <input
+                  type="checkbox"
+                  checked={inboxPreferences.notificationCategories[key] !== false}
+                  onChange={(event) =>
+                    saveInboxPreferences({
+                      ...inboxPreferences,
+                      notificationCategories: {
+                        ...inboxPreferences.notificationCategories,
+                        [key]: event.target.checked,
+                      },
+                    })
+                  }
+                  disabled={savingInbox}
+                />
+                <span>
+                  <strong>{label}</strong>
+                  <small>{description}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <p className="settings-note">
+            {savingInbox
+              ? "Saving Inbox preferences…"
+              : "Account-access and email-verification notices are always delivered and cannot be disabled."}
+          </p>
         </section>
 
         <section className="settings-card settings-startpage-card" aria-labelledby="start-page-heading">
