@@ -23,6 +23,7 @@ const notificationSchema = new mongoose.Schema(
         "profile",
         "email",
         "access",
+        "security",
         "announcement",
         "message",
         "general",
