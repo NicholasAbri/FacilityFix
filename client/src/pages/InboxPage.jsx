@@ -7,9 +7,9 @@ import MessagesInboxPanel from "../components/MessagesInboxPanel";
 const API = API_URLS.base;
 
 const FILTERS = [
-  { value: "all", label: "All messages" },
-  { value: "unread", label: "Unread" },
-  { value: "system", label: "System" },
+  { value: "all", label: "All notifications" },
+  { value: "unread", label: "Unread notifications" },
+  { value: "system", label: "System alerts" },
   { value: "announcement", label: "Announcements" },
 ];
 
