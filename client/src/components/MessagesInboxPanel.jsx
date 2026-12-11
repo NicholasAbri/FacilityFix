@@ -208,16 +208,21 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       setTicket(data.ticket || null);
       const latestMessages = data.messages || [];
       setMessages((current) => {
-        const oldestLatest = latestMessages[0]?.createdAt
-          ? new Date(latestMessages[0].createdAt).getTime()
+        const oldestLatestMessage = latestMessages[0] || null;
+        const oldestLatestTime = oldestLatestMessage
+          ? new Date(oldestLatestMessage.createdAt).getTime()
           : null;
         const latestIds = new Set(latestMessages.map((message) => message.id));
-        const previouslyLoadedOlder = oldestLatest
-          ? current.filter(
-              (message) =>
-                !latestIds.has(message.id) &&
-                new Date(message.createdAt).getTime() < oldestLatest,
-            )
+        const previouslyLoadedOlder = oldestLatestMessage
+          ? current.filter((message) => {
+              if (latestIds.has(message.id)) return false;
+
+              const messageTime = new Date(message.createdAt).getTime();
+              return (
+                messageTime < oldestLatestTime ||
+                (messageTime === oldestLatestTime && message.id < oldestLatestMessage.id)
+              );
+            })
           : current;
 
         return [...previouslyLoadedOlder, ...latestMessages];
