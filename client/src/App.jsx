@@ -574,6 +574,12 @@ function App() {
     if (sessionRef.current.token && sessionRef.current.token !== newToken) {
       clearSessionCache(sessionRef.current.token);
     }
+
+    const accountAppearance = newUser?.preferences?.appearance;
+    if (["light", "dark", "system"].includes(accountAppearance)) {
+      setTheme(accountAppearance);
+    }
+
     const nextSession = { token: newToken, user: newUser };
     sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
@@ -591,6 +597,11 @@ function App() {
       ...currentSession,
       user: { ...currentSession.user, ...updatedUser },
     };
+
+    const accountAppearance = updatedUser?.preferences?.appearance;
+    if (["light", "dark", "system"].includes(accountAppearance)) {
+      setTheme(accountAppearance);
+    }
 
     sessionRef.current = nextSession;
     sessionStorage.setItem(
@@ -848,7 +859,13 @@ function App() {
             user={user}
             allowedRoles={["manager", "reporter", "repairer"]}
           >
-            <SettingsPage theme={theme} onThemeChange={setTheme} />
+            <SettingsPage
+              theme={theme}
+              token={token}
+              user={user}
+              onThemeChange={setTheme}
+              onLogout={handleLogout}
+            />
           </RequireAuth>
         }
       />
