@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const Session = require("../models/Session");
 
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
@@ -51,6 +52,28 @@ async function requireAuth(req, res, next) {
       });
     }
 
+    // New logins carry a device/browser session ID. Legacy tokens without a
+    // session record must sign in again before protected access is granted.
+    if (typeof decoded.sid !== "string" || !decoded.sid) {
+      return res.status(401).json({
+        message: "Your session must be refreshed. Please sign in again.",
+      });
+    }
+
+    const sessionRecord = await Session.findOne({
+      user: user._id,
+      sessionId: decoded.sid,
+      tokenVersion: presentedTokenVersion,
+      revokedAt: null,
+      idleExpiresAt: { $gt: new Date() },
+    });
+
+    if (!sessionRecord) {
+      return res.status(401).json({
+        message: "Your session has expired or ended. Please sign in again.",
+      });
+    }
+
     if (user.role === "reporter") {
       const reporterAuthorization = await ReporterAuthorization.findOne({
         email: user.email,
@@ -80,6 +103,7 @@ async function requireAuth(req, res, next) {
     }
 
     req.user = user;
+    req.sessionRecord = sessionRecord;
     next();
   } catch (error) {
     console.error("Authentication error:", error.message);
