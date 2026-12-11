@@ -2,15 +2,15 @@
 
 ## Current position
 
-**Current active roadmap phase: Phase 4 — View Profile from tickets.** Phase 2 setup was completed locally in the isolated `facilityfix_local_development` database. Phase 3's location selector, structured ticket references and Manager review controls are implemented; the user confirmed 38 server tests passed and the frontend build passed with 48 modules. Full browser end-to-end checks for Phase 3's location workflow remain outstanding. Phase 4 profile preview, role-based API access and email visibility rules are now implemented on `facilityfix-development`; its fresh local test/build and browser verification are pending.
+**Current active roadmap phase: Phase 5 — Inbox and ticket messaging.** Phase 2 setup was completed in the isolated `facilityfix_local_development` database. Phase 3 location integration was confirmed locally by the user. Phase 4 profile previews, role-based API access and email privacy rules are implemented; the user reported 50 server tests passing, a successful 49-module frontend build and successful backend syntax checks. Manual confirmation of the profile modal remains outstanding. Phase 5 messaging, separate internal discussions, reassignment access rules, unread handling and Inbox preferences are now implemented on `facilityfix-development`; fresh local tests, build and browser verification are pending.
 
 
 **Phase 1 — demonstration-safe improvements: complete and locally confirmed.**  
 **Phase 2 — access experiences: implemented and locally confirmed.**  
 **Phase 3 — ticket workflow and server-enforced logout: implemented and locally confirmed.**  
-**Phase 4 — profile workflows: implemented; the user has confirmed the main profile and photo-management interactions. Actual email delivery still requires Resend configuration.**  
+**Profile workflows: implemented; the user has confirmed the main profile and photo-management interactions. Actual email delivery still requires Resend configuration.**  
 **Inbox and Manager announcements: implemented; the user has confirmed announcement delivery, unread/read handling, and the key ticket notification workflows.**  
-**Phase 5 — Settings and appearance themes: implemented; core theme and Manager toast interactions have been locally exercised. Full role-by-role visual review remains.**
+**Settings and appearance themes: implemented; core theme and Manager toast interactions have been locally exercised. Full role-by-role visual review remains.**
 **Supporting work — session-aware caching/navigation: implemented on the development branch; local build and browser verification are pending.**  
 **Blueprint Phase 7 — Dark mode: Light/Dark/System modes are implemented, but account-level appearance syncing across devices remains outstanding.**  
 **Blueprint Phase 8 — Email notifications: implemented on `facilityfix-development`; local Node tests and real Resend delivery checks remain pending.**
@@ -516,17 +516,60 @@ Visual and interaction verification is still required while signed in as Manager
 No real account data was modified by the build or automated tests. Do not change preferences on genuine accounts unless the user chooses to do so for testing.
 
 
+
+
+## Phase 5 — Inbox and ticket messaging (11 December 2026)
+
+### Implemented checkpoint
+
+- Added `TicketConversation` and `TicketMessage` models. A ticket can have one shared (`public`) thread and one Manager/Repairer-only (`internal`) thread.
+- Added server-side participant checks for all conversation list, read, send and mark-read operations.
+- Manager can access both conversation types; Reporter can access only the shared thread on their own tickets; Repairer can access a ticket's threads only while currently assigned to it.
+- Internal discussion is unavailable to Reporter accounts. The server rejects internal messages when a ticket has no current Repairer assignment.
+- Assignment changes revoke the prior Repairer's access through live relationship checks, retain existing messages, and clear outstanding unread message alerts for the former assignee. The new assigned Repairer can read retained history.
+- Added message sender/role snapshots, timestamps, 4,000-character message validation, cursor-based older-message pagination, and per-user conversation read state.
+- Added generic message notifications to other current participants. Notification content does not include the private message body.
+- Split the Inbox into Messages and Notifications while preserving the previous notification filters, mark-read actions and Manager announcements.
+- Added account-synchronised Inbox Settings: default Messages/Notifications tab, optional notification categories, and automatic/manual read behaviour for conversations and notifications.
+- Account-access, email-verification and security notices bypass optional notification preferences.
+- No message attachments, read receipts visible to other participants or automatic message deletion are included in this first pass.
+
+### Files added or updated
+
+- Added `server/models/TicketConversation.js` and `server/models/TicketMessage.js`.
+- Added `server/models/TicketConversation.test.js` and `server/models/TicketMessage.test.js`.
+- Added `server/utils/ticketConversationAccess.js` and tests.
+- Added `server/utils/notificationPreferences.js` and tests.
+- Added `server/routes/messages.js`; mounted `/api/messages`.
+- Updated `server/models/User.js`, `server/models/Notification.js`, `server/services/notifications.js`, `server/routes/profile.js`, `server/routes/auth.js`, `server/routes/announcements.js` and `server/routes/tickets.js`.
+- Added `client/src/components/MessagesInboxPanel.jsx`; updated `client/src/pages/InboxPage.jsx`, `client/src/pages/SettingsPage.jsx` and `client/src/App.css`.
+
+### Local verification required
+
+1. Pull `facilityfix-development`.
+2. Run `npm --prefix server test` and `npm --prefix client run build`.
+3. Confirm the server starts against the isolated `facilityfix_local_development` database.
+4. Test a shared Reporter–Manager–Repairer message thread and a private Manager–Repairer discussion.
+5. Confirm the Reporter cannot see or open internal discussion routes.
+6. Reassign a local test ticket and confirm the previous Repairer loses access while the new assignee retains the thread history.
+7. Verify unread indicators, message notifications, manual/automatic read behaviour, Settings persistence and responsive desktop/mobile presentation.
+8. Verify older message pagination and ensure the existing Notifications and Manager Announcements still work.
+
+No local test run or browser verification of the Phase 5 changes has yet been reported. No production environment, deployed service or `main` branch was changed.
+
 ## Product-design notes — Inbox messaging (11 December 2026)
 
-The following decisions and proposals were captured during product discussion; they are not implemented features:
+The Phase 5 product decisions below have now been implemented on `facilityfix-development`:
 
-- The existing Inbox contains system notifications and Manager announcements. A proposed redesign separates **Messages** (ticket conversations) from **Notifications**.
-- Recommended messaging direction is ticket-based communication with a shared Reporter–Manager–assigned Repairer conversation, plus a separate Manager/Repairer-only internal discussion area. Exact permissions and first-release scope remain to be settled.
-- **View Profile from tickets** has moved from product proposal to implementation. See the Phase 4 checkpoint below for the exact profile fields, role relationship checks and email visibility policy.
-- Repairer responsibilities: review assigned maintenance work, carry it out, communicate progress, move jobs through In Progress and Work Completed; Manager performs final resolution.
-- Inbox preferences inside Settings are under discussion; default view, notification categories and read behaviour are candidate controls.
-
-Messaging scope remains under discussion; Phase 4 ticket-profile visibility rules have now been decided and implemented as recorded below.
+- Inbox is divided into **Messages** and **Notifications**; the existing notification filters, Manager announcements and read actions remain available.
+- Each ticket has one shared Reporter–Manager–current assigned Repairer conversation and a separate internal Manager–current assigned Repairer discussion.
+- Reporters cannot access internal discussions. A Repairer can access conversations only while currently assigned to the ticket. Manager access is retained for oversight and historical review.
+- Reassignment immediately removes the former Repairer's access; messages are retained and available to the new assigned Repairer. Unread message alerts for the former assignee are cleared.
+- Messages store sender/role snapshots and timestamps. Per-user conversation unread state supports automatic mark-on-open or manual mark-as-read. Older messages are paginated.
+- Settings stores each user's default Inbox view, optional notification categories and read behaviour. Account-access, email-verification and security notices are not affected by optional notification preferences.
+- Attachments and participant-facing read receipts are not in the initial scope. Messages are not automatically deleted; a formal retention and cleanup policy remains undecided.
+- **View Profile from tickets** is implemented; see the Phase 4 checkpoint below for the fields, role relationship checks and email visibility policy.
+- Repairer responsibilities remain: review assigned work, communicate progress, move jobs through In Progress and Work Completed; Manager performs final resolution.
 
 
 ## Confirmed product scope — one building (11 December 2026)
@@ -647,7 +690,7 @@ The current authoritative phase sequence is now the 12 implementation phases (1�
 11. Full application verification.
 12. Release and deployment, approval-gated.
 
-**Current active phase: Phase 2 — Manager onboarding and Facility Information. Phase 1 model-test verification is complete; live database/API verification remains an explicit pending check.**
+**Current active phase: Phase 5 — Inbox and ticket messaging. Phase 2 setup and Phase 3 location integration have been exercised locally; Phase 4 automated checks passed, with the profile modal click still to be confirmed. Phase 5 local verification is pending.**
 
 The existing access, ticket workflow, profile, Settings, caching, email code and security work remains part of the existing codebase and will be preserved and verified; this roadmap is not a reason to rebuild it. The new feature phases are sequenced so the facility model is established before onboarding, ticket-location selectors, reports or messaging depend on it.
 
