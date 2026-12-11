@@ -514,3 +514,13 @@ The developer agreed to the proposed Facility Profile structure for the single-b
 - Reporter and Repairer have read-only access.
 
 The facility name and physical location are the minimum required facility identity details. Optional details should not block the Manager from completing first-time setup. Exact address-field validation and display formatting can be determined during implementation design.
+
+
+### Confirmed floor-order management (11 December 2026)
+
+The developer approved allowing the Manager to reorder floors independently of their names.
+
+- The Manager can change the display order of floors in Facility Information and location selectors.
+- Reordering must not rename floors or alter the identity of any floor or space.
+- Existing tickets must continue to reference the same floor/space records after reordering; ticket history and location references must not be rewritten.
+- The selected order is a presentation/sorting attribute, not a change to the building's historical maintenance records.
