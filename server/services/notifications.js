@@ -12,6 +12,7 @@ async function createNotifications(userIds, notification) {
 
   if (!uniqueIds.length) return 0;
 
+  try {
   const category = notification.category || "general";
   const preferenceKeyByCategory = {
     ticket: "ticketUpdates",
@@ -61,7 +62,6 @@ async function createNotifications(userIds, notification) {
     senderName: notification.senderName || "",
   }));
 
-  try {
     await Notification.insertMany(documents);
     return documents.length;
   } catch (error) {
