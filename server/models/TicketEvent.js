@@ -28,6 +28,7 @@ const ticketEventSchema = new mongoose.Schema(
         "status_changed",
         "priority_changed",
         "location_reviewed",
+        "ticket_edited",
       ],
       required: true,
     },
