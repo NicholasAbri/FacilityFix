@@ -525,3 +525,17 @@ The following decisions and proposals were captured during product discussion; t
 - Inbox preferences inside Settings are under discussion; default view, notification categories and read behaviour are candidate controls.
 
 See the corresponding discussion section in `IMPLEMENTATION_PLAN.md` for detail. Do not start implementation until the messaging and profile visibility rules are finalised with the developer.
+
+
+## Confirmed product scope — one building (11 December 2026)
+
+The developer confirmed FacilityFix will initially manage a single physical building containing internal spaces such as washrooms and rooms. It is not a multi-building campus system.
+
+Design direction still to be finalised:
+- One shared Facility Profile visible to Manager, Reporter and Repairer.
+- Manager edits official facility details and maintains the internal location catalogue; Reporter and Repairer view it.
+- Ticket locations should be selected from a structured building location catalogue, with a proposed Floor/Level → Space type → Specific space hierarchy.
+- The location catalogue must be available consistently to Reporter ticket submission, Manager ticket management and Repairer assigned jobs.
+- Exact Facility Profile fields, location fields/categories, and location-selection behaviour remain open.
+
+This is a confirmed scope note and a design proposal only. No code has been changed.
