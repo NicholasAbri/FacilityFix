@@ -539,3 +539,8 @@ Design direction still to be finalised:
 - Exact Facility Profile fields, location fields/categories, and location-selection behaviour remain open.
 
 This is a confirmed scope note and a design proposal only. No code has been changed.
+
+
+### Confirmed building layout — multiple floors (11 December 2026)
+
+The developer confirmed the single building contains multiple floors. The location model should support **Facility → Floor/Level → Space type → Specific space/name**. Actual floor labels/count and the catalogue of spaces remain to be supplied/decided. This is a product-scope note only; no code has changed.
