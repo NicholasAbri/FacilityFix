@@ -654,7 +654,7 @@ The developer approved a dedicated Reports area; design only, not implemented.
 - Reporter: reports/history restricted to their own submitted tickets.
 - Repairer: reports/history restricted to their assigned jobs and work history.
 - Proposed report groups: ticket history, maintenance trends, Repairer workload, and location-based reports.
-- Candidate filters: date range, status, urgency, priority, floor/space, Reporter and Repairer.
+- Candidate filters: date range, status, urgency, floor/space, Reporter and Repairer. Manager-set priority remains a planned filter only after the Manager UI supports assigning and changing priority.
 - CSV and PDF are the proposed initial export formats. Exports must respect role permissions and active filters.
 - Report totals must be derived from stored ticket records/history. Historical location and assignment information must remain accurate after later changes.
 - Final metrics, export permissions for Reporter/Repairer, report layouts and audit-history requirements remain to be designed.
@@ -962,7 +962,8 @@ No historical backfill has been performed. Existing tickets will not have earlie
 - Added `server/routes/reports.js` with authenticated `GET /api/reports` and `GET /api/reports/export.csv`.
 - Mounted the Reports router in `server/server.js`.
 - Manager can generate facility-wide reports and filter by registered Reporter or Repairer. Reporter report access is scoped to their own tickets. Repairer report access is scoped to tickets they currently hold or that appear in their own persisted historical assignment events.
-- Filters cover created-date range, status, urgency (including values retained by the Ticket model), priority, floor, space, Reporter and Repairer within the role permissions.
+- Filters are scoped to the selected report: ticket history supports date, status, current user-facing urgency, Reporter and Repairer; maintenance trends use the date range; repairer workload supports a Repairer selection; location reports support floor and space.
+- Legacy stored urgency values are included under their current user-facing labels. Priority is deliberately excluded from Reports until the Manager can set or change it through the site; its existing model/API support is preserved without presenting an unusable filter.
 - Exports use the same filtered, role-scoped data as the report view. CSV cells beginning with spreadsheet formula characters are neutralized.
 - Each report request returns at most 5,000 matching ticket records and includes total/returned/truncated metadata.
 
