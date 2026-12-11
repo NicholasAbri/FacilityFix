@@ -26,6 +26,7 @@ import InboxPage from "./pages/InboxPage";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FacilitySetupPage from "./pages/FacilitySetupPage";
+import FacilityInformationPage from "./pages/FacilityInformationPage";
 
 import "./App.css";
 
@@ -99,6 +100,7 @@ function accountSubtitle(user) {
 function pageTitle(pathname) {
   const titles = {
     "/facility-setup": "Facility Setup",
+    "/facility": "Facility Information",
     "/manager/overview": "Overview",
     "/manager/new-tickets": "New Tickets",
     "/manager/tickets": "All Tickets",
@@ -139,6 +141,7 @@ function getNavigation(role, ticketCount, unreadCount) {
         count: unreadCount > 0 ? unreadCount : null,
       },
       { label: "Announcements", to: "/manager/announcements", icon: "◉" },
+      { label: "Facility Information", to: "/facility", icon: "⌂" },
       { label: "My Profile", to: "/profile", icon: "♙" },
       { label: "Settings", to: "/settings", icon: "⚙" },
     ];
@@ -160,6 +163,7 @@ function getNavigation(role, ticketCount, unreadCount) {
         icon: "▣",
         count: unreadCount > 0 ? unreadCount : null,
       },
+      { label: "Facility Information", to: "/facility", icon: "⌂" },
       { label: "My Profile", to: "/profile", icon: "♙" },
       { label: "Settings", to: "/settings", icon: "⚙" },
     ];
@@ -176,6 +180,7 @@ function getNavigation(role, ticketCount, unreadCount) {
         icon: "▣",
         count: unreadCount > 0 ? unreadCount : null,
       },
+      { label: "Facility Information", to: "/facility", icon: "⌂" },
       { label: "My Profile", to: "/profile", icon: "♙" },
       { label: "Settings", to: "/settings", icon: "⚙" },
     ];
@@ -998,6 +1003,18 @@ function App() {
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
             <AnnouncementsPage token={token} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/facility"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <FacilityInformationPage token={token} user={user} />
           </RequireAuth>
         }
       />
