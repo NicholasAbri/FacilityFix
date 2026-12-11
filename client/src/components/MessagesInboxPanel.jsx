@@ -153,6 +153,43 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     if (selected) loadThread(selected);
   }, [selected, loadThread]);
 
+  const refreshOpenThread = useCallback(async (selection) => {
+    if (!selection?.ticketId || !selection?.type || document.hidden) return;
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return;
+
+      setTicket(data.ticket || null);
+      setMessages(data.messages || []);
+      setUnread(Boolean(data.unread));
+      setCanMarkRead(Boolean(data.canMarkRead));
+      setHasOlderMessages(Boolean(data.hasMore));
+      setNextMessageCursor(data.nextCursor || null);
+    } catch {
+      // Preserve the open thread if a background refresh is temporarily unavailable.
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!selected) return undefined;
+
+    const refresh = () => refreshOpenThread(selected);
+    const interval = setInterval(refresh, 20000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [selected, refreshOpenThread]);
+
   function openConversation(item) {
     const next = { ticketId: item.ticketId, type: item.type };
     setSelected(next);
