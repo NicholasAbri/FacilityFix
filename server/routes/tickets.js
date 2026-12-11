@@ -6,6 +6,7 @@ const Counter = require("../models/Counter");
 const User = require("../models/User");
 const Facility = require("../models/Facility");
 const { SINGLE_FACILITY_KEY, normalizeName } = require("../constants/facility");
+const { canViewTicketParticipantProfile } = require("../utils/ticketProfileAccess");
 
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
@@ -1196,6 +1197,79 @@ router.patch(
 
       return res.status(500).json({
         message: "Unable to update ticket.",
+      });
+    }
+  },
+);
+
+// ========================================
+// VIEW A PROFILE PARTICIPATING IN A TICKET
+// ========================================
+
+router.get(
+  "/:id/participants/:participantId/profile",
+  requireAuth,
+  async (req, res) => {
+    try {
+      const { id: ticketId, participantId } = req.params;
+
+      if (
+        !mongoose.Types.ObjectId.isValid(ticketId) ||
+        !mongoose.Types.ObjectId.isValid(participantId)
+      ) {
+        return res.status(400).json({
+          message: "Invalid ticket or participant ID.",
+        });
+      }
+
+      const ticket = await Ticket.findById(ticketId).select(
+        "reporter assignedRepairer",
+      );
+
+      if (!ticket) {
+        return res.status(404).json({
+          message: "Ticket not found.",
+        });
+      }
+
+      if (
+        !canViewTicketParticipantProfile({
+          user: req.user,
+          ticket,
+          participantId,
+        })
+      ) {
+        return res.status(403).json({
+          message: "You do not have permission to view this ticket participant's profile.",
+        });
+      }
+
+      const participant = await User.findById(participantId).select(
+        "name username email role isActive profilePhotoUrl",
+      );
+
+      if (!participant) {
+        return res.status(404).json({
+          message: "This ticket participant's account could not be found.",
+        });
+      }
+
+      return res.json({
+        profile: {
+          id: participant._id.toString(),
+          name: participant.name,
+          username: participant.username || "",
+          role: participant.role,
+          profilePhotoUrl: participant.profilePhotoUrl || "",
+          accountStatus: participant.isActive ? "Active" : "Inactive",
+          // Email addresses are limited to the Facility Manager view.
+          email: req.user.role === "manager" ? participant.email : null,
+        },
+      });
+    } catch (error) {
+      console.error("Fetching ticket participant profile failed:", error.message);
+      return res.status(500).json({
+        message: "Unable to load this ticket participant's profile.",
       });
     }
   },
