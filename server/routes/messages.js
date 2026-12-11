@@ -47,18 +47,43 @@ async function markConversationRead(conversation, userId) {
 
   const now = new Date();
   const existing = readStateFor(conversation, userId);
+  const lastReadAt =
+    existing?.lastReadAt && new Date(existing.lastReadAt) > now
+      ? existing.lastReadAt
+      : now;
 
   if (existing) {
-    existing.lastReadAt = now;
+    existing.lastReadAt = lastReadAt;
+    await TicketConversation.updateOne(
+      { _id: conversation._id, "readStates.user": userId },
+      { $max: { "readStates.$.lastReadAt": lastReadAt } },
+    );
   } else {
     conversation.readStates.push({
       user: userId,
-      lastReadAt: now,
+      lastReadAt,
     });
+    const result = await TicketConversation.updateOne(
+      { _id: conversation._id, "readStates.user": { $ne: userId } },
+      {
+        $push: {
+          readStates: {
+            user: userId,
+            lastReadAt,
+          },
+        },
+      },
+    );
+
+    if (result.modifiedCount === 0) {
+      await TicketConversation.updateOne(
+        { _id: conversation._id, "readStates.user": userId },
+        { $max: { "readStates.$.lastReadAt": lastReadAt } },
+      );
+    }
   }
 
-  await conversation.save();
-  return now;
+  return lastReadAt;
 }
 
 async function markMessageNotificationsRead(userId, ticketId, type, readAt) {
@@ -459,11 +484,30 @@ router.post("/tickets/:ticketId", async (req, res) => {
       updatedAt: now,
     });
 
-    conversation.lastMessageAt = now;
-    conversation.lastMessagePreview = body.slice(0, 180);
-    conversation.lastMessageSender = req.user._id;
+    await TicketConversation.updateOne(
+      {
+        _id: conversation._id,
+        $or: [
+          { lastMessageAt: null },
+          { lastMessageAt: { $lt: now } },
+          {
+            lastMessageAt: now,
+            lastMessageId: { $lt: message._id },
+          },
+        ],
+      },
+      {
+        $set: {
+          lastMessageAt: now,
+          lastMessageId: message._id,
+          lastMessagePreview: body.slice(0, 180),
+          lastMessageSender: req.user._id,
+        },
+      },
+    );
 
-    await markConversationRead(conversation, req.user._id);
+    const latestConversation = await TicketConversation.findById(conversation._id);
+    await markConversationRead(latestConversation, req.user._id);
 
     try {
       const recipients = await messageRecipients(ticket, type, req.user._id);
@@ -490,11 +534,11 @@ router.post("/tickets/:ticketId", async (req, res) => {
     return res.status(201).json({
       message: "Your message has been sent.",
       conversation: {
-        id: conversation._id.toString(),
+        id: latestConversation._id.toString(),
         ticketId: ticket._id.toString(),
         type,
-        lastMessageAt: conversation.lastMessageAt,
-        lastMessagePreview: conversation.lastMessagePreview,
+        lastMessageAt: latestConversation.lastMessageAt,
+        lastMessagePreview: latestConversation.lastMessagePreview,
       },
       sentMessage: publicMessage(message, req.user._id),
     });
