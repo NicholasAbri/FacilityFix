@@ -92,95 +92,116 @@ Profile information includes picture, full name, username, active email, role an
 - Backend authorisation is the security boundary; frontend-only checks are insufficient.
 - Add appropriate automated tests where feasible. Do not claim tests pass unless actually run.
 
-## Phased roadmap
+## Consolidated phased roadmap — 11 December 2026
 
-## Authoritative blueprint phase numbering — 10 December 2026
+This roadmap supersedes the earlier phase groupings in this document. It preserves already implemented features and gives all newly agreed requirements a clear implementation order. Complete and verify each phase before moving to the next. A phase may contain separate implementation checkpoints.
 
-The user's Final implementation blueprint supersedes the earlier internal phase numbering in this document. The earlier roadmap grouped Settings/theme as Phase 5, caching/navigation as Phase 6, email notifications as Phase 7, and account security as Phase 8. Use the following numbering in future work:
+### Phase 0 — Baseline and project control
+**Status: Consolidated; ongoing project control.**
+- Keep all development work on `facilityfix-development`.
+- Preserve `main`, production data, Render and Vercel unless the developer explicitly approves a release.
+- Maintain this plan and `IMPLEMENTATION_PROGRESS.md` as the source of truth.
+- Distinguish implemented, automated-tested, manually verified and pending work.
+- Preserve the existing authentication/access workflows, ticket lifecycle, profile management, Settings, cache, notification and security improvements; do not rewrite them unnecessarily.
 
-- **Blueprint Phase 5 — Profile management:** implemented under the earlier profile work; full-name editing permission remains a product decision and must not be assumed.
-- **Blueprint Phase 6 — Settings:** the shared Settings page exists. Audit role-specific preferences and security shortcuts against the final blueprint before calling the phase complete.
-- **Blueprint Phase 7 — Dark mode:** Light, Dark and System modes exist. The current preference is browser-local; account-level syncing across devices, as requested in the final blueprint, remains outstanding.
-- **Blueprint Phase 8 — Email notifications:** implemented on the development branch; local and real-provider verification remain pending.
-- **Blueprint Phase 9 — Security and account management:** audit and test the agreed security scope.
-- **Blueprint Phase 10 — Deployment:** deployment remains approval-gated.
-- **Blueprint Phase 11 — Final testing:** complete the role-by-role and responsive test matrix.
+### Phase 1 — Facility data foundation
+**Status: Starting now.**
+- Create the single-facility domain model.
+- Store facility identity and address, setup state, floors, space categories and spaces.
+- Seed built-in space categories and support Manager-created custom categories.
+- Give floors and spaces stable identities; support floor display ordering, active/archive state, individual and bulk space creation, editing and moving spaces.
+- Prevent duplicate active floor names and duplicate active space names on the same floor.
+- Prevent archiving a floor that still contains active spaces.
+- Provide authenticated read access to all three roles and Manager-only facility administration APIs.
+- Enforce one facility per FacilityFix installation and keep initial Manager provisioning developer-controlled.
+- Add model tests and route-level validation checks where practical.
+- This phase establishes the backend foundation; the onboarding and full user interface are Phase 2.
 
-Caching/navigation is supporting implementation work already present on the development branch; it does not change the numbering in the authoritative blueprint.
+### Phase 2 — Manager onboarding and Facility Information
+- After initial Manager login, show a resumable first-time setup wizard if no facility exists or setup is incomplete.
+- Collect required facility name and physical address (city/town, region/state and country); optional logo, description, contact email and phone must not block setup.
+- Require at least one floor and at least one registered space before setup can be completed.
+- Allow setup to be resumed after leaving or closing the browser.
+- Build the permanent Facility Information page for all roles: Manager can edit; Reporter and Repairer are read-only.
+- Provide Manager tools for facility detail edits, floor creation/renaming/reordering/archiving, category management, and individual/bulk space management.
+- Additional floors and spaces can be added after onboarding.
 
-### Phase 0 — Baseline and project records
-- Verify repository, branch, commit and project structure.
-- Record current implementation and known gaps.
-- Create/maintain the three implementation documents.
-- Identify stale documentation and discrepancies.
-- Do not make feature changes.
+### Phase 3 — Ticket location integration
+- Replace the free-text-only Reporter location field with a guided floor → space type → specific space selector, with search.
+- Show only active registered locations in normal selection.
+- Provide a `Location not listed` fallback with a required Reporter-entered description; it must never block a genuine ticket report.
+- Store stable facility/floor/space references when a registered location is selected and preserve a location snapshot on every ticket.
+- Preserve legacy ticket location strings during migration/compatibility.
+- Flag unlisted locations and notify the Manager in-app. Let the Manager either add the location to the catalogue or mark the review complete without adding it.
+- Keep location review independent of ticket status; it must not block assignment, repair or resolution.
+- Show the same ticket location consistently to Manager, Reporter and assigned Repairer.
 
-### Phase 1 — Demonstration-safe improvements
-- Prioritise small, low-risk UI and usability fixes.
-- Improve ticket-card readability.
-- Verify the existing reporter → manager → repairer workflow.
-- Avoid large architectural changes close to a demonstration.
+### Phase 4 — View Profile from tickets
+- Add View Profile to ticket cards and ticket details across Manager, Reporter and Repairer workspaces, desktop and mobile.
+- Use a profile preview/modal so users do not lose their ticket context.
+- Show agreed identity fields (name, email subject to visibility rules, role); determine whether username and profile photo are included in the preview.
+- Enforce ticket relationship and role-based profile access on the backend. Do not expose private account data.
 
-### Phase 2 — Access experiences
-- Reporter-facing access-request status and proceed-to-account experience.
-- Verify reporter approval/rejection and repairer authorised registration/revocation flows.
-- The reporter-facing status page is implemented and confirmed working locally; the complete manual repairer account lifecycle test remains pending.
+### Phase 5 — Inbox and ticket messaging
+- Keep system notifications and Manager announcements, but separate Inbox into Messages and Notifications.
+- Add one shared conversation per ticket for its Reporter, Manager and currently assigned Repairer.
+- Add a separate Manager/assigned-Repairer internal discussion area, hidden from the Reporter.
+- Enforce participant access on the backend; update access on reassignment without destroying historical messages.
+- Add message timestamps, sender/role, unread state and relevant Inbox notifications.
+- Add Inbox preferences in Settings (default view, notification categories and read behaviour).
+- Preserve critical account/security notices regardless of optional notification preferences.
+- Final message retention, attachments and detailed read-receipt behaviour are to be decided before implementation of those subfeatures.
 
-### Phase 3 — Workflow and logout
-- Move `In Progress` and `Work Completed` controls to the assigned repairer.
-- Keep manager-only `Resolved` action.
-- Implement genuine server-side logout/session revocation.
-- Current implementation is on `facilityfix-development`; local build and role-by-role verification remain pending.
+### Phase 6 — Reports and exports
+- Build a dedicated Reports area.
+- Manager: facility-wide reports and reports filtered to an individual Reporter or Repairer.
+- Reporter: own submitted ticket history and reports only.
+- Repairer: own assigned/completed work history and reports only.
+- Include ticket history, maintenance trends, Repairer workload and location-based reporting.
+- Provide useful filters, including date range, status, urgency, priority, floor/space, Reporter and Repairer where permitted.
+- Support CSV and PDF export; exports must respect the selected filters and role permissions.
+- Add/verify reliable ticket status and assignment history so historical reports and resolution/work-duration metrics are trustworthy.
+- Derive all totals from stored records, not manually maintained numbers.
 
-### Phase 4 — Profiles
-- Profile pages for all roles.
-- Name and username editing.
-- Picture approval workflow for Reporter/Repairer.
-- Safe email-change request and verification design.
-- Ensure current active information appears consistently throughout the UI.
+### Phase 7 — Settings completion
+- Preserve existing account preferences, appearance, role-specific default start page, workspace shortcuts and sign-out.
+- Complete outstanding Manager/Reporter/Repairer visual and interaction verification in desktop and mobile layouts.
+- Add the agreed Inbox preferences and notification controls after the Phase 5 notification behaviour is defined.
+- Ensure preference changes are persisted and do not hide mandatory security/account messages.
 
-### Phase 5 — Settings and theme
-- Added a shared Settings page for Manager, Reporter and Repairer.
-- Added Light, Dark and System appearance modes.
-- Preference is stored locally in the current browser; System mode follows and listens for device appearance changes.
-- Theme-aware page, surface, text, border and form tokens have been added.
-- Local role-by-role, persistence, system-preference and responsive visual verification remains pending.
+### Phase 8 — 30-minute inactivity session security
+- Apply a 30-minute inactivity limit to Manager, Reporter and Repairer.
+- Genuine keyboard, pointer, touch and deliberate scrolling activity resets the idle timer; passive/background polling does not.
+- Warn at the recommended 28-minute point with a Stay signed in action; automatically sign out at 30 minutes.
+- Re-check elapsed time when the tab/device resumes, so browser throttling or sleep does not extend the session.
+- Enforce idle expiry on the backend, not only with a frontend timer.
+- Use per-device/per-browser session tracking so an idle session does not terminate another actively used device. Preserve account-wide revocation for access revocation and other security events.
+- Existing logout currently increments a per-user token version; design the per-session architecture before changing this behaviour.
 
-### Phase 6 — Caching/navigation
-- Implemented a shared in-memory cache scoped by bearer session and resource key, with a 30-second freshness window and in-flight request deduplication.
-- Reuse ticket, profile, Inbox, announcement, access-request and Manager queue data across relevant pages.
-- Keep cached results visible while stale data is revalidated in the background.
-- Force refresh manually and periodically while pages are visible; pause periodic refresh while hidden.
-- Invalidate or update affected cache resources after ticket, assignment, authorization, profile and Inbox mutations.
-- Clear cache entries on logout and detected session expiry.
-- Cache is tab-local and memory-only; a full page reload starts a fresh cache. Local build and full browser verification remain pending.
+### Phase 9 — Email service activation
+- Existing transactional email code is present, but real delivery is not signed off.
+- Defer email notifications for new features and real-provider delivery tests until the developer has acquired and verified a sending domain.
+- Then verify sender configuration and delivery for existing ticket submission, assignment/reassignment, resolution and any subsequently approved message notifications.
+- Keep all important in-app notifications working independently of email delivery.
 
-### Phase 8 — Email notifications (authoritative blueprint)
+### Phase 10 — Security, data integrity and audit
+- Review server-side role and ownership checks for all new APIs.
+- Add audit history for important facility configuration and management changes.
+- Validate inputs, prevent duplicate active location records and protect archived/historical references.
+- Verify upload security, session handling, access revocation, sensitive-data exposure and rate limits.
+- Plan any data migration/backward compatibility before changing existing ticket records.
 
-Implemented on `facilityfix-development`; local Node test execution and real Resend delivery verification remain pending.
+### Phase 11 — Full application verification
+- Run automated backend tests and frontend production builds.
+- Verify Manager, Reporter and Repairer workflows with approved test accounts in an isolated development environment.
+- Test facility setup, floor/space management, ticket locations, unlisted-location review, View Profile, conversations, internal notes, Reports, exports, Settings and inactivity timeout.
+- Complete desktop, mobile, accessibility, error-state and regression checks.
+- Do not use production data for data-changing end-to-end tests.
 
-- Reporter ticket submission sends a confirmation email to the Reporter.
-- Manager assignment/reassignment sends an email to the newly assigned Repairer.
-- Manager resolution sends an email to the Reporter.
-- Reuses the existing Resend integration and preserves email-verification behaviour.
-- Uses event-specific Resend idempotency keys and stored delivery timestamps to avoid duplicate sends and allow assignment/resolution retry after a delivery failure.
-- Email provider failures are logged and do not undo the ticket database operation.
-- See the Phase 8 entry in `IMPLEMENTATION_PROGRESS.md` for files and verification steps.
-
-### Phase 9 — Security and account management
-- Inspect and test password hashing, JWT authentication, backend role authorization, account activation/revocation, secure uploads, email-change verification, repairer email-change approval, profile-photo moderation, rate limiting and security headers.
-- Password reset remains a later enhancement outside the immediate agreed scope.
-
-### Phase 10 — Deployment
-- Review the latest clean project ZIP and all development changes.
-- Complete local checks before pushing approved final changes.
-- Deploy backend to Render and frontend to Vercel only with explicit approval.
-- Verify MongoDB Atlas, Cloudinary, email delivery and CORS configuration.
-
-### Phase 11 — Final testing
-- Test Manager, Reporter and Repairer login, dashboard, profile, settings, appearance, permissions and email notifications.
-- Test reporter access approval/rejection, repairer authorization/revocation, profile-picture approval/rejection, ticket assignment and resolution.
-- Complete desktop and mobile responsiveness checks.
+### Phase 12 — Release and deployment
+- Review the final development branch, documentation, migrations and environment configuration.
+- Obtain the developer's explicit approval before merging, changing production settings or deploying to Render/Vercel.
+- Verify production behaviour after an approved release.
 
 ## Working rules
 - Inspect before editing; preserve working behaviour.
