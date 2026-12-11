@@ -27,6 +27,7 @@ import AnnouncementsPage from "./pages/AnnouncementsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FacilitySetupPage from "./pages/FacilitySetupPage";
 import FacilityInformationPage from "./pages/FacilityInformationPage";
+import ReportsPage from "./pages/ReportsPage";
 
 import "./App.css";
 
@@ -110,6 +111,7 @@ function pageTitle(pathname) {
     "/manager/email-change-requests": "Repairer Email Requests",
     "/manager/announcements": "Announcements",
     "/inbox": "Inbox",
+    "/reports": "Reports",
     "/profile": "My Profile",
     "/settings": "Settings",
     "/verify-email": "Verify Email",
@@ -132,6 +134,7 @@ function getNavigation(role, ticketCount, unreadCount) {
       { label: "All Tickets", to: "/manager/tickets", icon: "▤" },
       { label: "Reporters", to: "/manager/reporters", icon: "♙" },
       { label: "Repairers", to: "/manager/repairers", icon: "⚒" },
+      { label: "Reports", to: "/reports", icon: "▥" },
       { label: "Photo Requests", to: "/manager/profile-photo-requests", icon: "▧" },
       { label: "Email Requests", to: "/manager/email-change-requests", icon: "✉" },
       {
@@ -157,6 +160,7 @@ function getNavigation(role, ticketCount, unreadCount) {
         icon: "▤",
         count: ticketCount,
       },
+      { label: "Reports", to: "/reports", icon: "▥" },
       {
         label: "Inbox",
         to: "/inbox",
@@ -174,6 +178,7 @@ function getNavigation(role, ticketCount, unreadCount) {
       { label: "Overview", to: "/repairer/overview", icon: "⌂" },
       { label: "Assigned Jobs", to: "/repairer/jobs", icon: "⚒" },
       { label: "Work History", to: "/repairer/history", icon: "◷" },
+      { label: "Reports", to: "/reports", icon: "▥" },
       {
         label: "Inbox",
         to: "/inbox",
@@ -982,6 +987,15 @@ function App() {
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
             <EmailChangeRequestsPage token={token} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/reports"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager", "reporter", "repairer"]}>
+            <ReportsPage token={token} user={user} />
           </RequireAuth>
         }
       />
