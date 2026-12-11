@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_URLS } from "../config/api";
 
@@ -33,15 +33,6 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const isReporter = user?.role === "reporter";
   const markOnOpen =
     user?.preferences?.inbox?.markMessagesReadOnOpen !== false;
-
-  const selectedConversation = useMemo(
-    () => selected
-      ? conversations.find((item) =>
-          item.ticketId === selected.ticketId && item.type === selected.type
-        )
-      : null,
-    [conversations, selected],
-  );
 
   const refreshNotificationUnreadCount = useCallback(async () => {
     try {
