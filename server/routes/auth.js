@@ -366,6 +366,9 @@ router.post("/register", async (req, res) => {
         role: user.role,
         isActive: user.isActive,
         profilePhotoUrl: user.profilePhotoUrl || "",
+        preferences: {
+          appearance: user.preferences?.appearance || "system",
+        },
       },
     });
   } catch (error) {
@@ -474,6 +477,9 @@ router.post("/login", async (req, res) => {
         role: user.role,
         isActive: user.isActive,
         profilePhotoUrl: user.profilePhotoUrl || "",
+        preferences: {
+          appearance: user.preferences?.appearance || "system",
+        },
       },
     });
   } catch (error) {
@@ -522,6 +528,9 @@ router.get("/me", requireAuth, (req, res) => {
       role: req.user.role,
       isActive: req.user.isActive,
       profilePhotoUrl: req.user.profilePhotoUrl || "",
+      preferences: {
+        appearance: req.user.preferences?.appearance || "system",
+      },
     },
   });
 });
