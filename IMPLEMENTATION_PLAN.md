@@ -351,3 +351,16 @@ Implemented on `facilityfix-development`; local browser verification is pending.
 - Manager approval/rejection results now use the same top-right `.profile-toast` style used by My Profile.
 - Toasts dismiss automatically after four seconds, with a manual close control.
 - Page-load errors remain visible in the page as actionable errors; decision results no longer remain as persistent rectangular success messages.
+
+## Blueprint Phase 9 implementation checkpoint
+
+Security hardening has started on `facilityfix-development`:
+
+- Access revocation and later reactivation for registered Reporters and Repairers now invalidate previously issued JWTs through `tokenVersion`; reactivated users must sign in again.
+- Ticket and profile photo uploads now check file signatures in addition to the declared MIME type, with the existing 5 MB and one-file limits preserved.
+- Authorized account registration and the initial Manager setup script enforce bcrypt's 72-byte password limit.
+- Added automated tests for JPEG, PNG and WebP signature validation and invalid/mismatched input.
+
+The wider audit confirmed existing JWT checks, role-scoped route protection, active Reporter/Repairer authorization checks, login/registration/API rate limits, Helmet, explicit CORS origins, hashed single-use email-verification tokens and Manager-controlled profile-photo moderation.
+
+Local execution of the expanded Node test suite, syntax checks and isolated end-to-end checks remain pending. Do not test state-changing account or upload flows against the original database. No production changes have been made.
