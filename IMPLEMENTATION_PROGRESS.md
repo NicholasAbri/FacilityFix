@@ -586,3 +586,16 @@ The developer approved both individual and bulk space creation for the Manager. 
 ### Confirmed Reporter location fallback (11 December 2026)
 
 The developer approved a **Location not listed** fallback in Reporter ticket submission. Reporters normally choose a registered active floor/type/space, but when the affected area is missing they can enter a required free-text location description and submit the ticket. The ticket must preserve that description as a historical snapshot, distinct from a registered location reference. The Manager can decide whether to add the missing location to the official catalogue; Reporters cannot edit the catalogue. Exact Manager notification/review workflow remains open. Agreed scope only; not implemented.
+
+
+### Confirmed unlisted-location review workflow (11 December 2026)
+
+Agreed behaviour:
+- Unlisted-location ticket submissions create a Manager in-app notification and a visible review flag on the ticket.
+- Email notifications for this event are explicitly deferred until the developer has acquired and verified a sending domain.
+- The Manager may either add the missing location to the catalogue or mark the location review complete without adding it when no catalogue change is necessary.
+- Location review is independent of ticket status and must not block the maintenance workflow.
+- The ticket preserves the original Reporter-entered location snapshot.
+- Review-state labels/audit details remain to be designed.
+
+This is agreed product scope; no code is claimed as implemented.
