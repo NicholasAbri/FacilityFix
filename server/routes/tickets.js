@@ -5,7 +5,7 @@ const Ticket = require("../models/Ticket");
 const Counter = require("../models/Counter");
 const User = require("../models/User");
 const Facility = require("../models/Facility");
-const { SINGLE_FACILITY_KEY } = require("../constants/facility");
+const { SINGLE_FACILITY_KEY, normalizeName } = require("../constants/facility");
 
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
@@ -490,6 +490,171 @@ router.patch("/:id", requireAuth, requireRole("reporter"), async (req, res) => {
     });
   }
 });
+
+
+ // ========================================
+ // MANAGER: REVIEW AN UNLISTED TICKET LOCATION
+ // ========================================
+
+router.patch(
+  "/:id/location-review",
+  requireAuth,
+  requireRole("manager"),
+  async (req, res) => {
+    let facility = null;
+    let addedSpaceId = null;
+
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ message: "Invalid ticket ID." });
+      }
+
+      const ticket = await Ticket.findById(req.params.id);
+
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found." });
+      }
+
+      if (
+        ticket.locationType !== "unlisted" ||
+        ticket.locationReviewStatus !== "pending"
+      ) {
+        return res.status(409).json({
+          message: "This ticket does not have a pending unlisted-location review.",
+        });
+      }
+
+      const { action } = req.body || {};
+
+      if (action === "mark_reviewed") {
+        ticket.locationReviewAction = "marked_reviewed";
+        ticket.locationCatalogueSpaceId = null;
+      } else if (action === "add_to_catalogue") {
+        const { floorId, spaceTypeId } = req.body || {};
+        const spaceName = typeof req.body?.spaceName === "string"
+          ? req.body.spaceName.trim().replace(/\s+/g, " ")
+          : "";
+
+        if (
+          !mongoose.Types.ObjectId.isValid(floorId || "") ||
+          !mongoose.Types.ObjectId.isValid(spaceTypeId || "")
+        ) {
+          return res.status(400).json({
+            message: "Select an active floor and space type.",
+          });
+        }
+
+        if (!spaceName || spaceName.length > 120) {
+          return res.status(400).json({
+            message: "Enter a space name between 1 and 120 characters.",
+          });
+        }
+
+        facility = await Facility.findOne({
+          _id: ticket.facilityId,
+          singletonKey: SINGLE_FACILITY_KEY,
+        });
+
+        if (!facility || facility.setupStatus !== "complete") {
+          return res.status(409).json({
+            message: "The facility catalogue is unavailable. Refresh and try again.",
+          });
+        }
+
+        const floor = facility.floors.id(floorId);
+        const spaceType = facility.spaceTypes.id(spaceTypeId);
+
+        if (!floor || floor.status !== "active") {
+          return res.status(400).json({
+            message: "The selected floor is no longer active. Refresh and try again.",
+          });
+        }
+
+        if (!spaceType || spaceType.status !== "active") {
+          return res.status(400).json({
+            message: "The selected space type is no longer active. Refresh and try again.",
+          });
+        }
+
+        const normalizedSpaceName = normalizeName(spaceName);
+        const duplicate = facility.spaces.some((space) => (
+          space.status === "active" &&
+          space.floorId.toString() === floor._id.toString() &&
+          normalizeName(space.name) === normalizedSpaceName
+        ));
+
+        if (duplicate) {
+          return res.status(409).json({
+            message: "An active space with that name already exists on the selected floor.",
+          });
+        }
+
+        facility.spaces.push({
+          floorId: floor._id,
+          spaceTypeId: spaceType._id,
+          name: spaceName,
+          status: "active",
+          createdBy: req.user._id,
+          updatedBy: req.user._id,
+        });
+
+        const addedSpace = facility.spaces[facility.spaces.length - 1];
+        addedSpaceId = addedSpace._id;
+        await facility.save();
+
+        ticket.locationCatalogueSpaceId = addedSpace._id;
+        ticket.locationReviewAction = "added_to_catalogue";
+      } else {
+        return res.status(400).json({
+          message: "Choose whether to add the location to the catalogue or mark it reviewed.",
+        });
+      }
+
+      ticket.locationReviewStatus = "completed";
+      ticket.locationReviewedAt = new Date();
+      ticket.locationReviewedBy = req.user._id;
+
+      try {
+        await ticket.save();
+      } catch (ticketSaveError) {
+        if (facility && addedSpaceId) {
+          try {
+            facility.spaces.id(addedSpaceId)?.deleteOne();
+            await facility.save();
+          } catch (rollbackError) {
+            console.error("Could not roll back a space added during location review:", rollbackError.message);
+          }
+        }
+
+        throw ticketSaveError;
+      }
+
+      if (ticket.reporter) {
+        await createNotifications([ticket.reporter], {
+          category: "ticket",
+          title: `Location reviewed: ${ticket.ticketNumber}`,
+          message: action === "add_to_catalogue"
+            ? "The Facility Manager reviewed your unlisted location and added it to the facility catalogue."
+            : "The Facility Manager reviewed your unlisted location. No catalogue change was needed.",
+          targetPath: "/report/tickets",
+          relatedTicket: ticket._id,
+        });
+      }
+
+      return res.json({
+        message: action === "add_to_catalogue"
+          ? "The location was added to the facility catalogue and marked as reviewed."
+          : "The location was marked as reviewed. The ticket workflow is unchanged.",
+        ticket: removePrivateNotes(ticket),
+      });
+    } catch (error) {
+      console.error("Unlisted ticket location review failed:", error.message);
+      return res.status(500).json({
+        message: "Unable to complete the location review.",
+      });
+    }
+  },
+);
 
 // ========================================
 // MANAGER: ASSIGN OR REASSIGN TICKET
