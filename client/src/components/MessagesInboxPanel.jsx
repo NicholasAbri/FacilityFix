@@ -21,6 +21,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const [selected, setSelected] = useState(null);
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [nextMessageCursor, setNextMessageCursor] = useState(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [draft, setDraft] = useState("");
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
@@ -89,6 +92,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
 
       setTicket(data.ticket || null);
       setMessages(data.messages || []);
+      setHasOlderMessages(Boolean(data.hasMore));
+      setNextMessageCursor(data.nextCursor || null);
       setUnread(Boolean(data.unread));
       setCanMarkRead(Boolean(data.canMarkRead));
 
@@ -103,6 +108,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     } catch (err) {
       setTicket(null);
       setMessages([]);
+      setHasOlderMessages(false);
+      setNextMessageCursor(null);
       setThreadError(err.message || "Unable to open this conversation.");
     } finally {
       setLoadingThread(false);
@@ -162,6 +169,37 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     setMessages([]);
     setThreadError("");
     navigate("/inbox?view=messages", { replace: true });
+  }
+
+  async function loadOlderMessages() {
+    if (!selected || !nextMessageCursor || loadingOlder) return;
+
+    setLoadingOlder(true);
+    setThreadError("");
+
+    try {
+      const params = new URLSearchParams({
+        type: selected.type,
+        before: nextMessageCursor,
+      });
+      const response = await fetch(
+        `${API}/messages/tickets/${selected.ticketId}?${params.toString()}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load older messages.");
+      }
+
+      setMessages((current) => [...(data.messages || []), ...current]);
+      setHasOlderMessages(Boolean(data.hasMore));
+      setNextMessageCursor(data.nextCursor || null);
+    } catch (err) {
+      setThreadError(err.message || "Unable to load older messages.");
+    } finally {
+      setLoadingOlder(false);
+    }
   }
 
   async function sendMessage(event) {
@@ -338,6 +376,16 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
               </header>
 
               <div className="message-thread-history" aria-live="polite">
+                {hasOlderMessages && (
+                  <button
+                    type="button"
+                    className="message-load-older"
+                    onClick={loadOlderMessages}
+                    disabled={loadingOlder}
+                  >
+                    {loadingOlder ? "Loading older messages..." : "Load older messages"}
+                  </button>
+                )}
                 {messages.length === 0 ? (
                   <div className="message-thread-placeholder compact">
                     <span aria-hidden="true">✉</span>
