@@ -86,6 +86,28 @@ const userSchema = new mongoose.Schema(
         ],
         default: "",
       },
+      inbox: {
+        defaultView: {
+          type: String,
+          enum: ["messages", "notifications"],
+          default: "notifications",
+        },
+        notificationCategories: {
+          ticketUpdates: { type: Boolean, default: true },
+          messages: { type: Boolean, default: true },
+          profileUpdates: { type: Boolean, default: true },
+          announcements: { type: Boolean, default: true },
+          general: { type: Boolean, default: true },
+        },
+        markMessagesReadOnOpen: {
+          type: Boolean,
+          default: true,
+        },
+        markNotificationsReadOnOpen: {
+          type: Boolean,
+          default: true,
+        },
+      },
     },
   },
   {
