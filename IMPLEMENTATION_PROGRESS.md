@@ -576,3 +576,8 @@ This records the approved product structure; no Facility Profile feature has yet
 ### Confirmed floor-order management (11 December 2026)
 
 The developer approved Manager-controlled floor reordering. Reordering affects only display order in Facility Information and location selectors; it must not rename floors, change floor/space identities, or alter historical ticket location references. This is agreed design scope; not yet implemented.
+
+
+### Confirmed space creation methods (11 December 2026)
+
+The developer approved both individual and bulk space creation for the Manager. Each space must retain its own stable ID and floor/category/name information. Bulk creation should validate each entry and clearly report invalid or duplicate entries. Ticket references and historical location snapshots must remain tied to the individual space. The exact bulk-entry UI remains a design detail. This is agreed product scope; not yet implemented.
