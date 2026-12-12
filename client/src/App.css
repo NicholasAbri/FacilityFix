@@ -7309,3 +7309,93 @@ footer {
   outline: 2px solid var(--accent, #ea580c);
   outline-offset: 2px;
 }
+
+
+/* Keep ticket conversations readable when the workspace is narrowed by the sidebar. */
+.message-inbox-panel {
+  container-name: message-inbox;
+  container-type: inline-size;
+}
+
+.message-inbox-layout {
+  grid-template-columns: minmax(0, min(34%, 310px)) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.message-conversation-item {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.message-conversation-location,
+.message-conversation-preview {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+.message-conversation-meta {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.message-thread-panel,
+.message-thread-title,
+.message-thread-history,
+.message-composer {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.message-thread-header {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.ticket-chat-message {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.ticket-chat-message p {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.message-composer textarea {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Use the panel's actual width, not only the browser viewport, for stacking. */
+@container message-inbox (max-width: 760px) {
+  .message-inbox-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .message-conversation-list {
+    max-height: 260px;
+    padding-right: 0;
+  }
+
+  .message-thread-panel {
+    min-height: 500px;
+  }
+
+  .message-thread-history {
+    max-height: 420px;
+  }
+
+  .ticket-chat-message {
+    max-width: 94%;
+  }
+
+  .message-thread-header {
+    flex-direction: column;
+  }
+}
