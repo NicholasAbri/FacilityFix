@@ -435,7 +435,6 @@ function ProfilePage({ token, onUserUpdated }) {
 
   const isManager = profile.role === "manager";
   const activePhoto = profile.profilePhotoUrl;
-  const selectedPreview = photoPreview || activePhoto;
 
   return (
     <div className="profile-page">
