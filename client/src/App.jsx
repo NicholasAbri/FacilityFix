@@ -289,7 +289,7 @@ function SidebarIcon() {
 
 function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountChange, onLogout, children }) {
   const location = useLocation();
-  const navigation = getNavigation(user.role, ticketCount, unreadCount);
+  const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const title = pageTitle(location.pathname);
 
   // pinned = the person clicked to keep the menu open.
@@ -306,10 +306,11 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
 
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
+  const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
 
-  const showInboxReminder = unreadCount > 0 && location.pathname !== "/inbox";
+  const showInboxReminder = sidebarUnreadCount > 0 && location.pathname !== "/inbox";
   const soundEnabled = user?.preferences?.inbox?.soundEnabled !== false;
   const audioContextRef = useRef(null);
   const seenNotificationIdsRef = useRef(null);
@@ -344,6 +345,10 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
     return () => {
       document.removeEventListener("pointerdown", unlockNotificationAudio, true);
       document.removeEventListener("keydown", unlockNotificationAudio, true);
+      if (audioContextRef.current) {
+        audioContextRef.current.close().catch(() => {});
+        audioContextRef.current = null;
+      }
     };
   }, []);
 
@@ -428,6 +433,26 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
         }
 
         onUnreadCountChange?.(Number(data.unreadCount) || 0);
+
+        let unreadMessageCount = 0;
+        try {
+          const messagesResponse = await fetch(
+            `${API_URLS.base}/messages/unread-count`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+          if (messagesResponse.ok) {
+            const messagesData = await messagesResponse.json();
+            unreadMessageCount = Number(messagesData.unreadCount) || 0;
+          }
+        } catch {
+          // Keep the last known conversation count if the Messages API is temporarily unavailable.
+        }
+
+        const nonMessageUnreadCount = Number(data.unreadNonMessageCount);
+        const notificationCount = Number.isFinite(nonMessageUnreadCount)
+          ? nonMessageUnreadCount
+          : Number(data.unreadCount) || 0;
+        setSidebarUnreadCount(notificationCount + unreadMessageCount);
       } catch {
         // Keep the last known unread count and continue polling after network recovery.
       } finally {
