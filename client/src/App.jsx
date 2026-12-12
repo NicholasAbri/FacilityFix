@@ -307,6 +307,9 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     }
   });
 
+  // Mobile uses an explicit drawer state; unread reminders must never lock it open.
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
   const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
@@ -320,9 +323,10 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   const inboxLinkRef = useRef(null);
   const [inboxReminderPosition, setInboxReminderPosition] = useState(null);
 
-  const isOpen = pinned || hovering || showInboxReminder;
+  const mobileViewport = isMobileScreen();
+  const isOpen = mobileViewport ? mobileOpen : pinned || hovering;
 
-  // Position the reminder beside the Inbox link, outside the sidebar navigation.
+  // Keep the reminder anchored to the Inbox item on both desktop and mobile.
   useEffect(() => {
     if (!showInboxReminder) {
       setInboxReminderPosition(null);
@@ -333,14 +337,22 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
       const link = inboxLinkRef.current;
       if (!link) return;
 
+      const isMobile = window.innerWidth <= 700;
+      if (isMobile && !mobileOpen) {
+        setInboxReminderPosition(null);
+        return;
+      }
+
       const rect = link.getBoundingClientRect();
-      const bubbleWidth = window.innerWidth <= 700 ? 230 : 224;
-      const left = window.innerWidth <= 700
-        ? Math.max(12, (window.innerWidth - bubbleWidth) / 2)
+      const bubbleWidth = 224;
+      const center = rect.left + rect.width / 2;
+      const left = isMobile
+        ? Math.max(12, Math.min(center - bubbleWidth / 2, window.innerWidth - bubbleWidth - 12))
         : Math.min(rect.right + 12, window.innerWidth - bubbleWidth - 12);
       const nextPosition = {
-        top: rect.top + rect.height / 2,
+        top: isMobile ? rect.bottom + 10 : rect.top + rect.height / 2,
         left,
+        arrowLeft: isMobile ? Math.max(12, Math.min(center - left - 8, bubbleWidth - 28)) : null,
       };
 
       setInboxReminderPosition((current) => (
@@ -360,7 +372,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
       window.removeEventListener("resize", updateReminderPosition);
       window.removeEventListener("scroll", updateReminderPosition, true);
     };
-  }, [showInboxReminder, location.pathname, sidebarUnreadCount]);
+  }, [showInboxReminder, location.pathname, sidebarUnreadCount, mobileOpen, isOpen]);
 
   // Unlock Web Audio after a real interaction, then use the shared chime
   // implementation for notifications and the Settings sound test.
@@ -528,6 +540,11 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   function togglePinned() {
     clearCloseTimer();
 
+    if (isMobileScreen()) {
+      setMobileOpen((current) => !current);
+      return;
+    }
+
     if (pinned) {
       setPinned(false);
       setHovering(false);
@@ -541,13 +558,20 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   }
 
   function handleNavigate() {
-    if (isMobileScreen()) setPinned(false);
+    if (isMobileScreen()) setMobileOpen(false);
+  }
+
+  function closeSidebar() {
+    clearCloseTimer();
+    setMobileOpen(false);
+    setPinned(false);
+    setHovering(false);
   }
 
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.key === "Escape" && isMobileScreen()) {
-        setPinned(false);
+        setMobileOpen(false);
       }
     }
 
@@ -589,19 +613,20 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     >
       <button
         type="button"
-        className="sidebar-toggle"
+        className={`sidebar-toggle ${showInboxReminder && mobileViewport && !mobileOpen ? "inbox-reminder-pulse" : ""}`}
         onClick={togglePinned}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
-        aria-label={pinned ? "Hide menu" : "Keep menu open"}
-        aria-pressed={pinned}
+        aria-label={isOpen ? "Close navigation menu" : "Open navigation menu"}
+        aria-expanded={isOpen}
+        aria-pressed={isMobileScreen() ? mobileOpen : pinned}
       >
         <SidebarIcon />
       </button>
 
       <div
         className="sidebar-backdrop"
-        onClick={() => setPinned(false)}
+        onClick={closeSidebar}
         aria-hidden="true"
       />
 
@@ -679,6 +704,9 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           style={{
             top: `${inboxReminderPosition.top}px`,
             left: `${inboxReminderPosition.left}px`,
+            "--arrow-left": inboxReminderPosition.arrowLeft === null
+              ? undefined
+              : `${inboxReminderPosition.arrowLeft}px`,
           }}
         >
           <span className="inbox-reminder-kicker">NEW ACTIVITY</span>
