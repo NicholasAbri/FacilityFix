@@ -317,9 +317,50 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   const showInboxReminder = sidebarUnreadCount > 0 && location.pathname !== "/inbox";
   const soundEnabled = user?.preferences?.inbox?.soundEnabled !== false;
   const seenNotificationIdsRef = useRef(null);
+  const inboxLinkRef = useRef(null);
+  const [inboxReminderPosition, setInboxReminderPosition] = useState(null);
 
   const isOpen = pinned || hovering || showInboxReminder;
 
+  // Position the reminder beside the Inbox link, outside the sidebar navigation.
+  useEffect(() => {
+    if (!showInboxReminder) {
+      setInboxReminderPosition(null);
+      return undefined;
+    }
+
+    function updateReminderPosition() {
+      const link = inboxLinkRef.current;
+      if (!link) return;
+
+      const rect = link.getBoundingClientRect();
+      const bubbleWidth = window.innerWidth <= 700 ? 230 : 224;
+      const left = window.innerWidth <= 700
+        ? Math.max(12, (window.innerWidth - bubbleWidth) / 2)
+        : Math.min(rect.right + 12, window.innerWidth - bubbleWidth - 12);
+      const nextPosition = {
+        top: rect.top + rect.height / 2,
+        left,
+      };
+
+      setInboxReminderPosition((current) => (
+        current &&
+        Math.abs(current.top - nextPosition.top) < 1 &&
+        Math.abs(current.left - nextPosition.left) < 1
+          ? current
+          : nextPosition
+      ));
+    }
+
+    updateReminderPosition();
+    window.addEventListener("resize", updateReminderPosition);
+    window.addEventListener("scroll", updateReminderPosition, true);
+
+    return () => {
+      window.removeEventListener("resize", updateReminderPosition);
+      window.removeEventListener("scroll", updateReminderPosition, true);
+    };
+  }, [showInboxReminder, location.pathname, sidebarUnreadCount]);
 
   // Unlock Web Audio after a real interaction, then use the shared chime
   // implementation for notifications and the Settings sound test.
@@ -599,6 +640,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               key={item.to}
               to={item.to}
               end
+              ref={item.to === "/inbox" ? inboxLinkRef : undefined}
               onClick={() => {
                 handleNavigate();
               }}
@@ -612,12 +654,6 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               <span>{item.label}</span>
               {item.count !== undefined && item.count !== null && (
                 <span className="sidebar-count">{item.count}</span>
-              )}
-              {item.to === "/inbox" && showInboxReminder && (
-                <span className="inbox-reminder-prompt">
-                  <span className="inbox-reminder-arrow" aria-hidden="true">➜</span>
-                  New messages and updates — catch up in your Inbox.
-                </span>
               )}
             </NavLink>
           ))}
@@ -635,6 +671,21 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           </button>
         </div>
       </aside>
+
+      {showInboxReminder && inboxReminderPosition && (
+        <div
+          className="inbox-reminder-callout"
+          role="status"
+          style={{
+            top: `${inboxReminderPosition.top}px`,
+            left: `${inboxReminderPosition.left}px`,
+          }}
+        >
+          <span className="inbox-reminder-kicker">NEW ACTIVITY</span>
+          <strong>Check your Inbox</strong>
+          <span className="inbox-reminder-copy">You have unread messages or updates.</span>
+        </div>
+      )}
 
       <div className="workspace-main">
         <header className="workspace-topbar">
