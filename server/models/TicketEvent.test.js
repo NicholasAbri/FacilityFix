@@ -101,3 +101,39 @@ test("requires a valid timestamp", async () => {
     Boolean(error.errors.occurredAt),
   );
 });
+
+test("prevents existing ticket history events from being updated or deleted", async () => {
+  const immutableMessage = /append-only and cannot be modified or deleted/;
+  const event = new TicketEvent(validEvent());
+  event.isNew = false;
+
+  await assert.rejects(event.save(), immutableMessage);
+  await assert.rejects(event.deleteOne(), immutableMessage);
+
+  const queryMutations = [
+    () => TicketEvent.updateOne({}, { $set: { eventType: "status_changed" } }),
+    () => TicketEvent.updateMany({}, { $set: { eventType: "status_changed" } }),
+    () => TicketEvent.findOneAndUpdate({}, { $set: { eventType: "status_changed" } }),
+    () => TicketEvent.replaceOne({}, validEvent()),
+    () => TicketEvent.findOneAndReplace({}, validEvent()),
+    () => TicketEvent.deleteOne({}),
+    () => TicketEvent.deleteMany({}),
+    () => TicketEvent.findOneAndDelete({}),
+  ];
+
+  for (const buildMutation of queryMutations) {
+    await assert.rejects(buildMutation().exec(), immutableMessage);
+  }
+
+  await assert.rejects(
+    TicketEvent.bulkWrite([
+      {
+        updateOne: {
+          filter: {},
+          update: { $set: { eventType: "status_changed" } },
+        },
+      },
+    ]),
+    immutableMessage,
+  );
+});
