@@ -328,7 +328,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
 
   // Keep the reminder anchored to the Inbox item on both desktop and mobile.
   useEffect(() => {
-    if (!showInboxReminder) {
+    if (!showInboxReminder || !isOpen) {
       setInboxReminderPosition(null);
       return undefined;
     }
@@ -613,7 +613,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     >
       <button
         type="button"
-        className={`sidebar-toggle ${showInboxReminder && mobileViewport && !mobileOpen ? "inbox-reminder-pulse" : ""}`}
+        className={`sidebar-toggle ${showInboxReminder && !isOpen ? "inbox-reminder-pulse" : ""}`}
         onClick={togglePinned}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
