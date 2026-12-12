@@ -300,7 +300,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   );
 
   useEffect(() => {
-    loadTickets({ showLoading: true });
+    void Promise.resolve().then(() => loadTickets({ showLoading: true }));
 
     const refreshIfVisible = () => {
       if (!document.hidden) {
