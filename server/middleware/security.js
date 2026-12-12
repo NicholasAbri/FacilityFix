@@ -88,12 +88,29 @@ function apiRateLimitKey(req) {
     ? authorization.slice(7).trim()
     : "";
 
-  if (bearerToken) {
-    const sessionKey = createHash("sha256")
-      .update(bearerToken)
-      .digest("hex");
+  if (bearerToken && process.env.JWT_SECRET) {
+    try {
+      // Only verified device sessions receive independent rate-limit buckets.
+      // Arbitrary/expired tokens fall back to the caller's IP bucket.
+      const claims = require("jsonwebtoken").verify(
+        bearerToken,
+        process.env.JWT_SECRET,
+      );
 
-    return `session:${sessionKey}`;
+      if (
+        typeof claims.sub === "string" &&
+        typeof claims.sid === "string" &&
+        claims.sid.length >= 20
+      ) {
+        const sessionKey = createHash("sha256")
+          .update(bearerToken)
+          .digest("hex");
+
+        return `session:${sessionKey}`;
+      }
+    } catch {
+      // Invalid, expired or legacy tokens are not authenticated sessions.
+    }
   }
 
   return `ip:${ipKeyGenerator(req.ip)}`;
@@ -114,4 +131,5 @@ module.exports = {
   loginLimiter,
   registerLimiter,
   apiLimiter,
+  apiRateLimitKey,
 };
