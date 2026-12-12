@@ -979,14 +979,27 @@ router.patch("/:id/stop-work", requireAuth, requireRole("manager"), async (req, 
       }],
     });
 
-    const recipients = [ticket.reporter, repairerId].filter(Boolean);
-    await createNotifications(recipients, {
+    const stopWorkNotifications = [];
+
+    if (ticket.reporter) {
+      stopWorkNotifications.push(createNotifications([ticket.reporter], {
+        category: "ticket_status",
+        title: `Work stopped: ${ticket.ticketNumber}`,
+        message: `The Facility Manager has stopped work and cancelled this ticket. Reason: ${decision.reason}`,
+        targetPath: "/report/tickets",
+        relatedTicket: ticket._id,
+      }));
+    }
+
+    stopWorkNotifications.push(createNotifications([repairerId], {
       category: "ticket_status",
       title: `Work stopped: ${ticket.ticketNumber}`,
-      message: `The Facility Manager has stopped work and cancelled this ticket. Reason: ${decision.reason}`,
-      targetPath: "/report/tickets",
+      message: `The Facility Manager has stopped work on this assigned job. Reason: ${decision.reason}`,
+      targetPath: "/repairer/history",
       relatedTicket: ticket._id,
-    });
+    }));
+
+    await Promise.all(stopWorkNotifications);
 
     return res.json({
       message: "Work has been stopped and the ticket marked Cancelled.",
