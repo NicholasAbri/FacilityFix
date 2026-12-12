@@ -347,7 +347,7 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
     };
   }, []);
 
-  function playNotificationChime() {
+  const playNotificationChime = useCallback(() => {
     const context = audioContextRef.current;
     if (!soundEnabled || !context || context.state !== "running") return;
 
@@ -368,7 +368,7 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
       oscillator.start(startAt);
       oscillator.stop(startAt + 0.2);
     });
-  }
+  }, [soundEnabled]);
 
   // Establish a silent baseline on login, then detect only notifications that
   // arrive during this signed-in session. Polling also refreshes the Inbox badge.
@@ -458,7 +458,7 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
     location.pathname,
     location.search,
     onUnreadCountChange,
-    soundEnabled,
+    playNotificationChime,
   ]);
 
   function savePinned(value) {
@@ -625,7 +625,7 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
               {item.to === "/inbox" && showInboxReminder && (
                 <span className="inbox-reminder-prompt">
                   <span className="inbox-reminder-arrow" aria-hidden="true">➜</span>
-                  You have unread updates. Catch up in your Inbox.
+                  New messages and updates — catch up in your Inbox.
                 </span>
               )}
             </NavLink>
