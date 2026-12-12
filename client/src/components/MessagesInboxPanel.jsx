@@ -279,7 +279,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     } catch {
       // Preserve the open thread if a background refresh is temporarily unavailable.
     }
-  }, [token, navigate, loadConversations, clearRevokedConversation]);
+  }, [token, clearRevokedConversation]);
 
   const latestMessageId = messages[messages.length - 1]?.id;
 
