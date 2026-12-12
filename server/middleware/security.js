@@ -1,6 +1,7 @@
 const helmet = require("helmet");
 const cors = require("cors");
 const { createHash } = require("node:crypto");
+const jwt = require("jsonwebtoken");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 
 // Normalize origins to prevent trailing-slash mismatches.
@@ -92,10 +93,7 @@ function apiRateLimitKey(req) {
     try {
       // Only verified device sessions receive independent rate-limit buckets.
       // Arbitrary/expired tokens fall back to the caller's IP bucket.
-      const claims = require("jsonwebtoken").verify(
-        bearerToken,
-        process.env.JWT_SECRET,
-      );
+      const claims = jwt.verify(bearerToken, process.env.JWT_SECRET);
 
       if (
         typeof claims.sub === "string" &&
