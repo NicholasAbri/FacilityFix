@@ -6879,12 +6879,48 @@ footer {
 }
 
 .idle-session-dialog p:not(.eyebrow) {
-  margin-bottom: 22px;
+  margin-bottom: 16px;
   color: var(--text-secondary);
+}
+
+.idle-session-description {
+  line-height: 1.55;
+}
+
+.idle-session-timer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted, var(--background));
+  color: var(--text-primary) !important;
+  font-size: 0.92rem;
+}
+
+.idle-session-timer strong {
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.idle-session-error {
+  margin: 0 0 14px !important;
+  color: var(--danger, #b42318) !important;
+  font-size: 0.88rem;
 }
 
 .idle-session-dialog button {
   width: 100%;
+  min-height: 46px;
+  cursor: pointer;
+}
+
+.idle-session-dialog button:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 @media (max-width: 480px) {
