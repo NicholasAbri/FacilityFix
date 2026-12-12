@@ -32,6 +32,8 @@ const AUDIT_ACTION_LABELS = {
   repairer_access_revoked: "Repairer access revoked",
   reporter_access_approved: "Reporter access request approved",
   reporter_access_rejected: "Reporter access request rejected",
+  profile_photo_approved: "Profile photo request approved",
+  profile_photo_rejected: "Profile photo request rejected",
 };
 
 function auditValue(value) {
