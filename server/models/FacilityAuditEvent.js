@@ -121,6 +121,49 @@ const facilityAuditEventSchema = new mongoose.Schema(
   },
 );
 
+// Audit history is append-only at the application-model layer. New records
+// can be inserted, but existing events cannot be updated or deleted through
+// normal Mongoose document or query operations.
+const IMMUTABLE_AUDIT_ERROR =
+  "Facility audit events are append-only and cannot be modified or deleted.";
+
+facilityAuditEventSchema.pre("save", function preventAuditOverwrite() {
+  if (!this.isNew) {
+    throw new Error(IMMUTABLE_AUDIT_ERROR);
+  }
+});
+
+for (const operation of [
+  "update",
+  "updateOne",
+  "updateMany",
+  "findOneAndUpdate",
+  "replaceOne",
+  "findOneAndReplace",
+  "deleteMany",
+  "findOneAndDelete",
+]) {
+  facilityAuditEventSchema.pre(operation, function preventAuditQueryMutation() {
+    throw new Error(IMMUTABLE_AUDIT_ERROR);
+  });
+}
+
+facilityAuditEventSchema.pre(
+  "deleteOne",
+  { query: true, document: false },
+  function preventAuditQueryDelete() {
+    throw new Error(IMMUTABLE_AUDIT_ERROR);
+  },
+);
+
+facilityAuditEventSchema.pre(
+  "deleteOne",
+  { document: true, query: false },
+  function preventAuditDocumentDelete() {
+    throw new Error(IMMUTABLE_AUDIT_ERROR);
+  },
+);
+
 facilityAuditEventSchema.index({ facility: 1, createdAt: -1, _id: -1 });
 facilityAuditEventSchema.index({ actor: 1, createdAt: -1 });
 facilityAuditEventSchema.index({ action: 1, createdAt: -1 });
