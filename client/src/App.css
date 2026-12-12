@@ -7037,3 +7037,184 @@ footer {
     text-align: left;
   }
 }
+
+
+/* Required-reason ticket decisions */
+.ticket-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.ticket-decision-danger,
+.ticket-decision-secondary {
+  min-height: 40px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.ticket-decision-danger {
+  background: #fff1f2;
+  border-color: #fecdd3;
+  color: #be123c;
+}
+
+.ticket-decision-secondary {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #9a3412;
+}
+
+.ticket-decision-danger:disabled,
+.ticket-decision-secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ticket-closure-details {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #b45309;
+  border-radius: 9px;
+  background: var(--surface-muted, var(--surface));
+}
+
+.ticket-closure-details strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+
+.ticket-closure-details p {
+  margin: 5px 0;
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ticket-closure-details small {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+}
+
+.ticket-reason-modal {
+  text-align: left;
+}
+
+.ticket-reason-modal .app-confirmation-icon {
+  margin-inline: auto;
+}
+
+.ticket-reason-reference {
+  margin: 0 0 6px;
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.ticket-reason-modal h2,
+.ticket-reason-modal > p:not(.ticket-reason-reference) {
+  text-align: center;
+}
+
+.ticket-reason-modal label {
+  display: block;
+  margin: 18px 0 7px;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.ticket-reason-input {
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.ticket-reason-input:focus {
+  outline: 2px solid var(--accent, #ea580c);
+  outline-offset: 2px;
+}
+
+.ticket-reason-counter {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-secondary);
+  text-align: right;
+  font-size: 0.72rem;
+}
+
+/* Persistent, animated Inbox reminder for unread items after sign-in. */
+.sidebar-link.inbox-reminder-active {
+  position: relative;
+  flex-wrap: wrap;
+  box-shadow: 0 0 0 1px rgb(251 146 60 / 85%);
+  animation: inboxReminderPulse 2s ease-in-out infinite;
+}
+
+.inbox-reminder-prompt {
+  display: flex;
+  flex: 1 0 calc(100% - 34px);
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 2px 34px;
+  color: #fed7aa;
+  font-size: 0.69rem;
+  font-weight: 750;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.inbox-reminder-arrow {
+  display: inline-block;
+  flex: 0 0 auto;
+  color: #fdba74;
+  font-size: 1rem;
+  animation: inboxReminderArrow 1s ease-in-out infinite alternate;
+}
+
+@keyframes inboxReminderPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(251 146 60 / 65%); }
+  50% { box-shadow: 0 0 0 3px rgb(251 146 60 / 20%); }
+}
+
+@keyframes inboxReminderArrow {
+  from { transform: translateX(-2px); }
+  to { transform: translateX(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-link.inbox-reminder-active,
+  .inbox-reminder-arrow {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ticket-decision-actions {
+    flex-direction: column;
+  }
+
+  .ticket-decision-actions button {
+    width: 100%;
+  }
+}
