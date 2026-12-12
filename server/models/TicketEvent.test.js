@@ -90,6 +90,26 @@ test("supports status, priority and location review snapshots", async () => {
       previousValue: { location: "Old location", description: "Old issue" },
       newValue: { location: "New location", description: "Updated issue" },
     }),
+    makeEvent({
+      eventType: "ticket_cancelled",
+      previousValue: { status: "Submitted" },
+      newValue: { status: "Cancelled", reason: "No longer required" },
+    }),
+    makeEvent({
+      eventType: "ticket_rejected",
+      previousValue: { status: "Submitted" },
+      newValue: { status: "Rejected", reason: "Duplicate submission" },
+    }),
+    makeEvent({
+      eventType: "assignment_cancelled",
+      previousValue: { repairerName: "Former Repairer" },
+      newValue: { assignedRepairer: null, reason: "Schedule changed" },
+    }),
+    makeEvent({
+      eventType: "work_stopped",
+      previousValue: { status: "In Progress" },
+      newValue: { status: "Cancelled", reason: "Work no longer required" },
+    }),
   ];
 
   for (const event of events) await assert.doesNotReject(event.validate());
