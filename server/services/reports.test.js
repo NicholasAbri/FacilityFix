@@ -71,11 +71,26 @@ test("repairer report query returns no tickets when their history scope is empty
   assert.deepEqual(query._id.$in, []);
 });
 
-test("repairer assignment history query checks both new and previous snapshots", () => {
+test("repairer assignment history query includes assignments later cancelled by the Manager", () => {
   const query = ticketIdsForRepairerConditions(repairerId);
-  assert.equal(query.eventType, "assignment_changed");
+  assert.deepEqual(query.eventType.$in, ["assignment_changed", "assignment_cancelled"]);
   assert.equal(query.$or[0]["newValue.repairerId"], repairerId);
   assert.equal(query.$or[1]["previousValue.repairerId"], repairerId);
+});
+
+test("repairer workload records Manager-cancelled assignments separately", () => {
+  const ticketId = new mongoose.Types.ObjectId();
+  const rows = buildRepairerWorkload([], [{
+    ticket: ticketId,
+    eventType: "assignment_cancelled",
+    previousValue: { repairerId, repairerName: "Repairer One" },
+    newValue: { assignedRepairer: null, reason: "Schedule changed" },
+  }]);
+
+  const repairer = rows.find((row) => row.repairerId === repairerId.toString());
+  assert.equal(repairer.ticketsAssigned, 1);
+  assert.equal(repairer.assignmentsCancelled, 1);
+  assert.equal(repairer.currentlyAssigned, 0);
 });
 
 test("trend reports group ticket creation by month, status and urgency", () => {
