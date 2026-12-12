@@ -2,6 +2,8 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const Facility = require("../models/Facility");
+const FacilityAuditEvent = require("../models/FacilityAuditEvent");
+const { saveFacilityMutation } = require("../services/facilityAudit");
 const { DEFAULT_SPACE_TYPES, SINGLE_FACILITY_KEY, normalizeName } = require("../constants/facility");
 const { requireAuth, requireRole } = require("../middleware/auth");
 
@@ -217,6 +219,69 @@ function activeNameExists(items, name, excludedId = null) {
   ));
 }
 
+// Manager-only, append-only audit history for important facility changes.
+router.get("/audit", MANAGER_ONLY, async (req, res) => {
+  try {
+    const facility = await loadFacility();
+    if (!facility) {
+      return res.status(404).json({ message: "Facility not found." });
+    }
+
+    const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return res.status(400).json({ message: "Audit page size must be between 1 and 100." });
+    }
+
+    const filter = { facility: facility._id };
+    if (req.query.cursor) {
+      if (!validId(req.query.cursor)) {
+        return res.status(400).json({ message: "Invalid audit cursor." });
+      }
+
+      const cursorEvent = await FacilityAuditEvent.findOne({
+        _id: req.query.cursor,
+        facility: facility._id,
+      }).select("createdAt");
+
+      if (!cursorEvent) {
+        return res.status(400).json({ message: "The audit cursor is not valid for this facility." });
+      }
+
+      filter.$or = [
+        { createdAt: { $lt: cursorEvent.createdAt } },
+        { createdAt: cursorEvent.createdAt, _id: { $lt: cursorEvent._id } },
+      ];
+    }
+
+    const records = await FacilityAuditEvent.find(filter)
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .lean();
+
+    const hasMore = records.length > limit;
+    const events = records.slice(0, limit).map((event) => ({
+      id: event._id.toString(),
+      action: event.action,
+      targetType: event.targetType,
+      targetId: event.targetId,
+      targetName: event.targetName,
+      actorName: event.actorName,
+      actorRole: event.actorRole,
+      changes: event.changes || [],
+      createdAt: event.createdAt,
+    }));
+
+    return res.json({
+      events,
+      hasMore,
+      nextCursor: hasMore ? events[events.length - 1].id : null,
+    });
+  } catch (error) {
+    console.error("Facility audit history failed:", error.message);
+    return res.status(500).json({ message: "Unable to retrieve facility audit history." });
+  }
+});
+
 // Manager-only setup state is useful to the first-login onboarding flow.
 router.get("/setup/status", MANAGER_ONLY, async (req, res) => {
   try {
@@ -281,7 +346,7 @@ router.post("/", MANAGER_ONLY, async (req, res) => {
 
     const actor = req.user._id;
 
-    const facility = await Facility.create({
+    const facility = new Facility({
       singletonKey: SINGLE_FACILITY_KEY,
       ...parsed.values,
       setupStatus: "draft",
@@ -294,6 +359,21 @@ router.post("/", MANAGER_ONLY, async (req, res) => {
         createdBy: actor,
         updatedBy: actor,
       })),
+    });
+
+    await saveFacilityMutation(facility, req.user, {
+      action: "facility_created",
+      targetType: "facility",
+      targetId: facility._id.toString(),
+      targetName: facility.name,
+      changes: [
+        ...FACILITY_FIELDS.map((field) => ({
+          field,
+          before: null,
+          after: facility[field] || "",
+        })),
+        { field: "setupStatus", before: null, after: "draft" },
+      ],
     });
 
     return res.status(201).json({
@@ -361,9 +441,30 @@ router.patch("/", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const changes = Object.entries(parsed.values)
+      .filter(([field, value]) => String(facility[field] ?? "") !== String(value ?? ""))
+      .map(([field, value]) => ({
+        field,
+        before: facility[field] ?? "",
+        after: value,
+      }));
+
+    if (!changes.length) {
+      return res.json({
+        message: "Facility information is already up to date.",
+        facility: serializeFacility(facility, true),
+      });
+    }
+
     Object.assign(facility, parsed.values);
     facility.updatedBy = req.user._id;
-    await facility.save();
+    await saveFacilityMutation(facility, req.user, {
+      action: "facility_updated",
+      targetType: "facility",
+      targetId: facility._id.toString(),
+      targetName: facility.name,
+      changes,
+    });
 
     return res.json({
       message: "Facility information updated successfully.",
@@ -411,9 +512,19 @@ router.post("/floors", MANAGER_ONLY, async (req, res) => {
       updatedBy: req.user._id,
     });
 
-    await facility.save();
-
     const floor = facility.floors[facility.floors.length - 1];
+    await saveFacilityMutation(facility, req.user, {
+      action: "floor_added",
+      targetType: "floor",
+      targetId: floor._id.toString(),
+      targetName: floor.name,
+      changes: [{ field: "floor", before: null, after: {
+        id: floor._id.toString(),
+        name: floor.name,
+        sortOrder: floor.sortOrder,
+        status: floor.status,
+      } }],
+    });
 
     return res.status(201).json({
       message: "Floor added successfully.",
@@ -464,6 +575,11 @@ router.patch("/floors/reorder", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const previousOrder = activeFloors
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((floor) => ({ id: floor._id.toString(), name: floor.name, sortOrder: floor.sortOrder }));
+
     floorIds.forEach((id, index) => {
       const floor = facility.floors.id(id);
       floor.sortOrder = index;
@@ -471,7 +587,24 @@ router.patch("/floors/reorder", MANAGER_ONLY, async (req, res) => {
     });
 
     facility.updatedBy = req.user._id;
-    await facility.save();
+    const nextOrder = floorIds.map((id, index) => {
+      const floor = facility.floors.id(id);
+      return { id: floor._id.toString(), name: floor.name, sortOrder: index };
+    });
+
+    if (JSON.stringify(previousOrder.map(({ id }) => id)) === JSON.stringify(nextOrder.map(({ id }) => id))) {
+      return res.json({
+        message: "Floor display order is already up to date.",
+        floors: nextOrder,
+      });
+    }
+
+    await saveFacilityMutation(facility, req.user, {
+      action: "floors_reordered",
+      targetType: "location_catalogue",
+      targetName: "Floor display order",
+      changes: [{ field: "floorOrder", before: previousOrder, after: nextOrder }],
+    });
 
     return res.json({
       message: "Floor display order updated successfully.",
@@ -522,10 +655,29 @@ router.patch("/floors/:floorId", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const previousName = floor.name;
+    if (previousName === name) {
+      return res.json({
+        message: "Floor name is already up to date.",
+        floor: {
+          id: floor._id.toString(),
+          name: floor.name,
+          sortOrder: floor.sortOrder,
+          status: floor.status,
+        },
+      });
+    }
+
     floor.name = name;
     floor.updatedBy = req.user._id;
     facility.updatedBy = req.user._id;
-    await facility.save();
+    await saveFacilityMutation(facility, req.user, {
+      action: "floor_renamed",
+      targetType: "floor",
+      targetId: floor._id.toString(),
+      targetName: name,
+      changes: [{ field: "name", before: previousName, after: name }],
+    });
 
     return res.json({
       message: "Floor updated successfully.",
@@ -583,11 +735,25 @@ router.post("/floors/:floorId/archive", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const previousFloorState = {
+      status: floor.status,
+      archivedAt: floor.archivedAt,
+    };
     floor.status = "archived";
     floor.archivedAt = new Date();
     floor.updatedBy = req.user._id;
     facility.updatedBy = req.user._id;
-    await facility.save();
+    await saveFacilityMutation(facility, req.user, {
+      action: "floor_archived",
+      targetType: "floor",
+      targetId: floor._id.toString(),
+      targetName: floor.name,
+      changes: [{
+        field: "status",
+        before: previousFloorState,
+        after: { status: floor.status, archivedAt: floor.archivedAt },
+      }],
+    });
 
     return res.json({
       message: "Floor archived. Historical ticket references remain unchanged.",
@@ -637,10 +803,29 @@ router.patch("/space-types/:spaceTypeId", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const previousName = type.name;
+    if (previousName === name) {
+      return res.json({
+        message: "Custom space type name is already up to date.",
+        spaceType: {
+          id: type._id.toString(),
+          name: type.name,
+          source: type.source,
+          status: type.status,
+        },
+      });
+    }
+
     type.name = name;
     type.updatedBy = req.user._id;
     facility.updatedBy = req.user._id;
-    await facility.save();
+    await saveFacilityMutation(facility, req.user, {
+      action: "space_type_renamed",
+      targetType: "space_type",
+      targetId: type._id.toString(),
+      targetName: name,
+      changes: [{ field: "name", before: previousName, after: name }],
+    });
 
     return res.json({
       message: "Custom space type updated successfully.",
@@ -704,11 +889,18 @@ router.post("/space-types/:spaceTypeId/archive", MANAGER_ONLY, async (req, res) 
       });
     }
 
+    const previousTypeStatus = type.status;
     type.status = "archived";
     type.archivedAt = new Date();
     type.updatedBy = req.user._id;
     facility.updatedBy = req.user._id;
-    await facility.save();
+    await saveFacilityMutation(facility, req.user, {
+      action: "space_type_archived",
+      targetType: "space_type",
+      targetId: type._id.toString(),
+      targetName: type.name,
+      changes: [{ field: "status", before: previousTypeStatus, after: type.status }],
+    });
 
     return res.json({
       message: "Custom space type archived.",
@@ -751,9 +943,19 @@ router.post("/space-types", MANAGER_ONLY, async (req, res) => {
     });
 
     facility.updatedBy = req.user._id;
-    await facility.save();
-
     const type = facility.spaceTypes[facility.spaceTypes.length - 1];
+    await saveFacilityMutation(facility, req.user, {
+      action: "space_type_added",
+      targetType: "space_type",
+      targetId: type._id.toString(),
+      targetName: type.name,
+      changes: [{ field: "spaceType", before: null, after: {
+        id: type._id.toString(),
+        name: type.name,
+        source: type.source,
+        status: type.status,
+      } }],
+    });
 
     return res.status(201).json({
       message: "Custom space type added successfully.",
@@ -884,7 +1086,6 @@ router.post("/floors/:floorId/spaces", MANAGER_ONLY, async (req, res) => {
 
     facility.spaces.push(...prepared);
     facility.updatedBy = req.user._id;
-    await facility.save();
 
     const createdSpaces = facility.spaces.slice(-prepared.length).map((space) => {
       const type = facility.spaceTypes.id(space.spaceTypeId);
@@ -898,6 +1099,22 @@ router.post("/floors/:floorId/spaces", MANAGER_ONLY, async (req, res) => {
         description: space.description,
         status: space.status,
       };
+    });
+
+    await saveFacilityMutation(facility, req.user, {
+      action: "spaces_added",
+      targetType: "location_catalogue",
+      targetId: floor._id.toString(),
+      targetName: floor.name,
+      changes: [{
+        field: "spacesAdded",
+        before: null,
+        after: {
+          count: createdSpaces.length,
+          names: createdSpaces.slice(0, 10).map((space) => space.name),
+          truncated: createdSpaces.length > 10,
+        },
+      }],
     });
 
     return res.status(201).json({
@@ -1015,13 +1232,56 @@ router.patch("/spaces/:spaceId", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const previousSpace = {
+      name: space.name,
+      floorId: space.floorId.toString(),
+      spaceTypeId: space.spaceTypeId.toString(),
+      description: space.description || "",
+    };
+
     space.name = nextName;
     space.floorId = nextFloor._id;
     space.spaceTypeId = nextSpaceTypeId;
     space.description = nextDescription;
     space.updatedBy = req.user._id;
     facility.updatedBy = req.user._id;
-    await facility.save();
+
+    const nextSpace = {
+      name: space.name,
+      floorId: space.floorId.toString(),
+      spaceTypeId: space.spaceTypeId.toString(),
+      description: space.description || "",
+    };
+
+    if (JSON.stringify(previousSpace) === JSON.stringify(nextSpace)) {
+      const type = facility.spaceTypes.id(space.spaceTypeId);
+      return res.json({
+        message: "Space is already up to date.",
+        space: {
+          id: space._id.toString(),
+          floorId: space.floorId.toString(),
+          spaceTypeId: space.spaceTypeId.toString(),
+          spaceTypeName: type ? type.name : "",
+          name: space.name,
+          description: space.description,
+          status: space.status,
+        },
+      });
+    }
+
+    await saveFacilityMutation(facility, req.user, {
+      action: "space_updated",
+      targetType: "space",
+      targetId: space._id.toString(),
+      targetName: space.name,
+      changes: Object.keys(previousSpace)
+        .filter((field) => previousSpace[field] !== nextSpace[field])
+        .map((field) => ({
+          field,
+          before: previousSpace[field],
+          after: nextSpace[field],
+        })),
+    });
 
     const type = facility.spaceTypes.id(space.spaceTypeId);
 
@@ -1071,11 +1331,18 @@ router.post("/spaces/:spaceId/archive", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const previousSpaceStatus = space.status;
     space.status = "archived";
     space.archivedAt = new Date();
     space.updatedBy = req.user._id;
     facility.updatedBy = req.user._id;
-    await facility.save();
+    await saveFacilityMutation(facility, req.user, {
+      action: "space_archived",
+      targetType: "space",
+      targetId: space._id.toString(),
+      targetName: space.name,
+      changes: [{ field: "status", before: previousSpaceStatus, after: space.status }],
+    });
 
     return res.json({
       message: "Space archived. Historical ticket references remain unchanged.",
@@ -1119,10 +1386,21 @@ router.patch("/setup/complete", MANAGER_ONLY, async (req, res) => {
       });
     }
 
+    const previousSetupStatus = facility.setupStatus;
     facility.setupStatus = "complete";
     facility.setupCompletedAt = new Date();
     facility.updatedBy = req.user._id;
-    await facility.save();
+    await saveFacilityMutation(facility, req.user, {
+      action: "setup_completed",
+      targetType: "facility",
+      targetId: facility._id.toString(),
+      targetName: facility.name,
+      changes: [{
+        field: "setupStatus",
+        before: previousSetupStatus,
+        after: facility.setupStatus,
+      }],
+    });
 
     return res.json({
       message: "Facility setup completed successfully.",
