@@ -1031,3 +1031,32 @@ No production deployment, production data mutation, or `main` branch change was 
 - Run the frontend production build.
 - Verify login creates a session, genuine interaction renews it, passive background polling does not, 28-minute warning appears, 30-minute expiry is enforced by the server, and a different active device remains signed in.
 - Test tab sleep/resume and mobile touch/scroll activity.
+
+
+## Phase 10 — Security, data integrity and audit: first implementation checkpoint
+
+**Implemented on facilityfix-development; automated tests, local syntax checks, build and browser verification are pending.**
+
+### Facility configuration audit trail
+- Added FacilityAuditEvent with Manager identity snapshots, action/target details, timestamps, and before/after change values.
+- Added a transactional service that saves a facility configuration change and its audit event together. If either write fails, the transaction aborts rather than leaving an unaudited successful configuration change.
+- Recorded facility creation and edits; floor addition, reordering, renaming and archiving; custom space-type addition, renaming and archiving; single/bulk space additions; space edits/moves and archiving; and facility setup completion.
+- Added a Manager-only, paginated GET /api/facility/audit endpoint. The endpoint validates page size and cursor ownership against the current facility.
+- Added a Manager-only audit history section to Facility Information. It shows the action, target, Manager and timestamp, with expandable before/after details and pagination.
+- No audit deletion or mutation endpoint was added.
+
+### Security controls confirmed by source review
+- /api/facility applies authentication to the router; every facility mutation is Manager-only.
+- /api/manager applies authentication and Manager-role authorization at the router level.
+- /api/manager/access-requests applies authentication and Manager-role authorization at the router level.
+- Ticket conversation, ticket participant-profile and ticket ownership checks are present in their respective route/service layers.
+- Upload middleware restricts files to JPG/PNG/WebP, enforces a 5 MB limit and verifies the uploaded file signature before the route receives it.
+- Existing CORS allow-list, Helmet security headers and API/route rate limits remain in place.
+
+### Verification still required
+- Pull the development branch and run the backend test suite, including FacilityAuditEvent.test.js.
+- Run syntax checks for server/models/FacilityAuditEvent.js, server/services/facilityAudit.js and server/routes/facility.js.
+- Build the frontend and check Manager-only audit history in Facility Information.
+- Exercise representative facility changes in the local Atlas database and confirm each has exactly one audit entry; confirm rejected/no-op changes do not create entries.
+- Verify Reporter and Repairer requests to GET /api/facility/audit are denied.
+- This is a partial Phase 10 checkpoint, not sign-off for the full security review. No production deployment, production data mutation or main branch change was performed.
