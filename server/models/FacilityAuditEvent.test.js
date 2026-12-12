@@ -74,6 +74,22 @@ test("accepts audited Manager account access decisions", () => {
   assert.equal(repairerRevocation.validateSync(), undefined);
 });
 
+test("accepts audited profile photo approval and rejection decisions", () => {
+  const approval = new FacilityAuditEvent(validEvent({
+    action: "profile_photo_approved",
+    targetType: "profile_photo_request",
+    changes: [{ field: "requestStatus", before: "pending", after: "approved" }],
+  }));
+  assert.equal(approval.validateSync(), undefined);
+
+  const rejection = new FacilityAuditEvent(validEvent({
+    action: "profile_photo_rejected",
+    targetType: "profile_photo_request",
+    changes: [{ field: "requestStatus", before: "pending", after: "rejected" }],
+  }));
+  assert.equal(rejection.validateSync(), undefined);
+});
+
 test("rejects an unsupported management audit action", () => {
   const event = new FacilityAuditEvent(validEvent({
     action: "password_exposed",
