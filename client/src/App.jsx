@@ -41,6 +41,7 @@ const TICKETS_API = API_URLS.tickets;
 // Set to true if you want the menu kept open the first time someone visits.
 const DEFAULT_PINNED = false;
 const SIDEBAR_KEY = "facilityfix_sidebar_pinned";
+const INBOX_REMINDER_SEEN_KEY = "facilityfix_inbox_reminder_seen";
 const THEME_KEY = "facilityfix_theme";
 const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const DEFAULT_SESSION_WARNING_BEFORE_MS = 2 * 60 * 1000;
@@ -313,11 +314,33 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
   const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
+  const [inboxReminderSeen, setInboxReminderSeen] = useState(() => {
+    try {
+      return sessionStorage.getItem(INBOX_REMINDER_SEEN_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
 
-  const showInboxReminder = sidebarUnreadCount > 0 && location.pathname !== "/inbox";
+  const showInboxReminder =
+    !inboxReminderSeen &&
+    sidebarUnreadCount > 0 &&
+    location.pathname !== "/inbox";
+
+  // Visiting Inbox dismisses the reminder for the rest of this sign-in session.
+  useEffect(() => {
+    if (location.pathname !== "/inbox") return;
+
+    setInboxReminderSeen(true);
+    try {
+      sessionStorage.setItem(INBOX_REMINDER_SEEN_KEY, "true");
+    } catch {
+      // The reminder still stays dismissed for the current mounted session.
+    }
+  }, [location.pathname]);
   const soundEnabled = user?.preferences?.inbox?.soundEnabled !== false;
   const seenNotificationIdsRef = useRef(null);
   const inboxLinkRef = useRef(null);
@@ -667,6 +690,14 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               end
               ref={item.to === "/inbox" ? inboxLinkRef : undefined}
               onClick={() => {
+                if (item.to === "/inbox") {
+                  setInboxReminderSeen(true);
+                  try {
+                    sessionStorage.setItem(INBOX_REMINDER_SEEN_KEY, "true");
+                  } catch {
+                    // The current session state still prevents the reminder reappearing.
+                  }
+                }
                 handleNavigate();
               }}
               className={({ isActive }) =>
@@ -836,6 +867,7 @@ function App() {
 
     sessionStorage.removeItem("facilityfix_token");
     sessionStorage.removeItem("facilityfix_user");
+    sessionStorage.removeItem(INBOX_REMINDER_SEEN_KEY);
     sessionStorage.removeItem("facilityfix_session_id");
     sessionStorage.removeItem("facilityfix_idle_expires_at");
     sessionStorage.removeItem("facilityfix_idle_timeout_ms");
@@ -1032,6 +1064,7 @@ function App() {
       : 0;
 
     const nextSession = { token: newToken, user: newUser };
+    sessionStorage.removeItem(INBOX_REMINDER_SEEN_KEY);
     if (newUser?.role !== "reporter") setTicketCount(null);
     sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
