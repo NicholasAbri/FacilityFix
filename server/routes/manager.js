@@ -546,17 +546,26 @@ function emailVerificationLink(token) {
   return `${clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
 }
 
-async function emailAddressIsReserved(email, userId) {
-  const [existingUser, reporterAuthorization, repairerAuthorization] =
-    await Promise.all([
-      User.findOne({ email, _id: { $ne: userId } }).select("_id"),
-      ReporterAuthorization.findOne({ email }).select("_id"),
-      RepairerAuthorization.findOne({ email }).select("_id"),
-    ]);
+async function emailAddressIsReserved(email, userId, session = null) {
+  const existingUserQuery = User.findOne({
+    email,
+    _id: { $ne: userId },
+  }).select("_id");
+  const existingUser = session
+    ? await existingUserQuery.session(session)
+    : await existingUserQuery;
 
-  return Boolean(
-    existingUser || reporterAuthorization || repairerAuthorization,
-  );
+  const reporterQuery = ReporterAuthorization.findOne({ email }).select("_id");
+  const reporterAuthorization = session
+    ? await reporterQuery.session(session)
+    : await reporterQuery;
+
+  const repairerQuery = RepairerAuthorization.findOne({ email }).select("_id");
+  const repairerAuthorization = session
+    ? await repairerQuery.session(session)
+    : await repairerQuery;
+
+  return Boolean(existingUser || reporterAuthorization || repairerAuthorization);
 }
 
 router.get("/email-change-requests", async (req, res) => {
@@ -595,6 +604,8 @@ router.get("/email-change-requests", async (req, res) => {
 });
 
 router.patch("/email-change-requests/:id", async (req, res) => {
+  let rawToken = null;
+
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({
@@ -613,82 +624,171 @@ router.patch("/email-change-requests/:id", async (req, res) => {
       });
     }
 
-    const request = await EmailChangeRequest.findOne({
-      _id: req.params.id,
-      status: "pending",
-      stage: "manager_approval",
-    });
-
-    if (!request) {
-      return res.status(404).json({
-        message: "This pending email change request could not be found.",
-      });
-    }
-
-    const repairer = await User.findById(request.user);
-
-    if (
-      !repairer ||
-      repairer.role !== "repairer" ||
-      repairer.email !== request.currentEmail
-    ) {
-      return res.status(409).json({
-        message: "This repairer email change request is no longer valid.",
-      });
-    }
-
-    if (decision === "reject") {
-      request.status = "rejected";
-      request.reviewedBy = req.user._id;
-      request.reviewedAt = new Date();
-      await request.save();
-
-      await createNotifications([repairer._id], {
-        category: "email",
-        title: "Email change request rejected",
-        message: "The Facility Manager did not approve your requested email change. Your current email address remains active.",
-        targetPath: "/profile",
-      });
-
-      return res.json({
-        message: "The Repairer's email change request has been rejected.",
-      });
-    }
-
-    if (!emailDeliveryConfigured()) {
+    if (decision === "approve" && !emailDeliveryConfigured()) {
       return res.status(503).json({
         message:
           "Email delivery is not configured. The request has not been approved.",
       });
     }
 
-    if (await emailAddressIsReserved(request.newEmail, repairer._id)) {
-      return res.status(409).json({
-        message:
-          "That email address is no longer available. Ask the Repairer to submit another address.",
+    if (decision === "approve") {
+      rawToken = createEmailToken();
+    }
+
+    const auditEvent = {
+      action: decision === "approve"
+        ? "repairer_email_change_approved"
+        : "repairer_email_change_rejected",
+      targetType: "email_change_request",
+      targetId: req.params.id,
+      changes: decision === "approve"
+        ? [
+            {
+              field: "requestStage",
+              before: "manager_approval",
+              after: "verification",
+            },
+          ]
+        : [
+            {
+              field: "requestStatus",
+              before: "pending",
+              after: "rejected",
+            },
+          ],
+    };
+
+    const review = await withFacilityManagementAudit(
+      req.user,
+      auditEvent,
+      async (session) => {
+        const request = await EmailChangeRequest.findOne({
+          _id: req.params.id,
+          status: "pending",
+          stage: "manager_approval",
+        }).session(session);
+
+        if (!request) {
+          const error = new Error("This pending email change request could not be found.");
+          error.statusCode = 404;
+          throw error;
+        }
+
+        const repairer = await User.findById(request.user).session(session);
+
+        if (
+          !repairer ||
+          repairer.role !== "repairer" ||
+          repairer.email !== request.currentEmail
+        ) {
+          const error = new Error("This repairer email change request is no longer valid.");
+          error.statusCode = 409;
+          throw error;
+        }
+
+        auditEvent.targetName = repairer.name;
+
+        if (decision === "reject") {
+          request.status = "rejected";
+          request.reviewedBy = req.user._id;
+          request.reviewedAt = new Date();
+          await request.save({ session });
+
+          return {
+            userId: repairer._id.toString(),
+            newEmail: request.newEmail,
+          };
+        }
+
+        if (await emailAddressIsReserved(request.newEmail, repairer._id, session)) {
+          const error = new Error(
+            "That email address is no longer available. Ask the Repairer to submit another address.",
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+
+        request.tokenHash = hashEmailToken(rawToken);
+        request.expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+        request.stage = "verification";
+        request.reviewedBy = req.user._id;
+        request.reviewedAt = new Date();
+        await request.save({ session });
+
+        return {
+          userId: repairer._id.toString(),
+          newEmail: request.newEmail,
+        };
+      },
+    );
+
+    if (decision === "reject") {
+      try {
+        await createNotifications([review.userId], {
+          category: "email",
+          title: "Email change request rejected",
+          message: "The Facility Manager did not approve your requested email change. Your current email address remains active.",
+          targetPath: "/profile",
+        });
+      } catch (notificationError) {
+        console.error("Email change rejection notification failed:", notificationError.message);
+      }
+
+      return res.json({
+        message: "The Repairer's email change request has been rejected.",
       });
     }
 
-    const rawToken = createEmailToken();
-    request.tokenHash = hashEmailToken(rawToken);
-    request.expiresAt = new Date(Date.now() + 30 * 60 * 1000);
-    request.stage = "verification";
-    request.reviewedBy = req.user._id;
-    request.reviewedAt = new Date();
-    await request.save();
-
     try {
       await sendVerificationEmail(
-        request.newEmail,
+        review.newEmail,
         emailVerificationLink(rawToken),
       );
     } catch (emailError) {
-      request.tokenHash = undefined;
-      request.expiresAt = null;
-      request.stage = "manager_approval";
-      request.reviewedBy = null;
-      request.reviewedAt = null;
-      await request.save();
+      // Delivery is external to MongoDB. Restore the request to the Manager
+      // queue and append a second audit event explaining why verification did
+      // not proceed. The current account email remains unchanged.
+      await withFacilityManagementAudit(
+        req.user,
+        {
+          action: "repairer_email_verification_delivery_failed",
+          targetType: "email_change_request",
+          targetId: req.params.id,
+          targetName: "Repairer",
+          changes: [
+            {
+              field: "requestStage",
+              before: "verification",
+              after: "manager_approval",
+            },
+          ],
+        },
+        async (session) => {
+          const request = await EmailChangeRequest.findOne({
+            _id: req.params.id,
+            status: "pending",
+            stage: "verification",
+            tokenHash: hashEmailToken(rawToken),
+          })
+            .select("+tokenHash")
+            .session(session);
+
+          if (!request) {
+            const error = new Error(
+              "The email request changed before its failed delivery could be recorded.",
+            );
+            error.statusCode = 409;
+            throw error;
+          }
+
+          request.tokenHash = undefined;
+          request.expiresAt = null;
+          request.stage = "manager_approval";
+          request.reviewedBy = null;
+          request.reviewedAt = null;
+          await request.save({ session });
+        },
+      );
 
       console.error(
         "Sending repairer email verification failed:",
@@ -701,18 +801,26 @@ router.patch("/email-change-requests/:id", async (req, res) => {
       });
     }
 
-    await createNotifications([repairer._id], {
-      category: "email",
-      title: "Email change request approved",
-      message: "The Facility Manager approved your new email address. Check that inbox for the verification link; your current email remains active until verification is completed.",
-      targetPath: "/profile",
-    });
+    try {
+      await createNotifications([review.userId], {
+        category: "email",
+        title: "Email change request approved",
+        message: "The Facility Manager approved your new email address. Check that inbox for the verification link; your current email remains active until verification is completed.",
+        targetPath: "/profile",
+      });
+    } catch (notificationError) {
+      console.error("Email change approval notification failed:", notificationError.message);
+    }
 
     return res.json({
       message:
         "Request approved. A verification link has been sent to the Repairer's new email address. The current email remains active until verification.",
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
+
     if (error.code === 11000) {
       return res.status(409).json({
         message: "This email change request is already being processed.",
