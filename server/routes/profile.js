@@ -262,6 +262,7 @@ function inboxPreferences(value = {}) {
     },
     markMessagesReadOnOpen: value.markMessagesReadOnOpen !== false,
     markNotificationsReadOnOpen: value.markNotificationsReadOnOpen !== false,
+    soundEnabled: value.soundEnabled !== false,
   };
 }
 
@@ -442,6 +443,7 @@ router.patch("/preferences", async (req, res) => {
         "notificationCategories",
         "markMessagesReadOnOpen",
         "markNotificationsReadOnOpen",
+        "soundEnabled",
       ];
       const submittedInboxFields = Object.keys(body.inbox);
 
@@ -462,7 +464,7 @@ router.patch("/preferences", async (req, res) => {
         nextInbox.defaultView = body.inbox.defaultView;
       }
 
-      for (const field of ["markMessagesReadOnOpen", "markNotificationsReadOnOpen"]) {
+      for (const field of ["markMessagesReadOnOpen", "markNotificationsReadOnOpen", "soundEnabled"]) {
         if (Object.prototype.hasOwnProperty.call(body.inbox, field)) {
           if (typeof body.inbox[field] !== "boolean") {
             return res.status(400).json({
