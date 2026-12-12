@@ -766,7 +766,7 @@ function App() {
     return Number.isFinite(storedOffset) ? storedOffset : 0;
   });
   const [ticketCount, setTicketCount] = useState(null);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
   const [theme, setTheme] = useState(getSavedTheme);
   const [managerSetup, setManagerSetup] = useState({
