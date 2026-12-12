@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { API_URLS } from "../config/api";
+import { playNotificationChime } from "../utils/notificationSound";
 
 const THEME_OPTIONS = [
   { value: "light", label: "Light", description: "Use the bright FacilityFix appearance.", icon: "☀" },
@@ -188,6 +189,16 @@ function SettingsPage({
     }
   }
 
+  async function handleTestSound() {
+    const played = await playNotificationChime();
+    setFeedback({
+      type: played ? "success" : "error",
+      message: played
+        ? "Test sound played. Your browser audio is working."
+        : "The browser could not start the test sound. Check this site's sound permissions and try again.",
+    });
+  }
+
   return (
     <div className="settings-page">
       <section className="screen-intro">
@@ -337,6 +348,15 @@ function SettingsPage({
               </span>
             </label>
           </div>
+
+          <button
+            className="settings-test-sound-button"
+            type="button"
+            onClick={handleTestSound}
+          >
+            <span aria-hidden="true">♫</span>
+            Test notification sound
+          </button>
 
           <div className="settings-inbox-categories">
             <strong>Optional notification categories</strong>
