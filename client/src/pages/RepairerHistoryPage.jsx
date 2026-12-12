@@ -40,11 +40,6 @@ function RepairerHistoryPage({ token }) {
 
   useEffect(() => {
     let active = true;
-    const hasCachedData = Boolean(getSessionCache(token, cacheKey));
-
-    if (!hasCachedData) setLoading(true);
-    setError("");
-
     const refresh = (force = false) => {
       fetchSessionCache(token, cacheKey, async () => {
         const response = await fetch(API, {
