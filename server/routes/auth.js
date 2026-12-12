@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { randomUUID } = require("crypto");
@@ -115,23 +116,61 @@ router.post("/reporter-requests", async (req, res) => {
 
       const passwordHash = await bcrypt.hash(password, 12);
 
-      const user = await User.create({
-        name: reporterAuthorization.name,
-        email,
-        passwordHash,
-        role: "reporter",
-        isActive: true,
-      });
+      let user = null;
+      const registrationSession = await mongoose.startSession();
 
-      reporterAuthorization.registeredUser = user._id;
-      await reporterAuthorization.save();
+      try {
+        await registrationSession.withTransaction(async () => {
+          const currentAuthorization = await ReporterAuthorization.findOne({
+            email,
+            isActive: true,
+            registeredUser: null,
+          }).session(registrationSession);
 
-      await createNotifications([user._id], {
-        category: "access",
-        title: "Welcome to FacilityFix",
-        message: "Your Reporter account is ready. You can use your FacilityFix workspace to submit and track maintenance reports.",
-        targetPath: "/report/overview",
-      });
+          if (!currentAuthorization) {
+            const error = new Error(
+              "This Reporter authorization has already been used or is no longer active.",
+            );
+            error.statusCode = 409;
+            throw error;
+          }
+
+          const duplicateUser = await User.findOne({ email }).session(registrationSession);
+          if (duplicateUser) {
+            const error = new Error("An account already exists with this email.");
+            error.statusCode = 409;
+            throw error;
+          }
+
+          const [createdUser] = await User.create(
+            [{
+              name: currentAuthorization.name,
+              email,
+              passwordHash,
+              role: "reporter",
+              isActive: true,
+            }],
+            { session: registrationSession },
+          );
+
+          currentAuthorization.registeredUser = createdUser._id;
+          await currentAuthorization.save({ session: registrationSession });
+          user = createdUser;
+        });
+      } finally {
+        await registrationSession.endSession();
+      }
+
+      try {
+        await createNotifications([user._id], {
+          category: "access",
+          title: "Welcome to FacilityFix",
+          message: "Your Reporter account is ready. You can use your FacilityFix workspace to submit and track maintenance reports.",
+          targetPath: "/report/overview",
+        });
+      } catch (notificationError) {
+        console.error("Reporter welcome notification failed:", notificationError.message);
+      }
 
       return res.status(201).json({
         message:
@@ -304,76 +343,101 @@ router.post("/register", async (req, res) => {
       });
     }
 
-    const [reporterAuthorization, repairerAuthorization] = await Promise.all([
-      ReporterAuthorization.findOne({ email }),
-      RepairerAuthorization.findOne({ email }),
-    ]);
-
-    const reporterActive = reporterAuthorization?.isActive === true;
-    const repairerActive = repairerAuthorization?.isActive === true;
-
-    if (reporterActive && repairerActive) {
-      return res.status(409).json({
-        message:
-          "This email has multiple active authorizations. Contact the manager.",
-      });
-    }
-
-    let authorization;
-    let role;
-
-    if (reporterActive) {
-      authorization = reporterAuthorization;
-      role = "reporter";
-    } else if (repairerActive) {
-      authorization = repairerAuthorization;
-      role = "repairer";
-    } else {
-      return res.status(403).json({
-        message: "This email has not been authorized to register.",
-      });
-    }
-
-    if (normalizeName(name) !== normalizeName(authorization.name)) {
-      return res.status(400).json({
-        message:
-          "Your full name does not match the name authorized by your manager. Please contact your manager to correct the authorization.",
-      });
-    }
-
-    const existingUser = await User.findOne({ email });
-
-    if (existingUser) {
-      return res.status(409).json({
-        message: "An account already exists for this email.",
-      });
-    }
-
-    if (authorization.registeredUser) {
-      return res.status(409).json({
-        message:
-          "This authorization has already been used to register an account.",
-      });
-    }
-
     const passwordHash = await bcrypt.hash(password, 12);
+    const registrationSession = await mongoose.startSession();
+    let user = null;
+    let role = null;
 
-    const user = await User.create({
-      name: authorization.name,
-      email,
-      passwordHash,
-      role,
-    });
+    try {
+      await registrationSession.withTransaction(async () => {
+        // Re-read both role authorizations inside the transaction. Linking the
+        // new account and consuming its authorization must commit atomically.
+        const reporterAuthorization = await ReporterAuthorization.findOne({
+          email,
+        }).session(registrationSession);
+        const repairerAuthorization = await RepairerAuthorization.findOne({
+          email,
+        }).session(registrationSession);
 
-    authorization.registeredUser = user._id;
-    await authorization.save();
+        const reporterActive = reporterAuthorization?.isActive === true;
+        const repairerActive = repairerAuthorization?.isActive === true;
 
-    await createNotifications([user._id], {
-      category: "access",
-      title: "Welcome to FacilityFix",
-      message: `Your ${role} account is ready. You can use your FacilityFix workspace to manage your ${role === "reporter" ? "maintenance reports" : "assigned maintenance jobs"}.`,
-      targetPath: role === "reporter" ? "/report/overview" : "/repairer/overview",
-    });
+        if (reporterActive && repairerActive) {
+          const error = new Error(
+            "This email has multiple active authorizations. Contact the manager.",
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+
+        let authorization = null;
+        let selectedRole = null;
+
+        if (reporterActive) {
+          authorization = reporterAuthorization;
+          selectedRole = "reporter";
+        } else if (repairerActive) {
+          authorization = repairerAuthorization;
+          selectedRole = "repairer";
+        } else {
+          const error = new Error("This email has not been authorized to register.");
+          error.statusCode = 403;
+          throw error;
+        }
+
+        if (normalizeName(name) !== normalizeName(authorization.name)) {
+          const error = new Error(
+            "Your full name does not match the name authorized by your manager. Please contact your manager to correct the authorization.",
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+
+        const existingUser = await User.findOne({ email }).session(registrationSession);
+        if (existingUser) {
+          const error = new Error("An account already exists for this email.");
+          error.statusCode = 409;
+          throw error;
+        }
+
+        if (authorization.registeredUser) {
+          const error = new Error(
+            "This authorization has already been used to register an account.",
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+
+        const [createdUser] = await User.create(
+          [{
+            name: authorization.name,
+            email,
+            passwordHash,
+            role: selectedRole,
+          }],
+          { session: registrationSession },
+        );
+
+        authorization.registeredUser = createdUser._id;
+        await authorization.save({ session: registrationSession });
+
+        user = createdUser;
+        role = selectedRole;
+      });
+    } finally {
+      await registrationSession.endSession();
+    }
+
+    try {
+      await createNotifications([user._id], {
+        category: "access",
+        title: "Welcome to FacilityFix",
+        message: `Your ${role} account is ready. You can use your FacilityFix workspace to manage your ${role === "reporter" ? "maintenance reports" : "assigned maintenance jobs"}.`,
+        targetPath: role === "reporter" ? "/report/overview" : "/repairer/overview",
+      });
+    } catch (notificationError) {
+      console.error("Account welcome notification failed:", notificationError.message);
+    }
 
     return res.status(201).json({
       message: `${role} registration successful. You can now log in.`,
@@ -397,6 +461,10 @@ router.post("/register", async (req, res) => {
       return res.status(409).json({
         message: "An account or authorization already exists for this email.",
       });
+    }
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ message: error.message });
     }
 
     console.error("Registration failed:", error.message);
