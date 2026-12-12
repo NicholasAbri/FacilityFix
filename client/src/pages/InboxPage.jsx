@@ -21,9 +21,12 @@ function formatDate(value) {
 function InboxPage({ token, user, onUnreadCountChange }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [activeView, setActiveView] = useState(
-    user?.preferences?.inbox?.defaultView === "messages" ? "messages" : "notifications",
-  );
+  const requestedView = new URLSearchParams(location.search).get("view");
+  const activeView = ["messages", "notifications"].includes(requestedView)
+    ? requestedView
+    : user?.preferences?.inbox?.defaultView === "messages"
+      ? "messages"
+      : "notifications";
   const [filter, setFilter] = useState("all");
   const cacheKey = `inbox:${filter}`;
   const initialCache = getSessionCache(token, cacheKey)?.data;
@@ -40,23 +43,7 @@ function InboxPage({ token, user, onUnreadCountChange }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const requestedView = new URLSearchParams(location.search).get("view");
-
-    if (["messages", "notifications"].includes(requestedView)) {
-      setActiveView(requestedView);
-      return;
-    }
-
-    setActiveView(
-      user?.preferences?.inbox?.defaultView === "messages"
-        ? "messages"
-        : "notifications",
-    );
-  }, [location.search, user?.preferences?.inbox?.defaultView]);
-
   function handleViewChange(view) {
-    setActiveView(view);
     navigate(`/inbox?view=${view}`, { replace: true });
   }
 
