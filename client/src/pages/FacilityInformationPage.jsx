@@ -22,6 +22,16 @@ const AUDIT_ACTION_LABELS = {
   space_updated: "Space updated or moved",
   space_archived: "Space archived",
   setup_completed: "Facility setup completed",
+  reporter_authorized: "Reporter authorization created",
+  reporter_authorization_updated: "Reporter authorization updated",
+  reporter_access_reactivated: "Reporter access reactivated",
+  reporter_access_revoked: "Reporter access revoked",
+  repairer_authorized: "Repairer authorization created",
+  repairer_authorization_updated: "Repairer authorization updated",
+  repairer_access_reactivated: "Repairer access reactivated",
+  repairer_access_revoked: "Repairer access revoked",
+  reporter_access_approved: "Reporter access request approved",
+  reporter_access_rejected: "Reporter access request rejected",
 };
 
 function auditValue(value) {
@@ -640,9 +650,9 @@ function FacilityInformationPage({ token, user }) {
           <div className="facility-info-panel-heading">
             <div>
               <p className="eyebrow">MANAGEMENT RECORD</p>
-              <h3>Facility audit history</h3>
+              <h3>Facility and management audit history</h3>
               <p className="section-description">
-                Important building and location-catalogue changes, with the Manager account and time recorded.
+                Important building, location-catalogue and account-access changes, with the Manager account and time recorded.
               </p>
             </div>
             <button
@@ -657,7 +667,7 @@ function FacilityInformationPage({ token, user }) {
 
           {auditError && <p className="error-message" role="alert">{auditError}</p>}
           {!auditEvents.length && !auditLoading && !auditError && (
-            <p className="empty-state">No facility changes have been recorded yet.</p>
+            <p className="empty-state">No facility or management changes have been recorded yet.</p>
           )}
 
           {auditEvents.length > 0 && (
