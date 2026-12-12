@@ -611,7 +611,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
       <div className="facility-setup-shell">
         <header className="facility-setup-topbar">
           <div className="facility-setup-brand">
-            <div className="brand-mark">F</div>
+            <div className="brand-mark"><img src="/favicon.svg" alt="" aria-hidden="true" /></div>
             <div>
               <strong>FacilityFix</strong>
               <span>Building Maintenance</span>
@@ -659,7 +659,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
         onPointerLeave={handlePointerLeave}
       >
         <div className="sidebar-brand">
-          <div className="brand-mark">F</div>
+          <div className="brand-mark"><img src="/favicon.svg" alt="" aria-hidden="true" /></div>
           <div>
             <h1>FacilityFix</h1>
             <p>Building Maintenance</p>
@@ -783,7 +783,7 @@ function PublicLayout({ children }) {
     <div className="public-layout">
       <header className="public-header">
         <div className="public-brand">
-          <div className="brand-mark">F</div>
+          <div className="brand-mark"><img src="/favicon.svg" alt="" aria-hidden="true" /></div>
           <div>
             <h1>FacilityFix</h1>
             <p>Building Maintenance</p>
