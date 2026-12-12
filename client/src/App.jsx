@@ -287,9 +287,8 @@ function SidebarIcon() {
   );
 }
 
-function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountChange, onLogout, children }) {
+function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogout, children }) {
   const location = useLocation();
-  const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const title = pageTitle(location.pathname);
 
   // pinned = the person clicked to keep the menu open.
@@ -307,6 +306,7 @@ function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountCh
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
   const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
+  const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
 
@@ -1454,7 +1454,6 @@ function App() {
           token={token}
           user={user}
           ticketCount={ticketCount}
-          unreadCount={unreadCount}
           onUnreadCountChange={setUnreadCount}
           onLogout={handleLogout}
         >
