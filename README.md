@@ -70,7 +70,9 @@ The ticket model defines the following statuses:
 1. Submitted — the report has been received.
 2. In Progress — maintenance work has started.
 3. Work Completed — the repairer has reported completion.
-4. Resolved — the manager has confirmed resolution.
+4. Resolved — the Manager has confirmed resolution.
+5. Rejected — the Manager has rejected an unassigned, never-assigned submission with a recorded reason.
+6. Cancelled — the Reporter cancelled an eligible unassigned submission, or the Manager stopped work on an In-Progress job with a recorded reason.
 The full manager/repairer status-transition workflow is still planned work; defining the statuses in the model does not mean all status controls have been implemented.
 
 
