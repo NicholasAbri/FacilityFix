@@ -26,7 +26,6 @@ const facilityAuditEventSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Facility",
       required: true,
-      index: true,
     },
     actor: {
       type: mongoose.Schema.Types.ObjectId,
