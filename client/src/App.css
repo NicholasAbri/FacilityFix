@@ -7259,13 +7259,12 @@ footer {
     transform: translateX(-50%);
   }
 
-  /* If unread activity arrives while the drawer is closed, draw attention to
-     the menu control. Opening it reveals the callout anchored to Inbox. */
-  .sidebar-toggle.inbox-reminder-pulse {
-    border-color: #fb923c;
-    color: #c2410c;
-    animation: inboxMenuPulse 1.8s ease-in-out infinite;
-  }
+}
+
+.sidebar-toggle.inbox-reminder-pulse {
+  border-color: #fb923c;
+  color: #c2410c;
+  animation: inboxMenuPulse 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
