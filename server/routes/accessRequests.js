@@ -159,12 +159,16 @@ router.patch("/:id/approve", async (req, res) => {
       approvedUser = user;
     });
 
-    await createNotifications([approvedUser._id], {
-      category: "access",
-      title: "Reporter access approved",
-      message: "Your request to use FacilityFix as a Reporter has been approved. You can now sign in and submit maintenance tickets.",
-      targetPath: "/report/overview",
-    });
+    try {
+      await createNotifications([approvedUser._id], {
+        category: "access",
+        title: "Reporter access approved",
+        message: "Your request to use FacilityFix as a Reporter has been approved. You can now sign in and submit maintenance tickets.",
+        targetPath: "/report/overview",
+      });
+    } catch (notificationError) {
+      console.error("Reporter access approval notification failed:", notificationError.message);
+    }
 
     return res.json({
       message: "Access request approved. The reporter can now log in.",
