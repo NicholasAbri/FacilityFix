@@ -1,6 +1,6 @@
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 const API = API_URLS.facility;
 
@@ -10,6 +10,8 @@ function activeItems(items = []) {
 
 function FacilitySetupPage({ token, onComplete }) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const previewMode = new URLSearchParams(location.search).get("preview") === "true";
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [facility, setFacility] = useState(null);
@@ -48,6 +50,11 @@ function FacilitySetupPage({ token, onComplete }) {
   const selectedFloor = floors.find((floor) => floor.id === selectedFloorId) || floors[0] || null;
 
   const request = useCallback(async (path, options = {}) => {
+    const method = (options.method || "GET").toUpperCase();
+    if (previewMode && method !== "GET") {
+      throw new Error("This is a read-only presentation preview. No changes will be saved.");
+    }
+
     const response = await fetch(API + path, {
       ...options,
       headers: {
@@ -62,7 +69,7 @@ function FacilitySetupPage({ token, onComplete }) {
       throw new Error(data.message || "The facility request could not be completed.");
     }
     return data;
-  }, [token]);
+  }, [previewMode, token]);
 
   const loadSetup = useCallback(async () => {
     setLoading(true);
@@ -71,7 +78,7 @@ function FacilitySetupPage({ token, onComplete }) {
 
     try {
       const status = await request("/setup/status");
-      if (status.setupStatus === "complete") {
+      if (status.setupStatus === "complete" && !previewMode) {
         navigate("/manager/overview", { replace: true });
         return;
       }
@@ -103,7 +110,9 @@ function FacilitySetupPage({ token, onComplete }) {
             : loadedFloors[0]?.id || "",
         );
 
-        if (!loadedFloors.length) {
+        if (previewMode) {
+          setStep(1);
+        } else if (!loadedFloors.length) {
           setStep(2);
         } else {
           const hasSpaces = loadedFloors.some(
@@ -126,7 +135,7 @@ function FacilitySetupPage({ token, onComplete }) {
     } finally {
       setLoading(false);
     }
-  }, [navigate, request]);
+  }, [navigate, previewMode, request]);
 
   useEffect(() => {
     void Promise.resolve().then(loadSetup);
@@ -345,10 +354,12 @@ function FacilitySetupPage({ token, onComplete }) {
   return (
     <div className="facility-setup-page">
       <div className="facility-setup-heading">
-        <p className="eyebrow">WELCOME TO FACILITYFIX</p>
-        <h1>Set up your facility</h1>
+        <p className="eyebrow">{previewMode ? "PRESENTATION PREVIEW" : "WELCOME TO FACILITYFIX"}</p>
+        <h1>{previewMode ? "Facility setup walkthrough" : "Set up your facility"}</h1>
         <p className="section-description">
-          Register the building and its first locations. Your progress is saved as you go, so you can return later.
+          {previewMode
+            ? "This read-only preview shows the facility details, floors, spaces and review process. No changes can be made."
+            : "Register the building and its first locations. Your progress is saved as you go, so you can return later."}
         </p>
       </div>
 
@@ -596,9 +607,11 @@ function FacilitySetupPage({ token, onComplete }) {
           <p className="facility-setup-note">You can add, rename, reorder or archive floors and spaces later from Facility Information. Completing setup opens the Manager workspace.</p>
           <div className="facility-setup-actions facility-setup-actions-between">
             <button type="button" className="secondary-button" onClick={() => setStep(3)}>Back</button>
-            <button type="button" onClick={completeSetup} disabled={saving || !floors.length || !spaces.length}>
-              {saving ? "Completing setup..." : "Complete facility setup"}
-            </button>
+            {!previewMode && (
+              <button type="button" onClick={completeSetup} disabled={saving || !floors.length || !spaces.length}>
+                {saving ? "Completing setup..." : "Complete facility setup"}
+              </button>
+            )}
           </div>
         </section>
       )}
