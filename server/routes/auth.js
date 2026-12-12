@@ -595,6 +595,7 @@ router.post("/login", async (req, res) => {
       session: {
         id: sessionId,
         idleExpiresAt,
+        serverTime: now.toISOString(),
       },
       user: {
         id: user._id,
@@ -654,6 +655,7 @@ router.post("/session/activity", requireAuth, async (req, res) => {
       session: {
         id: updatedSession.sessionId,
         idleExpiresAt: updatedSession.idleExpiresAt,
+        serverTime: now.toISOString(),
       },
     });
   } catch (error) {
