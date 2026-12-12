@@ -92,7 +92,7 @@ function RepairerPage({ token }) {
 
   // Reuse valid assigned-job data on return visits and refresh in the background.
   useEffect(() => {
-    loadAssignedJobs({ showLoading: true });
+    void Promise.resolve().then(() => loadAssignedJobs({ showLoading: true }));
 
     const refreshIfVisible = () => {
       if (!document.hidden) {
