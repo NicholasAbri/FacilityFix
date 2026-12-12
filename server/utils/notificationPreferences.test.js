@@ -83,3 +83,13 @@ test("security notifications cannot be disabled", () => {
     true,
   );
 });
+
+
+test("ticket decision notifications cannot be disabled by optional ticket-update preferences", () => {
+  assert.equal(
+    isNotificationEnabled("ticket_decision", {
+      inbox: { notificationCategories: { ticketUpdates: false } },
+    }),
+    true,
+  );
+});
