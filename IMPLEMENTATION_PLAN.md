@@ -199,7 +199,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 
 ### Phase 10 — Security, data integrity and audit
 
-**First implementation checkpoint:** Manager-only facility audit history is being added to facilityfix-development. The facility record and audit entry are committed together in a MongoDB transaction. Full security review and browser verification remain pending.
+**First implementation checkpoint:** Manager-only facility audit history is implemented on `facilityfix-development`. Facility configuration changes and Manager Reporter/Repairer access decisions are recorded in an append-only audit stream, with each managed change and its audit entry committed together in a MongoDB transaction. Full security review and browser verification remain pending.
 - Review server-side role and ownership checks for all APIs, including new APIs.
 - Keep an append-only, Manager-readable record of important facility configuration changes, including official details, floors, space types, spaces and setup completion.
 - Validate inputs, prevent duplicate active location records and protect archived/historical references.
