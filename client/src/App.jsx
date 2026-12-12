@@ -687,7 +687,6 @@ function App() {
 
   const refreshTicketCount = useCallback(async (force = false) => {
     if (!token || user?.role !== "reporter") {
-      setTicketCount(null);
       return;
     }
 
@@ -779,6 +778,7 @@ function App() {
       : 0;
 
     const nextSession = { token: newToken, user: newUser };
+    if (newUser?.role !== "reporter") setTicketCount(null);
     sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
