@@ -106,7 +106,7 @@ function buildTicketQuery(role, userId, filters, scopedTicketIds) {
 
 function ticketIdsForRepairerConditions(repairerId) {
   return {
-    eventType: "assignment_changed",
+    eventType: { $in: ["assignment_changed", "assignment_cancelled"] },
     $or: [
       { "newValue.repairerId": repairerId },
       { "previousValue.repairerId": repairerId },
