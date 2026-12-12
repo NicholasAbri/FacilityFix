@@ -104,7 +104,7 @@ test("requires a valid timestamp", async () => {
 
 test("prevents existing ticket history events from being updated or deleted", async () => {
   const immutableMessage = /append-only and cannot be modified or deleted/;
-  const event = new TicketEvent(validEvent());
+  const event = makeEvent();
   event.isNew = false;
 
   await assert.rejects(event.save(), immutableMessage);
