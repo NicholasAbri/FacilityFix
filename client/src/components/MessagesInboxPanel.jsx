@@ -145,8 +145,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   }, [selected]);
 
   useEffect(() => {
-    setLoadingList(true);
-    loadConversations();
+    void Promise.resolve().then(() => {
+      setLoadingList(true);
+      return loadConversations();
+    });
 
     const refresh = () => {
       if (!document.hidden) loadConversations();
@@ -169,16 +171,21 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
 
     if (params.get("view") === "messages" && ticketId &&
         ["public", "internal"].includes(type)) {
-      setSelected((current) =>
-        current?.ticketId === ticketId && current?.type === type
-          ? current
-          : { ticketId, type }
-      );
+      void Promise.resolve().then(() => {
+        setSelected((current) =>
+          current?.ticketId === ticketId && current?.type === type
+            ? current
+            : { ticketId, type }
+        );
+      });
     }
   }, [location.search]);
 
   useEffect(() => {
-    if (selected) loadThread(selected);
+    void Promise.resolve().then(() => {
+      if (selected) return loadThread(selected);
+      return undefined;
+    });
   }, [selected, loadThread]);
 
   const clearRevokedConversation = useCallback((selection, status) => {
