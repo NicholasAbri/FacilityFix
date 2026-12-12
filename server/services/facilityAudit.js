@@ -36,11 +36,6 @@ async function saveFacilityMutation(facility, actor, event) {
   return facility;
 }
 
-async function createFacilityWithAudit(facility, actor, event) {
-  return saveFacilityMutation(facility, actor, event);
-}
-
 module.exports = {
-  createFacilityWithAudit,
   saveFacilityMutation,
 };
