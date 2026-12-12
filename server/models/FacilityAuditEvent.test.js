@@ -90,6 +90,29 @@ test("accepts audited profile photo approval and rejection decisions", () => {
   assert.equal(rejection.validateSync(), undefined);
 });
 
+test("accepts audited Repairer email approval, rejection and delivery failure", () => {
+  const approval = new FacilityAuditEvent(validEvent({
+    action: "repairer_email_change_approved",
+    targetType: "email_change_request",
+    changes: [{ field: "requestStage", before: "manager_approval", after: "verification" }],
+  }));
+  assert.equal(approval.validateSync(), undefined);
+
+  const rejection = new FacilityAuditEvent(validEvent({
+    action: "repairer_email_change_rejected",
+    targetType: "email_change_request",
+    changes: [{ field: "requestStatus", before: "pending", after: "rejected" }],
+  }));
+  assert.equal(rejection.validateSync(), undefined);
+
+  const deliveryFailure = new FacilityAuditEvent(validEvent({
+    action: "repairer_email_verification_delivery_failed",
+    targetType: "email_change_request",
+    changes: [{ field: "requestStage", before: "verification", after: "manager_approval" }],
+  }));
+  assert.equal(deliveryFailure.validateSync(), undefined);
+});
+
 test("rejects an unsupported management audit action", () => {
   const event = new FacilityAuditEvent(validEvent({
     action: "password_exposed",
