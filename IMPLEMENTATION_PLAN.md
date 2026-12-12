@@ -778,3 +778,25 @@ The first Reports feature slice has been added to `facilityfix-development`. It 
 - Validate the 5,000-ticket cap and report performance against realistic development data.
 
 No production data, production configuration, deployment or `main` branch was changed by this implementation.
+
+## Additional agreed requirements — ticket decisions and Inbox alerts (12 December 2026)
+
+### Ticket cancellation, rejection and Manager intervention
+
+Keep the four existing work statuses (Submitted, In Progress, Work Completed, Resolved) and add two distinct terminal outcomes (Rejected, Cancelled). Never use cancellation or rejection as a substitute for resolution.
+
+- Reporter cancellation: The Reporter may cancel only a Submitted ticket that has never been assigned. Cancellation is immediate and requires a non-empty reason. It is not available once a Repairer has ever been assigned, even if the Manager later cancels that assignment.
+- Manager rejection: The Manager may reject only a Submitted ticket that has never been assigned. A reason is mandatory. Notify the Reporter and preserve the outcome and reason in the ticket record/history.
+- Cancel assignment: After assignment but before work begins (still Submitted), the Manager may cancel the assignment with a mandatory reason. The ticket returns to the unassigned Submitted queue and may be reassigned. The former Repairer and Reporter are notified. A permanent historical assignment marker prevents Reporter editing/cancellation rights from returning, and the Manager cannot reject that ticket afterward.
+- Stop work: In exceptional circumstances, the Manager may stop an assigned ticket only while it is In Progress. A mandatory reason is recorded, the ticket becomes Cancelled, and the Reporter and assigned Repairer are notified.
+- No cancellation/rejection/stop-work action is available after Work Completed or Resolved.
+- Never delete rejected/cancelled tickets. Keep them visible in Reporter and Manager records, with their reason and recorded date. Keep them separate from active work queues and from resolved totals. Manager-stopped jobs remain in the assigned Repairer's work history.
+- Persist each decision in the append-only ticket history with actor and reason. Keep assignment cancellation as a separate history event; it does not close the ticket.
+
+### Inbox reminders and in-app notification sound
+
+- After login, if there are unread notifications or unread chat conversations, animate/highlight the Inbox menu and show a short prompt pointing to it. Keep the unread badge accurate without double-counting message notifications and unread chat threads. The reminder disappears while the user is in the Inbox.
+- Existing unread items discovered at login are silent. Do not replay sounds for old unread messages or notifications.
+- Play one short, consistent sound when a new unread notification arrives during the current signed-in session, including while the user is on another page. Do not play a sound when the user is already viewing that exact conversation.
+- All roles (Manager, Reporter and Repairer) use the same behaviour. Add an account-level sound on/off preference. Sound preference must not disable visual Inbox notifications.
+- Browser audio may require a user gesture before the browser allows playback. In-app sounds operate while FacilityFix is open; closed-app/push notifications are a separate future capability.
