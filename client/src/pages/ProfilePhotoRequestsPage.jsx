@@ -50,7 +50,7 @@ function ProfilePhotoRequestsPage({ token }) {
   }, [token]);
 
   useEffect(() => {
-    loadRequests({ showLoading: true });
+    void Promise.resolve().then(() => loadRequests({ showLoading: true }));
 
     const refreshIfVisible = () => {
       if (!document.hidden) loadRequests({ showLoading: false, force: true });
