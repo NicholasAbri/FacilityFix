@@ -1,0 +1,70 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const mongoose = require("mongoose");
+
+const FacilityAuditEvent = require("./FacilityAuditEvent");
+
+const facilityId = new mongoose.Types.ObjectId();
+const actorId = new mongoose.Types.ObjectId();
+
+function validEvent(overrides = {}) {
+  return {
+    facility: facilityId,
+    actor: actorId,
+    actorName: "Facility Manager",
+    actorRole: "manager",
+    action: "floor_renamed",
+    targetType: "floor",
+    targetId: new mongoose.Types.ObjectId().toString(),
+    targetName: "Second Floor",
+    changes: [{ field: "name", before: "Level 2", after: "Second Floor" }],
+    ...overrides,
+  };
+}
+
+test("accepts an audit event with actor, target and before/after values", () => {
+  const event = new FacilityAuditEvent(validEvent());
+  assert.equal(event.validateSync(), undefined);
+  assert.equal(event.changes[0].before, "Level 2");
+  assert.equal(event.changes[0].after, "Second Floor");
+});
+
+test("requires a facility and authenticated actor snapshot", () => {
+  const missingFacility = new FacilityAuditEvent(validEvent({ facility: null }));
+  assert.ok(missingFacility.validateSync().errors.facility);
+
+  const missingActor = new FacilityAuditEvent(validEvent({ actor: null }));
+  assert.ok(missingActor.validateSync().errors.actor);
+
+  const missingActorName = new FacilityAuditEvent(validEvent({ actorName: "" }));
+  assert.ok(missingActorName.validateSync().errors.actorName);
+});
+
+test("rejects unsupported roles and audit actions", () => {
+  const invalidRole = new FacilityAuditEvent(validEvent({ actorRole: "reporter" }));
+  assert.ok(invalidRole.validateSync().errors.actorRole);
+
+  const invalidAction = new FacilityAuditEvent(validEvent({ action: "ticket_deleted" }));
+  assert.ok(invalidAction.validateSync().errors.action);
+});
+
+test("requires a recognised target type and change field", () => {
+  const invalidTarget = new FacilityAuditEvent(validEvent({ targetType: "user_password" }));
+  assert.ok(invalidTarget.validateSync().errors.targetType);
+
+  const invalidChange = new FacilityAuditEvent(validEvent({
+    changes: [{ field: "", before: null, after: "x" }],
+  }));
+  assert.ok(invalidChange.validateSync().errors["changes.0.field"]);
+});
+
+test("limits one audit event to 120 change entries", () => {
+  const event = new FacilityAuditEvent(validEvent({
+    changes: Array.from({ length: 121 }, (_, index) => ({
+      field: "field-" + index,
+      before: null,
+      after: index,
+    })),
+  }));
+  assert.ok(event.validateSync().errors.changes);
+});
