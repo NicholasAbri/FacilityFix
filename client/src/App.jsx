@@ -287,7 +287,7 @@ function SidebarIcon() {
   );
 }
 
-function DashboardShell({ user, ticketCount, unreadCount, onLogout, children }) {
+function DashboardShell({ token, user, ticketCount, unreadCount, onUnreadCountChange, onLogout, children }) {
   const location = useLocation();
   const navigation = getNavigation(user.role, ticketCount, unreadCount);
   const title = pageTitle(location.pathname);
@@ -309,7 +309,157 @@ function DashboardShell({ user, ticketCount, unreadCount, onLogout, children }) 
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
 
-  const isOpen = pinned || hovering;
+  const showInboxReminder = unreadCount > 0 && location.pathname !== "/inbox";
+  const soundEnabled = user?.preferences?.inbox?.soundEnabled !== false;
+  const audioContextRef = useRef(null);
+  const seenNotificationIdsRef = useRef(null);
+
+  const isOpen = pinned || hovering || showInboxReminder;
+
+
+  // Browser audio must be unlocked by a real user gesture. Do this independently
+  // of the sound preference so users can enable sounds later in Settings.
+  useEffect(() => {
+    function unlockNotificationAudio() {
+      const AudioContextConstructor =
+        window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) return;
+
+      if (!audioContextRef.current) {
+        try {
+          audioContextRef.current = new AudioContextConstructor();
+        } catch {
+          return;
+        }
+      }
+
+      if (audioContextRef.current.state === "suspended") {
+        audioContextRef.current.resume().catch(() => {});
+      }
+    }
+
+    document.addEventListener("pointerdown", unlockNotificationAudio, true);
+    document.addEventListener("keydown", unlockNotificationAudio, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", unlockNotificationAudio, true);
+      document.removeEventListener("keydown", unlockNotificationAudio, true);
+    };
+  }, []);
+
+  function playNotificationChime() {
+    const context = audioContextRef.current;
+    if (!soundEnabled || !context || context.state !== "running") return;
+
+    const now = context.currentTime;
+    [660, 880].forEach((frequency, index) => {
+      const startAt = now + index * 0.11;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, startAt);
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.exponentialRampToValueAtTime(0.12, startAt + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.19);
+
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(startAt);
+      oscillator.stop(startAt + 0.2);
+    });
+  }
+
+  // Establish a silent baseline on login, then detect only notifications that
+  // arrive during this signed-in session. Polling also refreshes the Inbox badge.
+  useEffect(() => {
+    if (!token) return undefined;
+
+    let active = true;
+    let polling = false;
+
+    async function checkForNewNotifications() {
+      if (!active || polling || document.hidden) return;
+      polling = true;
+
+      try {
+        const response = await fetch(
+          `${API_URLS.base}/notifications?filter=all&limit=30`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (!response.ok) return;
+
+        const data = await response.json();
+        if (!active) return;
+
+        const notifications = Array.isArray(data.notifications)
+          ? data.notifications
+          : [];
+        const knownIds = seenNotificationIdsRef.current;
+
+        if (!knownIds) {
+          seenNotificationIdsRef.current = new Set(
+            notifications.map((item) => item.id),
+          );
+        } else {
+          const newItems = notifications.filter((item) => !knownIds.has(item.id));
+          newItems.forEach((item) => knownIds.add(item.id));
+
+          const params = new URLSearchParams(location.search);
+          const viewingTicketId = location.pathname === "/inbox" &&
+            params.get("view") === "messages"
+            ? params.get("ticketId")
+            : null;
+          const viewingConversationType = params.get("type") || "public";
+
+          const hasAudibleNewEvent = newItems.some((item) => {
+            if (item.readAt) return false;
+
+            const isOpenConversation =
+              item.category === "message" &&
+              viewingTicketId &&
+              item.relatedTicket === viewingTicketId &&
+              (item.relatedConversationType || "public") === viewingConversationType;
+
+            return !isOpenConversation;
+          });
+
+          if (hasAudibleNewEvent) playNotificationChime();
+        }
+
+        onUnreadCountChange?.(Number(data.unreadCount) || 0);
+      } catch {
+        // Keep the last known unread count and continue polling after network recovery.
+      } finally {
+        polling = false;
+      }
+    }
+
+    void Promise.resolve().then(checkForNewNotifications);
+
+    const interval = setInterval(() => {
+      if (!document.hidden) checkForNewNotifications();
+    }, 10000);
+
+    const refreshWhenVisible = () => {
+      if (!document.hidden) checkForNewNotifications();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [
+    token,
+    location.pathname,
+    location.search,
+    onUnreadCountChange,
+    soundEnabled,
+  ]);
 
   function savePinned(value) {
     if (isMobileScreen()) return;
@@ -458,9 +608,11 @@ function DashboardShell({ user, ticketCount, unreadCount, onLogout, children }) 
               key={item.to}
               to={item.to}
               end
-              onClick={handleNavigate}
+              onClick={() => {
+                handleNavigate();
+              }}
               className={({ isActive }) =>
-                `sidebar-link ${isActive ? "active" : ""}`
+                `sidebar-link ${isActive ? "active" : ""} ${item.to === "/inbox" && showInboxReminder ? "inbox-reminder-active" : ""}`
               }
             >
               <span className="sidebar-link-icon" aria-hidden="true">
@@ -469,6 +621,12 @@ function DashboardShell({ user, ticketCount, unreadCount, onLogout, children }) 
               <span>{item.label}</span>
               {item.count !== undefined && item.count !== null && (
                 <span className="sidebar-count">{item.count}</span>
+              )}
+              {item.to === "/inbox" && showInboxReminder && (
+                <span className="inbox-reminder-prompt">
+                  <span className="inbox-reminder-arrow" aria-hidden="true">➜</span>
+                  You have unread updates. Catch up in your Inbox.
+                </span>
               )}
             </NavLink>
           ))}
@@ -1268,9 +1426,11 @@ function App() {
 
       {user ? (
         <DashboardShell
+          token={token}
           user={user}
           ticketCount={ticketCount}
           unreadCount={unreadCount}
+          onUnreadCountChange={setUnreadCount}
           onLogout={handleLogout}
         >
           {user.role === "manager" ? (
