@@ -199,7 +199,7 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 
 ### Phase 10 — Security, data integrity and audit
 
-**First implementation checkpoint:** Manager-only facility audit history is implemented on `facilityfix-development`. Facility configuration changes and Manager Reporter/Repairer access decisions are recorded in an append-only audit stream, with each managed change and its audit entry committed together in a MongoDB transaction. Full security review and browser verification remain pending.
+**Implementation checkpoint:** Manager-only facility audit history is implemented on `facilityfix-development`. Facility configuration changes and Manager Reporter/Repairer access decisions are recorded in an append-only audit stream, with each managed change and its audit entry committed together in a MongoDB transaction. A targeted server-side security review has now covered API role/ownership scoping, uploads, sessions, rate limits and sensitive-data handling. Follow-up hardening for verified-token rate-limit buckets, append-only facility/ticket event records and per-device logout is implemented on the development branch. Local automated verification remains pending; broader end-to-end browser verification belongs to Phase 11.
 - Review server-side role and ownership checks for all APIs, including new APIs.
 - Keep an append-only, Manager-readable record of important facility configuration changes, including official details, floors, space types, spaces and setup completion.
 - Validate inputs, prevent duplicate active location records and protect archived/historical references.
