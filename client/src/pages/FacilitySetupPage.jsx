@@ -129,7 +129,7 @@ function FacilitySetupPage({ token, onComplete }) {
   }, [navigate, request]);
 
   useEffect(() => {
-    loadSetup();
+    void Promise.resolve().then(loadSetup);
   }, [loadSetup]);
 
   function updateDetails(event) {
