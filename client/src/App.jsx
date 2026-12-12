@@ -723,10 +723,7 @@ function App() {
   }, [refreshTicketCount]);
 
   const refreshUnreadCount = useCallback(async () => {
-    if (!token) {
-      setUnreadCount(0);
-      return;
-    }
+    if (!token) return;
 
     try {
       const response = await fetch(
@@ -744,12 +741,9 @@ function App() {
   }, [token]);
 
   useEffect(() => {
-    if (!token) {
-      setUnreadCount(0);
-      return undefined;
-    }
+    if (!token) return undefined;
 
-    refreshUnreadCount();
+    void Promise.resolve().then(refreshUnreadCount);
 
     const interval = setInterval(() => {
       if (!document.hidden) refreshUnreadCount();
@@ -869,7 +863,7 @@ function App() {
   useEffect(() => {
     if (!token) return undefined;
 
-    refreshCurrentUser();
+    void Promise.resolve().then(refreshCurrentUser);
 
     const interval = setInterval(() => {
       if (!document.hidden) refreshCurrentUser();
