@@ -440,6 +440,7 @@ function ReportsPage({ token, user }) {
                   { key: "ticketsAssigned", label: "Tickets assigned" },
                   { key: "currentlyAssigned", label: "Currently assigned" },
                   { key: "reassignedAway", label: "Reassigned away" },
+                  { key: "assignmentsCancelled", label: "Assignments cancelled" },
                   { key: "completedByRepairer", label: "Work completed" },
                 ]}
                 rows={report.data || []}
