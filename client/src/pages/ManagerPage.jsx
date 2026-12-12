@@ -1,5 +1,10 @@
 import { API_URLS } from "../config/api";
-import { useCallback, useEffect, useState } from "react";
+import ImagePreviewModal from "../components/ImagePreviewModal";
+import TicketParticipantProfile from "../components/TicketParticipantProfile";
+import ConfirmationModal from "../components/ConfirmationModal";
+import TicketReasonModal from "../components/TicketReasonModal";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
 import ReporterAccessRequests from "./ReporterAccessRequests";
@@ -26,9 +31,9 @@ function SummaryCard({ label, value, description }) {
 }
 
 function ManagerPage({ token, view = "overview" }) {
-  const [reporters, setReporters] = useState([]);
-  const [repairers, setRepairers] = useState([]);
-  const [tickets, setTickets] = useState([]);
+  const [reporters, setReporters] = useState(() => getSessionCache(token, "manager:reporters")?.data || []);
+  const [repairers, setRepairers] = useState(() => getSessionCache(token, "manager:repairers")?.data || []);
+  const [tickets, setTickets] = useState(() => getSessionCache(token, "tickets:manager")?.data || []);
 
   const [reporterName, setReporterName] = useState("");
   const [reporterEmail, setReporterEmail] = useState("");
@@ -44,53 +49,81 @@ function ManagerPage({ token, view = "overview" }) {
     {},
   );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(
+    getSessionCache(token, "manager:reporters") &&
+    getSessionCache(token, "manager:repairers") &&
+    getSessionCache(token, "tickets:manager")
+  ));
   const [saving, setSaving] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
+  const [accessConfirmation, setAccessConfirmation] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const [previewImage, setPreviewImage] = useState(null);
 
   // Stores successful assignment details for the confirmation popup.
   const [assignmentConfirmation, setAssignmentConfirmation] = useState(null);
+  const [decisionTicket, setDecisionTicket] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  function showToast(type, text) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ type, text });
+    toastTimerRef.current = setTimeout(() => setToast(null), 4000);
+  }
 
   const loadData = useCallback(
-    async (showLoading = true) => {
-      if (showLoading) setLoading(true);
+    async ({ showLoading = true, force = false } = {}) => {
+      const hasCachedData = Boolean(
+        getSessionCache(token, "manager:reporters") &&
+        getSessionCache(token, "manager:repairers") &&
+        getSessionCache(token, "tickets:manager")
+      );
+
+      if (showLoading && !hasCachedData) setLoading(true);
       setError("");
 
       try {
         const headers = { Authorization: `Bearer ${token}` };
 
-        const [reporterResponse, repairerResponse, ticketResponse] =
-          await Promise.all([
-            fetch(`${API}/manager/reporters`, { headers }),
-            fetch(`${API}/manager/repairers`, { headers }),
-            fetch(`${API}/tickets`, { headers }),
-          ]);
-
         const [reporterData, repairerData, ticketData] = await Promise.all([
-          reporterResponse.json(),
-          repairerResponse.json(),
-          ticketResponse.json(),
+          fetchSessionCache(token, "manager:reporters", async () => {
+            const response = await fetch(`${API}/manager/reporters`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load reporters.");
+            }
+            return Array.isArray(data) ? data : [];
+          }, { force }),
+          fetchSessionCache(token, "manager:repairers", async () => {
+            const response = await fetch(`${API}/manager/repairers`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load repairers.");
+            }
+            return Array.isArray(data) ? data : [];
+          }, { force }),
+          fetchSessionCache(token, "tickets:manager", async () => {
+            const response = await fetch(`${API}/tickets`, { headers });
+            const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load tickets.");
+            }
+            return Array.isArray(data) ? data : [];
+          }, { force }),
         ]);
 
-        if (!reporterResponse.ok) {
-          throw new Error(reporterData.message || "Could not load reporters.");
-        }
-
-        if (!repairerResponse.ok) {
-          throw new Error(repairerData.message || "Could not load repairers.");
-        }
-
-        if (!ticketResponse.ok) {
-          throw new Error(ticketData.message || "Could not load tickets.");
-        }
-
-        setReporters(Array.isArray(reporterData) ? reporterData : []);
-        setRepairers(Array.isArray(repairerData) ? repairerData : []);
-        setTickets(Array.isArray(ticketData) ? ticketData : []);
+        setReporters(reporterData);
+        setRepairers(repairerData);
+        setTickets(ticketData);
       } catch (err) {
         setError(err.message || "Could not load management data.");
       } finally {
@@ -101,11 +134,21 @@ function ManagerPage({ token, view = "overview" }) {
   );
 
   useEffect(() => {
-    loadData();
+    void Promise.resolve().then(() => loadData({ showLoading: true }));
 
-    const interval = setInterval(() => loadData(false), 15000);
+    const refreshIfVisible = () => {
+      if (!document.hidden) {
+        loadData({ showLoading: false, force: true });
+      }
+    };
 
-    return () => clearInterval(interval);
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [loadData]);
 
   function handleOpenImage(ticket) {
@@ -184,6 +227,8 @@ function ManagerPage({ token, view = "overview" }) {
         throw new Error(data.message || `Could not authorize ${role}.`);
       }
 
+      invalidateSessionCache(token, role === "reporter" ? "manager:reporters" : "manager:repairers");
+      invalidateSessionCache(token, "announcements:recipients");
       setMessage(data.message || `${role} authorization saved successfully.`);
 
       if (isReporter) {
@@ -194,7 +239,7 @@ function ManagerPage({ token, view = "overview" }) {
         setRepairerEmail("");
       }
 
-      await loadData(false);
+      await loadData({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not complete authorization.");
     } finally {
@@ -202,17 +247,15 @@ function ManagerPage({ token, view = "overview" }) {
     }
   }
 
-  async function handleAccessChange(record, role) {
+  function requestAccessChange(record, role) {
     const action = record.isActive ? "revoke" : "reactivate";
+    setAccessConfirmation({ record, role, action });
+  }
 
-    const confirmed = window.confirm(
-      record.isActive
-        ? `Revoke access for ${record.name}?`
-        : `Reactivate access for ${record.name}?`,
-    );
+  async function confirmAccessChange() {
+    if (!accessConfirmation) return;
 
-    if (!confirmed) return;
-
+    const { record, role, action } = accessConfirmation;
     const key = `${role}-${record.id}`;
 
     setUpdatingId(key);
@@ -247,17 +290,21 @@ function ManagerPage({ token, view = "overview" }) {
         throw new Error(data.message || `Could not ${action} access.`);
       }
 
-      setMessage(
-        `${record.name}'s access ${
-          action === "revoke" ? "was revoked" : "was restored"
-        } successfully.`,
+      invalidateSessionCache(token, role === "reporter" ? "manager:reporters" : "manager:repairers");
+      invalidateSessionCache(token, "announcements:recipients");
+      showToast(
+        "success",
+        record.name + "'s access " +
+          (action === "revoke" ? "was revoked" : "was restored") +
+          " successfully.",
       );
 
-      await loadData(false);
+      await loadData({ showLoading: false, force: true });
     } catch (err) {
-      setError(err.message || "Could not update access.");
+      showToast("error", err.message || "Could not update access.");
     } finally {
       setUpdatingId(null);
+      setAccessConfirmation(null);
     }
   }
 
@@ -333,7 +380,8 @@ function ManagerPage({ token, view = "overview" }) {
         assignmentNotes: assignedTicket.assignmentNotes || "",
       });
 
-      await loadData(false);
+      invalidateSessionCache(token, "tickets:manager");
+      await loadData({ showLoading: false, force: true });
 
       return true;
     } catch (err) {
@@ -341,6 +389,36 @@ function ManagerPage({ token, view = "overview" }) {
       return false;
     } finally {
       setSaving(false);
+    }
+  }
+
+
+  async function handleRejectTicket(reason) {
+    if (!decisionTicket) return;
+
+    setUpdatingId(decisionTicket._id);
+    try {
+      const response = await fetch(`${API}/tickets/${decisionTicket._id}/reject`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to reject this ticket.");
+      }
+
+      setDecisionTicket(null);
+      invalidateSessionCache(token, "tickets:manager");
+      await loadData({ showLoading: false, force: true });
+      showToast("success", data.message || "Ticket rejected.");
+    } catch (decisionError) {
+      showToast("error", decisionError.message || "Unable to reject this ticket.");
+    } finally {
+      setUpdatingId(null);
     }
   }
 
@@ -436,7 +514,7 @@ function ManagerPage({ token, view = "overview" }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={() => loadData()}
+          onClick={() => loadData({ force: true })}
           disabled={loading}
         >
           {loading ? "Refreshing..." : "Refresh dashboard"}
@@ -564,7 +642,7 @@ function ManagerPage({ token, view = "overview" }) {
 
       <p className="auto-refresh-note">
         <span className="live-indicator" />
-        This screen refreshes automatically every 15 seconds.
+        This screen refreshes automatically every 60 seconds.
       </p>
 
       {loading ? (
@@ -650,11 +728,28 @@ function ManagerPage({ token, view = "overview" }) {
               )}
 
               <div className="ticket-details">
-                <span>Urgency: {displayUrgency(ticket.urgency)}</span>
-                <span>Priority: {ticket.priority || "Not assigned"}</span>
+                <div className="ticket-detail-row">
+                  <strong>Urgency</strong>
+                  <span>{displayUrgency(ticket.urgency)}</span>
+                </div>
+                <div className="ticket-detail-row">
+                  <strong>Priority</strong>
+                  <span>{ticket.priority || "Not assigned"}</span>
+                </div>
               </div>
 
-              <small>
+              <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
+                {ticket.reporter && (
+                  <TicketParticipantProfile
+                    token={token}
+                    ticketId={ticket._id}
+                    participantId={ticket.reporter}
+                    label="Reporter"
+                  />
+                )}
+              </div>
+
+              <small className="ticket-timestamp">
                 Submitted: {new Date(ticket.createdAt).toLocaleString()}
               </small>
 
@@ -718,6 +813,19 @@ function ManagerPage({ token, view = "overview" }) {
                 <p className="assignment-unavailable">
                   No active registered repairers are available.
                 </p>
+              )}
+
+              {!ticket.hasBeenAssigned && (
+                <div className="ticket-decision-actions">
+                  <button
+                    type="button"
+                    className="ticket-decision-danger"
+                    onClick={() => setDecisionTicket(ticket)}
+                    disabled={Boolean(updatingId)}
+                  >
+                    Reject Ticket
+                  </button>
+                </div>
               )}
             </article>
           ))}
@@ -838,7 +946,7 @@ function ManagerPage({ token, view = "overview" }) {
       </div>
 
       {/* NEW REPORTER APPROVAL SYSTEM */}
-      <ReporterAccessRequests token={token} onUpdated={() => loadData(false)} />
+      <ReporterAccessRequests token={token} onUpdated={() => loadData({ showLoading: false, force: true })} />
 
       {/* EXISTING REPORTER AUTHORIZATION RECORDS */}
       <section className="dashboard">
@@ -853,7 +961,7 @@ function ManagerPage({ token, view = "overview" }) {
           <button
             type="button"
             className="refresh-button"
-            onClick={() => loadData()}
+            onClick={() => loadData({ force: true })}
             disabled={loading}
           >
             {loading ? "Loading..." : "Refresh"}
@@ -897,7 +1005,7 @@ function ManagerPage({ token, view = "overview" }) {
                     reporter.isActive ? "revoke-button" : "reactivate-button"
                   }
                   disabled={updatingId === `reporter-${reporter.id}`}
-                  onClick={() => handleAccessChange(reporter, "reporter")}
+                  onClick={() => requestAccessChange(reporter, "reporter")}
                 >
                   {updatingId === `reporter-${reporter.id}`
                     ? "Updating..."
@@ -974,7 +1082,7 @@ function ManagerPage({ token, view = "overview" }) {
           <button
             type="button"
             className="refresh-button"
-            onClick={() => loadData()}
+            onClick={() => loadData({ force: true })}
             disabled={loading}
           >
             {loading ? "Loading..." : "Refresh"}
@@ -1016,7 +1124,7 @@ function ManagerPage({ token, view = "overview" }) {
                     repairer.isActive ? "revoke-button" : "reactivate-button"
                   }
                   disabled={updatingId === `repairer-${repairer.id}`}
-                  onClick={() => handleAccessChange(repairer, "repairer")}
+                  onClick={() => requestAccessChange(repairer, "repairer")}
                 >
                   {updatingId === `repairer-${repairer.id}`
                     ? "Updating..."
@@ -1042,6 +1150,24 @@ function ManagerPage({ token, view = "overview" }) {
 
   return (
     <div className="manager-page">
+      {toast && (
+        <div
+          className={`profile-toast ${toast.type}`}
+          role={toast.type === "error" ? "alert" : "status"}
+          aria-live={toast.type === "error" ? "assertive" : "polite"}
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            className="profile-toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {error && (
         <p className="error-message" role="alert">
           {error}
@@ -1277,82 +1403,40 @@ function ManagerPage({ token, view = "overview" }) {
         </div>
       )}
 
-      {/* FULL-SIZE PHOTO PREVIEW */}
-      {previewImage && (
-        <div
-          role="presentation"
-          onClick={handleCloseImage}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1000,
-            backgroundColor: "rgba(0, 0, 0, 0.88)",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            padding: "20px",
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Photo for ${previewImage.ticketNumber}`}
-            onClick={(event) => event.stopPropagation()}
-            style={{
-              backgroundColor: "#ffffff",
-              borderRadius: "14px",
-              padding: "14px",
-              width: "100%",
-              maxWidth: "1000px",
-              maxHeight: "95vh",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                width: "100%",
-                marginBottom: "12px",
-              }}
-            >
-              <strong>{previewImage.ticketNumber}</strong>
-
-              <button
-                type="button"
-                onClick={handleCloseImage}
-                aria-label="Close image preview"
-                style={{
-                  border: "none",
-                  borderRadius: "8px",
-                  padding: "9px 16px",
-                  backgroundColor: "#1f2937",
-                  color: "#ffffff",
-                  cursor: "pointer",
-                  fontSize: "14px",
-                }}
-              >
-                Close ✕
-              </button>
-            </div>
-
-            <img
-              src={previewImage.photoUrl}
-              alt={`Full maintenance issue photo for ${previewImage.ticketNumber}`}
-              style={{
-                display: "block",
-                maxWidth: "100%",
-                maxHeight: "82vh",
-                objectFit: "contain",
-                borderRadius: "8px",
-              }}
-            />
-          </div>
-        </div>
+      {decisionTicket && (
+        <TicketReasonModal
+        open={true}
+        ticketNumber={decisionTicket?.ticketNumber || ""}
+        title="Reject this ticket?"
+        description="Use this when the submitted report is invalid, duplicated or outside the facility's responsibility. The Reporter will be notified and the reason will remain in the ticket records."
+        confirmLabel="Reject Ticket"
+        isLoading={Boolean(updatingId)}
+        onConfirm={handleRejectTicket}
+        onCancel={() => setDecisionTicket(null)}
+        />
       )}
+
+      <ConfirmationModal
+        open={Boolean(accessConfirmation)}
+        title={
+          accessConfirmation?.action === "revoke"
+            ? `Revoke ${accessConfirmation.record.name}'s access?`
+            : `Reactivate ${accessConfirmation?.record.name || "this user's"} access?`
+        }
+        description={
+          accessConfirmation?.action === "revoke"
+            ? `This will prevent ${accessConfirmation.record.name} from signing in to FacilityFix until access is restored.`
+            : `This will restore ${accessConfirmation?.record.name || "the user"}'s authorization to use FacilityFix.`
+        }
+        confirmLabel={accessConfirmation?.action === "revoke" ? "Yes, revoke access" : "Yes, reactivate"}
+        cancelLabel="No, cancel"
+        onConfirm={confirmAccessChange}
+        onCancel={() => setAccessConfirmation(null)}
+        isLoading={Boolean(updatingId)}
+        variant={accessConfirmation?.action === "revoke" ? "danger" : "primary"}
+      />
+
+      <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </div>
   );
 }

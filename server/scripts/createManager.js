@@ -14,10 +14,11 @@ async function main() {
     !name ||
     !email ||
     !password ||
-    password.length < 12
+    password.length < 12 ||
+    Buffer.byteLength(password, "utf8") > 72
   ) {
     throw new Error(
-      "Set the manager name, email, and password (at least 12 characters) in .env.",
+      "Set the manager name, email, and password (at least 12 characters and no more than 72 bytes) in .env.",
     );
   }
 

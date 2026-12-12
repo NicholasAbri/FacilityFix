@@ -1,25 +1,22 @@
 import { API_URLS } from "../config/api";
 import { useEffect, useState } from "react";
+import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
 
 const API = API_URLS.tickets;
 
 function OverviewPage({ token, role }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `tickets:${role}`;
+  const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadTickets() {
-      setLoading(true);
-      setError("");
-
-      try {
+    let active = true;
+    const refresh = (force = false) => {
+      fetchSessionCache(token, cacheKey, async () => {
         const response = await fetch(API, {
           headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
         });
         const data = await response.json();
 
@@ -27,19 +24,35 @@ function OverviewPage({ token, role }) {
           throw new Error(data.message || "Could not load your tickets.");
         }
 
-        setTickets(Array.isArray(data) ? data : []);
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          setError(err.message || "Could not load your overview.");
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
-    }
+        return Array.isArray(data) ? data : [];
+      }, { force })
+        .then((data) => {
+          if (active) setTickets(data);
+        })
+        .catch((err) => {
+          if (active) setError(err.message || "Could not load your overview.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
 
-    loadTickets();
-    return () => controller.abort();
-  }, [token]);
+    refresh();
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) refresh(true);
+    };
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
+  }, [token, role, cacheKey]);
 
   const submitted = tickets.filter(
     (ticket) => ticket.status === "Submitted",

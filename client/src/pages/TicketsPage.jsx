@@ -1,13 +1,15 @@
 import { API_URLS } from "../config/api";
+import ImagePreviewModal from "../components/ImagePreviewModal";
+import FacilityLocationSelector from "../components/FacilityLocationSelector";
+import TicketParticipantProfile from "../components/TicketParticipantProfile";
+import TicketReasonModal from "../components/TicketReasonModal";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
 const API_URL = API_URLS.tickets;
 
-const NEXT_STATUS = {
-  Submitted: "In Progress",
-  "In Progress": "Work Completed",
+const MANAGER_NEXT_STATUS = {
   "Work Completed": "Resolved",
-  Resolved: null,
 };
 
 function displayUrgency(urgency) {
@@ -38,20 +40,162 @@ function statusColors(status) {
     "In Progress": { background: "#fff7ed", color: "#c2410c" },
     "Work Completed": { background: "#f0fdf4", color: "#15803d" },
     Resolved: { background: "#ecfdf5", color: "#047857" },
+    Rejected: { background: "#fef2f2", color: "#b91c1c" },
+    Cancelled: { background: "#f1f5f9", color: "#475569" },
   };
 
   return styles[status] || { background: "#f1f5f9", color: "#475569" };
 }
 
+
+function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilityError, onReviewed }) {
+  const [floorId, setFloorId] = useState("");
+  const [spaceTypeId, setSpaceTypeId] = useState("");
+  const [spaceName, setSpaceName] = useState(
+    (ticket.locationSnapshot?.description || "").slice(0, 120),
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const activeFloors = (facility?.floors || []).filter((floor) => floor.status === "active");
+  const activeSpaceTypes = (facility?.spaceTypes || []).filter((type) => type.status === "active");
+
+  const selectedFloorId = floorId || activeFloors[0]?.id || "";
+  const selectedSpaceTypeId = spaceTypeId || activeSpaceTypes[0]?.id || "";
+
+  async function submitReview(action) {
+    setSaving(true);
+    setError("");
+
+    try {
+      const body = action === "add_to_catalogue"
+        ? { action, floorId: selectedFloorId, spaceTypeId: selectedSpaceTypeId, spaceName }
+        : { action };
+
+      const response = await fetch(`${API_URL}/${ticket._id}/location-review`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+
+      if (response.status === 401) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not complete the location review.");
+      }
+
+      await onReviewed(data.message || "Location review completed.");
+    } catch (reviewError) {
+      setError(reviewError.message || "Could not complete the location review.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="ticket-location-review" aria-label="Review unlisted location">
+      <div>
+        <strong>Location review required</strong>
+        <p>{ticket.locationSnapshot?.description || ticket.location}</p>
+        <small>This review is separate from the ticket status. Assignment and repair can continue.</small>
+      </div>
+
+      {facilityLoading ? (
+        <p className="facility-location-message">Loading facility locations...</p>
+      ) : facilityError ? (
+        <p className="error-message" role="alert">{facilityError}</p>
+      ) : (
+        <details className="ticket-location-review-add">
+          <summary>Add this location to the facility catalogue</summary>
+          {activeFloors.length && activeSpaceTypes.length ? (
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              submitReview("add_to_catalogue");
+            }}>
+              <label htmlFor={`review-floor-${ticket._id}`}>Floor / level</label>
+              <select
+                id={`review-floor-${ticket._id}`}
+                value={selectedFloorId}
+                onChange={(event) => setFloorId(event.target.value)}
+                disabled={saving}
+                required
+              >
+                {activeFloors.map((floor) => (
+                  <option key={floor.id} value={floor.id}>{floor.name}</option>
+                ))}
+              </select>
+
+              <label htmlFor={`review-type-${ticket._id}`}>Space type</label>
+              <select
+                id={`review-type-${ticket._id}`}
+                value={selectedSpaceTypeId}
+                onChange={(event) => setSpaceTypeId(event.target.value)}
+                disabled={saving}
+                required
+              >
+                {activeSpaceTypes.map((type) => (
+                  <option key={type.id} value={type.id}>{type.name}</option>
+                ))}
+              </select>
+
+              <label htmlFor={`review-name-${ticket._id}`}>Catalogue space name</label>
+              <input
+                id={`review-name-${ticket._id}`}
+                value={spaceName}
+                onChange={(event) => setSpaceName(event.target.value)}
+                maxLength={120}
+                required
+                disabled={saving}
+              />
+
+              <button type="submit" disabled={saving || !selectedFloorId || !selectedSpaceTypeId}>
+                {saving ? "Adding..." : "Add to catalogue and complete review"}
+              </button>
+            </form>
+          ) : (
+            <p className="facility-location-message">Add an active floor and space type before adding this location to the catalogue.</p>
+          )}
+        </details>
+      )}
+
+      <div className="ticket-location-review-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => submitReview("mark_reviewed")}
+          disabled={saving}
+        >
+          {saving ? "Saving..." : "Mark reviewed without adding"}
+        </button>
+      </div>
+
+      {error && <p className="error-message" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 function TicketsPage({ token, title = "Tickets Dashboard" }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = title === "All Maintenance Tickets" ? "tickets:manager" : "tickets:reporter";
+  const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const [editingTicket, setEditingTicket] = useState(null);
   const [editForm, setEditForm] = useState({
-    location: "",
+    locationSelection: {
+      locationType: "registered",
+      floorId: "",
+      spaceTypeId: "",
+      spaceId: "",
+      unlistedLocationDescription: "",
+    },
     description: "",
     urgency: "Not urgent",
   });
@@ -60,63 +204,131 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const [previewImage, setPreviewImage] = useState(null);
   const [updatingTicketId, setUpdatingTicketId] = useState(null);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [facility, setFacility] = useState(null);
+  const [facilityLoading, setFacilityLoading] = useState(false);
+  const [facilityError, setFacilityError] = useState("");
+  const [decisionTicket, setDecisionTicket] = useState(null);
 
   const isManagerView = title === "All Maintenance Tickets";
 
-  const loadTickets = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  useEffect(() => {
+    if (!isManagerView) return undefined;
 
-    try {
-      const response = await fetch(API_URL, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
+    const controller = new AbortController();
 
-      const data = await response.json();
+    async function loadFacilityCatalogue() {
+      setFacilityLoading(true);
+      setFacilityError("");
 
-      if (response.status === 401) {
-        throw new Error("Your session has expired. Please log in again.");
-      }
+      try {
+        const response = await fetch(`${API_URLS.facility}?includeArchived=true`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        const data = await response.json();
 
-      if (!response.ok) {
-        throw new Error(data.message || "Could not load tickets.");
-      }
-
-      const loadedTickets = Array.isArray(data) ? data : [];
-
-      setTickets(loadedTickets);
-
-      // Close an editor if the ticket has since been assigned
-      // or its status has changed.
-      setEditingTicket((currentEditingTicket) => {
-        if (!currentEditingTicket) return null;
-
-        const updatedTicket = loadedTickets.find(
-          (ticket) => ticket._id === currentEditingTicket._id,
-        );
-
-        if (
-          !updatedTicket ||
-          updatedTicket.assignedRepairer ||
-          updatedTicket.status !== "Submitted"
-        ) {
-          return null;
+        if (!response.ok) {
+          throw new Error(data.message || "Could not load facility locations.");
         }
 
-        return updatedTicket;
-      });
-    } catch (err) {
-      setError(err.message || "Could not connect to FacilityFix.");
-    } finally {
-      setLoading(false);
+        setFacility(data.facility || null);
+      } catch (loadError) {
+        if (loadError.name !== "AbortError") {
+          setFacilityError(loadError.message || "Could not load facility locations.");
+        }
+      } finally {
+        if (!controller.signal.aborted) setFacilityLoading(false);
+      }
     }
-  }, [token]);
+
+    loadFacilityCatalogue();
+    return () => controller.abort();
+  }, [token, isManagerView]);
+
+  const loadTickets = useCallback(
+    async ({ showLoading = true, force = false } = {}) => {
+      const hasCachedData = Boolean(getSessionCache(token, cacheKey));
+      if (showLoading && !hasCachedData) setLoading(true);
+      setError("");
+
+      try {
+        const loadedTickets = await fetchSessionCache(
+          token,
+          cacheKey,
+          async () => {
+            const response = await fetch(API_URL, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            const data = await response.json();
+
+            if (response.status === 401) {
+              throw new Error("Your session has expired. Please log in again.");
+            }
+            if (!response.ok) {
+              throw new Error(data.message || "Could not load tickets.");
+            }
+
+            return Array.isArray(data) ? data : [];
+          },
+          { force },
+        );
+
+        setTickets(loadedTickets);
+
+        // Close an editor if the ticket has since been assigned
+        // or its status has changed.
+        setEditingTicket((currentEditingTicket) => {
+          if (!currentEditingTicket) return null;
+
+          const updatedTicket = loadedTickets.find(
+            (ticket) => ticket._id === currentEditingTicket._id,
+          );
+
+          if (
+            !updatedTicket ||
+            updatedTicket.assignedRepairer ||
+            updatedTicket.hasBeenAssigned ||
+            updatedTicket.status !== "Submitted"
+          ) {
+            return null;
+          }
+
+          return updatedTicket;
+        });
+      } catch (err) {
+        setError(err.message || "Could not connect to FacilityFix.");
+      } finally {
+        if (showLoading) setLoading(false);
+      }
+    },
+    [token, cacheKey],
+  );
 
   useEffect(() => {
-    loadTickets();
+    void Promise.resolve().then(() => loadTickets({ showLoading: true }));
+
+    const refreshIfVisible = () => {
+      if (!document.hidden) {
+        loadTickets({ showLoading: false, force: true });
+      }
+    };
+
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
   }, [loadTickets]);
+
+  async function handleLocationReviewed(message) {
+    setSuccess(message);
+    invalidateSessionCache(token, cacheKey);
+    await loadTickets({ showLoading: false, force: true });
+  }
 
   // Open the selected ticket photo.
   function handleOpenImage(ticket) {
@@ -152,7 +364,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
   function handleStartEdit(ticket) {
     // Reporters can only edit unassigned Submitted tickets.
-    if (ticket.status !== "Submitted" || ticket.assignedRepairer) {
+    if (ticket.status !== "Submitted" || ticket.assignedRepairer || ticket.hasBeenAssigned) {
       setError(
         "This ticket can no longer be edited because it has been assigned or its status has changed.",
       );
@@ -162,7 +374,21 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     setEditingTicket(ticket);
 
     setEditForm({
-      location: ticket.location || "",
+      locationSelection: ticket.locationType === "registered"
+        ? {
+            locationType: "registered",
+            floorId: ticket.floorId || "",
+            spaceTypeId: ticket.spaceTypeId || "",
+            spaceId: ticket.spaceId || "",
+            unlistedLocationDescription: "",
+          }
+        : {
+            locationType: "unlisted",
+            floorId: "",
+            spaceTypeId: "",
+            spaceId: "",
+            unlistedLocationDescription: ticket.locationSnapshot?.description || ticket.location || "",
+          },
       description: ticket.description || "",
       urgency: editableUrgency(ticket.urgency),
     });
@@ -183,16 +409,11 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     setError("");
   }
 
-  // Manager advances a ticket to its next status.
+  // The manager's only status action is final resolution after repairer completion.
   async function handleAdvanceStatus(ticket) {
-    const targetStatus = NEXT_STATUS[ticket.status];
+    const targetStatus = MANAGER_NEXT_STATUS[ticket.status];
 
     if (!targetStatus) return;
-
-    if (ticket.status === "Submitted" && !ticket.assignedRepairer) {
-      setError("Assign this ticket to a repairer before starting work.");
-      return;
-    }
 
     setUpdatingTicketId(ticket._id);
     setError("");
@@ -224,9 +445,57 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         `${ticket.ticketNumber} successfully moved to ${targetStatus}.`,
       );
 
-      await loadTickets();
+      invalidateSessionCache(token, cacheKey);
+      await loadTickets({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update ticket status.");
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  }
+
+
+  async function handleTicketDecision(reason) {
+    if (!decisionTicket) return;
+
+    const { ticket, action } = decisionTicket;
+    const endpointByAction = {
+      cancel: "cancel",
+      reject: "reject",
+      cancelAssignment: "cancel-assignment",
+      stopWork: "stop-work",
+    };
+    const endpoint = endpointByAction[action];
+    if (!endpoint) return;
+
+    setUpdatingTicketId(ticket._id);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(`${API_URL}/${ticket._id}/${endpoint}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await response.json();
+
+      if (response.status === 401) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to complete this ticket action.");
+      }
+
+      setSuccess(data.message || "Ticket decision recorded.");
+      setDecisionTicket(null);
+      invalidateSessionCache(token, cacheKey);
+      await loadTickets({ showLoading: false, force: true });
+    } catch (decisionError) {
+      setError(decisionError.message || "Unable to complete this ticket action.");
     } finally {
       setUpdatingTicketId(null);
     }
@@ -241,6 +510,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     // Extra client-side protection.
     if (
       editingTicket.assignedRepairer ||
+      editingTicket.hasBeenAssigned ||
       editingTicket.status !== "Submitted"
     ) {
       setEditingTicket(null);
@@ -261,7 +531,11 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(editForm),
+        body: JSON.stringify({
+          ...editForm.locationSelection,
+          description: editForm.description,
+          urgency: editForm.urgency,
+        }),
       });
 
       const data = await response.json();
@@ -277,7 +551,8 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       setEditingTicket(null);
       setSuccess(`${data.ticket.ticketNumber} was updated successfully.`);
 
-      await loadTickets();
+      invalidateSessionCache(token, cacheKey);
+      await loadTickets({ showLoading: false, force: true });
     } catch (err) {
       setError(err.message || "Could not update ticket.");
     } finally {
@@ -302,6 +577,14 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     (ticket) => ticket.status === "Resolved",
   ).length;
 
+  const rejectedCount = tickets.filter(
+    (ticket) => ticket.status === "Rejected",
+  ).length;
+
+  const cancelledCount = tickets.filter(
+    (ticket) => ticket.status === "Cancelled",
+  ).length;
+
   // Status filters work for both Manager and Reporter.
   const filters = [
     { value: "All", label: "All", count: tickets.length },
@@ -313,6 +596,8 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       count: completedCount,
     },
     { value: "Resolved", label: "Resolved", count: resolvedCount },
+    { value: "Rejected", label: "Rejected", count: rejectedCount },
+    { value: "Cancelled", label: "Cancelled", count: cancelledCount },
   ];
 
   const filteredTickets =
@@ -337,7 +622,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={loadTickets}
+          onClick={() => loadTickets({ force: true })}
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh"}
@@ -455,15 +740,35 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           ) : (
             <div className="ticket-list">
               {filteredTickets.map((ticket) => {
-                const nextStatus = NEXT_STATUS[ticket.status];
-
-                const cannotStart =
-                  ticket.status === "Submitted" && !ticket.assignedRepairer;
+                const nextStatus = MANAGER_NEXT_STATUS[ticket.status];
 
                 const canReporterEdit =
                   title === "My Tickets" &&
                   ticket.status === "Submitted" &&
-                  !ticket.assignedRepairer;
+                  !ticket.assignedRepairer &&
+                  !ticket.hasBeenAssigned;
+
+                const canReporterCancel =
+                  title === "My Tickets" &&
+                  ticket.status === "Submitted" &&
+                  !ticket.assignedRepairer &&
+                  !ticket.hasBeenAssigned;
+
+                const canManagerReject =
+                  isManagerView &&
+                  ticket.status === "Submitted" &&
+                  !ticket.assignedRepairer &&
+                  !ticket.hasBeenAssigned;
+
+                const canManagerCancelAssignment =
+                  isManagerView &&
+                  ticket.status === "Submitted" &&
+                  Boolean(ticket.assignedRepairer);
+
+                const canManagerStopWork =
+                  isManagerView &&
+                  ticket.status === "In Progress" &&
+                  Boolean(ticket.assignedRepairer);
 
                 return (
                   <article className="ticket-card" key={ticket._id}>
@@ -485,6 +790,21 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                     </div>
 
                     <h3>{ticket.location}</h3>
+
+                    {ticket.locationType === "unlisted" && ticket.locationReviewStatus === "completed" && (
+                      <p className="ticket-location-reviewed">Location review completed</p>
+                    )}
+
+                    {isManagerView && ticket.locationType === "unlisted" && ticket.locationReviewStatus === "pending" && (
+                      <LocationReviewPanel
+                        token={token}
+                        ticket={ticket}
+                        facility={facility}
+                        facilityLoading={facilityLoading}
+                        facilityError={facilityError}
+                        onReviewed={handleLocationReviewed}
+                      />
+                    )}
 
                     <p>{ticket.description}</p>
 
@@ -546,19 +866,56 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                       </div>
                     )}
 
-                    {/* TICKET DETAILS */}
-                    <div className="ticket-details">
-                      <span>Urgency: {displayUrgency(ticket.urgency)}</span>
-
-                      <span className="assigned-repairer">
-                        Assigned to:{" "}
-                        {ticket.assignedRepairer?.name || "Awaiting assignment"}
-                      </span>
+                    <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
+                      {isManagerView && ticket.reporter && (
+                        <TicketParticipantProfile
+                          token={token}
+                          ticketId={ticket._id}
+                          participantId={ticket.reporter}
+                          label="Reporter"
+                        />
+                      )}
+                      {ticket.assignedRepairer?._id && (
+                        <TicketParticipantProfile
+                          token={token}
+                          ticketId={ticket._id}
+                          participantId={ticket.assignedRepairer._id}
+                          label="Repairer"
+                        />
+                      )}
                     </div>
 
-                    <small>
+                    {/* TICKET DETAILS */}
+                    <div className="ticket-details">
+                      <div className="ticket-detail-row">
+                        <strong>Urgency</strong>
+                        <span>{displayUrgency(ticket.urgency)}</span>
+                      </div>
+
+                      <div className="ticket-detail-row assigned-repairer">
+                        <strong>Assigned to</strong>
+                        <span>
+                          {ticket.assignedRepairer?.name || "Awaiting assignment"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <small className="ticket-timestamp">
                       Created: {new Date(ticket.createdAt).toLocaleString()}
                     </small>
+
+                    {(ticket.status === "Rejected" || ticket.status === "Cancelled") &&
+                      ticket.closureReason && (
+                        <div className="ticket-closure-details">
+                          <strong>
+                            {ticket.status === "Rejected" ? "Rejection reason" : "Cancellation reason"}
+                          </strong>
+                          <p>{ticket.closureReason}</p>
+                          {ticket.closedAt && (
+                            <small>Recorded: {new Date(ticket.closedAt).toLocaleString()}</small>
+                          )}
+                        </div>
+                      )}
 
                     {/* MANAGER-ONLY ACTION */}
                     {isManagerView && (
@@ -571,54 +928,30 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                         }}
                       >
                         {nextStatus ? (
-                          <>
-                            {cannotStart && (
-                              <p
-                                style={{
-                                  fontSize: "13px",
-                                  color: "#b45309",
-                                  marginBottom: "10px",
-                                }}
-                              >
-                                Assign a repairer before starting work.
-                              </p>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => handleAdvanceStatus(ticket)}
-                              disabled={
-                                updatingTicketId === ticket._id || cannotStart
-                              }
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                padding: "12px 16px",
-                                border: "none",
-                                borderRadius: "9px",
-                                backgroundColor: cannotStart
-                                  ? "#cbd5e1"
-                                  : ticket.status === "Work Completed"
-                                    ? "#15803d"
-                                    : "#ea580c",
-                                color: "#ffffff",
-                                fontWeight: 700,
-                                fontSize: "14px",
-                                cursor: cannotStart ? "not-allowed" : "pointer",
-                                opacity:
-                                  updatingTicketId === ticket._id ? 0.7 : 1,
-                              }}
-                            >
-                              {updatingTicketId === ticket._id
-                                ? "Updating..."
-                                : ticket.status === "Submitted"
-                                  ? "Start Work →"
-                                  : ticket.status === "In Progress"
-                                    ? "Mark Work Completed →"
-                                    : "Mark as Resolved ✓"}
-                            </button>
-                          </>
-                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleAdvanceStatus(ticket)}
+                            disabled={updatingTicketId === ticket._id}
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              padding: "12px 16px",
+                              border: "none",
+                              borderRadius: "9px",
+                              backgroundColor: "#15803d",
+                              color: "#ffffff",
+                              fontWeight: 700,
+                              fontSize: "14px",
+                              cursor: "pointer",
+                              opacity:
+                                updatingTicketId === ticket._id ? 0.7 : 1,
+                            }}
+                          >
+                            {updatingTicketId === ticket._id
+                              ? "Updating..."
+                              : "Mark as Resolved ✓"}
+                          </button>
+                        ) : ticket.status === "Resolved" ? (
                           <p
                             style={{
                               margin: 0,
@@ -633,12 +966,57 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                           >
                             ✓ This ticket is resolved.
                           </p>
+                        ) : ["Cancelled", "Rejected"].includes(ticket.status) ? (
+                          <p className="section-description">
+                            This ticket is closed and remains in the facility records.
+                          </p>
+                        ) : (
+                          <p className="section-description">
+                            {ticket.status === "Submitted"
+                              ? "Waiting for the assigned repairer to start work."
+                              : "Waiting for the assigned repairer to mark work completed."}
+                          </p>
+                        )}
+
+                        {(canManagerReject || canManagerCancelAssignment || canManagerStopWork) && (
+                          <div className="ticket-decision-actions">
+                            {canManagerReject && (
+                              <button
+                                type="button"
+                                className="ticket-decision-danger"
+                                onClick={() => setDecisionTicket({ ticket, action: "reject" })}
+                                disabled={updatingTicketId === ticket._id}
+                              >
+                                Reject Ticket
+                              </button>
+                            )}
+                            {canManagerCancelAssignment && (
+                              <button
+                                type="button"
+                                className="ticket-decision-secondary"
+                                onClick={() => setDecisionTicket({ ticket, action: "cancelAssignment" })}
+                                disabled={updatingTicketId === ticket._id}
+                              >
+                                Cancel Assignment
+                              </button>
+                            )}
+                            {canManagerStopWork && (
+                              <button
+                                type="button"
+                                className="ticket-decision-danger"
+                                onClick={() => setDecisionTicket({ ticket, action: "stopWork" })}
+                                disabled={updatingTicketId === ticket._id}
+                              >
+                                Stop Work &amp; Cancel Ticket
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     )}
 
                     {/* REPORTER EDITING */}
-                    {canReporterEdit && editingTicket?._id !== ticket._id && (
+                    {(canReporterEdit || canReporterCancel) && editingTicket?._id !== ticket._id && (
                       <div className="ticket-actions">
                         <button
                           type="button"
@@ -647,6 +1025,16 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                         >
                           Edit Ticket
                         </button>
+                        {canReporterCancel && (
+                          <button
+                            type="button"
+                            className="ticket-decision-danger"
+                            onClick={() => setDecisionTicket({ ticket, action: "cancel" })}
+                            disabled={updatingTicketId === ticket._id}
+                          >
+                            Cancel Ticket
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -657,16 +1045,14 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                       >
                         <h3>Edit {ticket.ticketNumber}</h3>
 
-                        <label htmlFor={`edit-location-${ticket._id}`}>
-                          Location
-                        </label>
-
-                        <input
-                          id={`edit-location-${ticket._id}`}
-                          name="location"
-                          value={editForm.location}
-                          onChange={handleEditChange}
-                          required
+                        <FacilityLocationSelector
+                          token={token}
+                          value={editForm.locationSelection}
+                          onChange={(locationSelection) => setEditForm((current) => ({
+                            ...current,
+                            locationSelection,
+                          }))}
+                          disabled={savingEdit}
                         />
 
                         <label htmlFor={`edit-description-${ticket._id}`}>
@@ -723,82 +1109,38 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         </>
       )}
 
-      {/* FULL-SIZE PHOTO PREVIEW */}
-      {previewImage && (
-        <div
-          role="presentation"
-          onClick={handleCloseImage}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1000,
-            backgroundColor: "rgba(0, 0, 0, 0.88)",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            padding: "20px",
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Photo for ${previewImage.ticketNumber}`}
-            onClick={(event) => event.stopPropagation()}
-            style={{
-              backgroundColor: "#ffffff",
-              borderRadius: "14px",
-              padding: "14px",
-              width: "100%",
-              maxWidth: "1000px",
-              maxHeight: "95vh",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                width: "100%",
-                marginBottom: "12px",
-              }}
-            >
-              <strong>{previewImage.ticketNumber}</strong>
-
-              <button
-                type="button"
-                onClick={handleCloseImage}
-                aria-label="Close image preview"
-                style={{
-                  border: "none",
-                  borderRadius: "8px",
-                  padding: "9px 16px",
-                  backgroundColor: "#1f2937",
-                  color: "#ffffff",
-                  cursor: "pointer",
-                  fontSize: "14px",
-                }}
-              >
-                Close ✕
-              </button>
-            </div>
-
-            <img
-              src={previewImage.photoUrl}
-              alt={`Full maintenance issue photo for ${previewImage.ticketNumber}`}
-              style={{
-                display: "block",
-                maxWidth: "100%",
-                maxHeight: "82vh",
-                objectFit: "contain",
-                borderRadius: "8px",
-              }}
-            />
-          </div>
-        </div>
+      {decisionTicket && (
+        <TicketReasonModal
+        open={true}
+        ticketNumber={decisionTicket?.ticket?.ticketNumber || ""}
+        title={
+          decisionTicket?.action === "cancel" ? "Cancel this ticket?" :
+          decisionTicket?.action === "reject" ? "Reject this ticket?" :
+          decisionTicket?.action === "cancelAssignment" ? "Cancel this assignment?" :
+          "Stop work and cancel this ticket?"
+        }
+        description={
+          decisionTicket?.action === "cancel"
+            ? "You can cancel only before a Repairer has ever been assigned. This action is immediate and will remain in the ticket records."
+            : decisionTicket?.action === "reject"
+              ? "Reject only if this unassigned ticket should not proceed. The Reporter will be notified."
+              : decisionTicket?.action === "cancelAssignment"
+                ? "The ticket will return to the unassigned queue. The Reporter and former Repairer will be notified."
+                : "This is for exceptional circumstances only. The Reporter and assigned Repairer will be notified."
+        }
+        confirmLabel={
+          decisionTicket?.action === "cancel" ? "Cancel Ticket" :
+          decisionTicket?.action === "reject" ? "Reject Ticket" :
+          decisionTicket?.action === "cancelAssignment" ? "Cancel Assignment" :
+          "Stop Work"
+        }
+        isLoading={Boolean(updatingTicketId)}
+        onConfirm={handleTicketDecision}
+        onCancel={() => setDecisionTicket(null)}
+        />
       )}
+
+      <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </section>
   );
 }

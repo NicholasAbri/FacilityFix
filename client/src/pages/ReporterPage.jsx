@@ -1,6 +1,8 @@
 import { API_URLS } from "../config/api";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { invalidateSessionCache } from "../utils/sessionCache";
+import FacilityLocationSelector from "../components/FacilityLocationSelector";
 
 const API_URL = API_URLS.tickets;
 
@@ -10,9 +12,15 @@ const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 function ReporterPage({ token, onTicketsChanged }) {
   const [form, setForm] = useState({
-    location: "",
     description: "",
     urgency: "Not urgent",
+  });
+  const [locationSelection, setLocationSelection] = useState({
+    locationType: "registered",
+    floorId: "",
+    spaceTypeId: "",
+    spaceId: "",
+    unlistedLocationDescription: "",
   });
 
   const [photo, setPhoto] = useState(null);
@@ -112,7 +120,9 @@ function ReporterPage({ token, onTicketsChanged }) {
     try {
       const formData = new FormData();
 
-      formData.append("location", form.location);
+      Object.entries(locationSelection).forEach(([key, value]) => {
+        formData.append(key, value);
+      });
       formData.append("description", form.description);
       formData.append("urgency", form.urgency);
 
@@ -151,15 +161,23 @@ function ReporterPage({ token, onTicketsChanged }) {
 
       // Reset the form after successful submission.
       setForm({
-        location: "",
         description: "",
         urgency: "Not urgent",
+      });
+      setLocationSelection({
+        locationType: "registered",
+        floorId: "",
+        spaceTypeId: "",
+        spaceId: "",
+        unlistedLocationDescription: "",
       });
 
       removePhoto();
 
+      invalidateSessionCache(token, "tickets:reporter");
+
       if (onTicketsChanged) {
-        await onTicketsChanged();
+        await onTicketsChanged(true);
       }
     } catch (err) {
       setError(err.message || "Could not connect to FacilityFix.");
@@ -178,15 +196,11 @@ function ReporterPage({ token, onTicketsChanged }) {
       </p>
 
       <form onSubmit={handleSubmit}>
-        <label htmlFor="location">Location</label>
-
-        <input
-          id="location"
-          name="location"
-          value={form.location}
-          onChange={handleChange}
-          placeholder="e.g. Main Office, Room 2"
-          required
+        <FacilityLocationSelector
+          token={token}
+          value={locationSelection}
+          onChange={setLocationSelection}
+          disabled={submitting}
         />
 
         <label htmlFor="description">Issue description</label>

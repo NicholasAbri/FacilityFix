@@ -12,6 +12,8 @@ function RegisterPage() {
   const [password, setPassword] = useState("");
 
   const [message, setMessage] = useState("");
+  const [successDestination, setSuccessDestination] = useState("/login");
+  const [successLinkLabel, setSuccessLinkLabel] = useState("Go to login");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,6 +51,14 @@ function RegisterPage() {
 
       setMessage(data.message);
 
+      const canLogInNow =
+        registrationType === "repairer" || data.registeredImmediately === true;
+
+      setSuccessDestination(canLogInNow ? "/login" : "/request-status");
+      setSuccessLinkLabel(
+        canLogInNow ? "Go to login" : "Check request status",
+      );
+
       setName("");
       setEmail("");
       setPassword("");
@@ -62,6 +72,8 @@ function RegisterPage() {
   function handleRegistrationTypeChange(type) {
     setRegistrationType(type);
     setMessage("");
+    setSuccessDestination("/login");
+    setSuccessLinkLabel("Go to login");
     setError("");
     setName("");
     setEmail("");
@@ -208,8 +220,8 @@ function RegisterPage() {
       {message && (
         <p className="success-message" role="status">
           {message}{" "}
-          <Link className="text-link" to="/login">
-            Go to login
+          <Link className="text-link" to={successDestination}>
+            {successLinkLabel}
           </Link>
         </p>
       )}
@@ -217,6 +229,15 @@ function RegisterPage() {
       {error && (
         <p className="error-message" role="alert">
           {error}
+        </p>
+      )}
+
+      {registrationType === "reporter" && (
+        <p className="auth-footer">
+          Already submitted a request?{" "}
+          <Link to="/request-status" className="text-link">
+            Check request status
+          </Link>
         </p>
       )}
 

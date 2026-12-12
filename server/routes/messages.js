@@ -1,0 +1,599 @@
+const express = require("express");
+const mongoose = require("mongoose");
+
+const Ticket = require("../models/Ticket");
+const TicketConversation = require("../models/TicketConversation");
+const TicketMessage = require("../models/TicketMessage");
+const Notification = require("../models/Notification");
+const User = require("../models/User");
+const { requireAuth } = require("../middleware/auth");
+const { createNotifications } = require("../services/notifications");
+const { canAccessTicketConversation } = require("../utils/ticketConversationAccess");
+
+const router = express.Router();
+
+router.use(requireAuth);
+
+const MESSAGE_LIMIT = 100;
+const VALID_TYPES = ["public", "internal"];
+
+function parseType(value) {
+  const type = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return VALID_TYPES.includes(type) ? type : "";
+}
+
+function readStateFor(conversation, userId) {
+  return conversation?.readStates?.find(
+    (state) => state.user?.toString() === userId.toString(),
+  ) || null;
+}
+
+function isConversationUnread(conversation, userId) {
+  if (!conversation?.lastMessageAt || !conversation.lastMessageSender) {
+    return false;
+  }
+
+  if (conversation.lastMessageSender.toString() === userId.toString()) {
+    return false;
+  }
+
+  const readState = readStateFor(conversation, userId);
+  return !readState?.lastReadAt ||
+    new Date(conversation.lastMessageAt) > new Date(readState.lastReadAt);
+}
+
+async function markConversationRead(conversation, userId) {
+  if (!conversation) return null;
+
+  const now = new Date();
+  const existing = readStateFor(conversation, userId);
+  const lastReadAt =
+    existing?.lastReadAt && new Date(existing.lastReadAt) > now
+      ? existing.lastReadAt
+      : now;
+
+  if (existing) {
+    existing.lastReadAt = lastReadAt;
+    await TicketConversation.updateOne(
+      { _id: conversation._id, "readStates.user": userId },
+      { $max: { "readStates.$.lastReadAt": lastReadAt } },
+    );
+  } else {
+    conversation.readStates.push({
+      user: userId,
+      lastReadAt,
+    });
+    const result = await TicketConversation.updateOne(
+      { _id: conversation._id, "readStates.user": { $ne: userId } },
+      {
+        $push: {
+          readStates: {
+            user: userId,
+            lastReadAt,
+          },
+        },
+      },
+    );
+
+    if (result.modifiedCount === 0) {
+      await TicketConversation.updateOne(
+        { _id: conversation._id, "readStates.user": userId },
+        { $max: { "readStates.$.lastReadAt": lastReadAt } },
+      );
+    }
+  }
+
+  return lastReadAt;
+}
+
+async function markMessageNotificationsRead(userId, ticketId, type, readAt) {
+  try {
+    await Notification.updateMany(
+      {
+        recipient: userId,
+        category: "message",
+        relatedTicket: ticketId,
+        relatedConversationType: type,
+        readAt: null,
+      },
+      { $set: { readAt } },
+    );
+  } catch (error) {
+    // A notification update must not block access to the conversation itself.
+    console.error("Marking message notifications as read failed:", error.message);
+  }
+}
+
+async function findVisibleTickets(user) {
+  const query = {};
+
+  if (user.role === "reporter") {
+    query.reporter = user._id;
+  } else if (user.role === "repairer") {
+    query.assignedRepairer = user._id;
+  } else if (user.role !== "manager") {
+    return [];
+  }
+
+  return Ticket.find(query)
+    .sort({ updatedAt: -1, createdAt: -1 })
+    .limit(2000)
+    .populate("reporter", "name username")
+    .populate("assignedRepairer", "name username");
+}
+
+async function buildConversationList(user, requestedType = "all") {
+  const tickets = await findVisibleTickets(user);
+  if (!tickets.length) return [];
+
+  const ticketIds = tickets.map((ticket) => ticket._id);
+  const storedConversations = await TicketConversation.find({
+    ticket: { $in: ticketIds },
+  }).lean();
+
+  const byKey = new Map(
+    storedConversations.map((conversation) => [
+      `${conversation.ticket.toString()}:${conversation.type}`,
+      conversation,
+    ]),
+  );
+
+  const rows = [];
+
+  for (const ticket of tickets) {
+    const types = user.role === "reporter"
+      ? ["public"]
+      : ["public", "internal"];
+
+    for (const type of types) {
+      if (requestedType !== "all" && requestedType !== type) continue;
+
+      const conversation = byKey.get(`${ticket._id.toString()}:${type}`);
+
+      // An internal discussion is available only after assignment. If the
+      // ticket is later unassigned, Manager can still open its retained history.
+      if (type === "internal" && user.role !== "manager" && !ticket.assignedRepairer) {
+        continue;
+      }
+
+      if (type === "internal" && user.role === "manager" &&
+          !ticket.assignedRepairer && !conversation) {
+        continue;
+      }
+
+      rows.push({
+        id: conversation?._id?.toString() || `${ticket._id.toString()}:${type}`,
+        ticketId: ticket._id.toString(),
+        ticketNumber: ticket.ticketNumber,
+        location: ticket.location,
+        status: ticket.status,
+        type,
+        reporterName: ticket.reporter?.name || "Reporter",
+        assignedRepairerName: ticket.assignedRepairer?.name || "",
+        lastMessageAt: conversation?.lastMessageAt || null,
+        lastMessagePreview: type === "internal"
+          ? ""
+          : conversation?.lastMessagePreview || "",
+        lastMessageSender: conversation?.lastMessageSender?.toString() || null,
+        unread: isConversationUnread(conversation, user._id),
+        updatedAt: ticket.updatedAt,
+        hasMessages: Boolean(conversation?.lastMessageAt),
+      });
+    }
+  }
+
+  rows.sort((left, right) => {
+    const leftDate = new Date(left.lastMessageAt || left.updatedAt || 0).getTime();
+    const rightDate = new Date(right.lastMessageAt || right.updatedAt || 0).getTime();
+    return rightDate - leftDate;
+  });
+
+  return rows;
+}
+
+function publicMessage(message, viewerId) {
+  return {
+    id: message._id.toString(),
+    body: message.body,
+    sender: {
+      id: message.sender?._id?.toString() || message.sender?.toString(),
+      name: message.senderName,
+      role: message.senderRole,
+    },
+    mine: message.sender?._id
+      ? message.sender._id.toString() === viewerId.toString()
+      : message.sender.toString() === viewerId.toString(),
+    createdAt: message.createdAt,
+  };
+}
+
+async function findOrCreateConversation(ticketId, type) {
+  try {
+    return await TicketConversation.findOneAndUpdate(
+      { ticket: ticketId, type },
+      {
+        $setOnInsert: {
+          ticket: ticketId,
+          type,
+          readStates: [],
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    // A concurrent first message may win the unique ticket/type insert.
+    if (error.code !== 11000) throw error;
+
+    const existing = await TicketConversation.findOne({
+      ticket: ticketId,
+      type,
+    });
+
+    if (!existing) throw error;
+    return existing;
+  }
+}
+
+async function messageRecipients(ticket, type, senderId) {
+  const managerUsers = await User.find({
+    role: "manager",
+    isActive: true,
+  }).select("_id");
+
+  const recipients = new Set(managerUsers.map((user) => user._id.toString()));
+
+  if (ticket.reporter) recipients.add(ticket.reporter.toString());
+  if (ticket.assignedRepairer) recipients.add(ticket.assignedRepairer.toString());
+
+  if (type === "internal") {
+    recipients.clear();
+    managerUsers.forEach((user) => recipients.add(user._id.toString()));
+    if (ticket.assignedRepairer) {
+      recipients.add(ticket.assignedRepairer.toString());
+    }
+  }
+
+  recipients.delete(senderId.toString());
+  return [...recipients];
+}
+
+// List each ticket thread visible to the signed-in role.
+// GET /api/messages/conversations?type=all|public|internal
+router.get("/conversations", async (req, res) => {
+  try {
+    const requestedType = String(req.query.type || "all").toLowerCase();
+
+    if (!["all", ...VALID_TYPES].includes(requestedType)) {
+      return res.status(400).json({
+        message: "Choose a valid conversation view.",
+      });
+    }
+
+    if (req.user.role === "reporter" && requestedType === "internal") {
+      return res.status(403).json({
+        message: "Internal discussions are not available to Reporters.",
+      });
+    }
+
+    const conversations = await buildConversationList(req.user, requestedType);
+
+    return res.json({
+      conversations,
+      unreadCount: conversations.filter((conversation) => conversation.unread).length,
+    });
+  } catch (error) {
+    console.error("Loading ticket conversations failed:", error.message);
+    return res.status(500).json({
+      message: "Unable to load ticket conversations.",
+    });
+  }
+});
+
+// Count unread conversation threads for the signed-in user.
+// GET /api/messages/unread-count
+router.get("/unread-count", async (req, res) => {
+  try {
+    const conversations = await buildConversationList(req.user, "all");
+    return res.json({
+      unreadCount: conversations.filter((conversation) => conversation.unread).length,
+    });
+  } catch (error) {
+    console.error("Counting unread ticket conversations failed:", error.message);
+    return res.status(500).json({
+      message: "Unable to check unread conversations.",
+    });
+  }
+});
+
+// Read one ticket conversation.
+// GET /api/messages/tickets/:ticketId?type=public|internal
+router.get("/tickets/:ticketId", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.ticketId)) {
+      return res.status(400).json({ message: "Invalid ticket ID." });
+    }
+
+    const type = parseType(req.query.type);
+    if (!type) {
+      return res.status(400).json({ message: "Choose a valid conversation type." });
+    }
+
+    const ticket = await Ticket.findById(req.params.ticketId);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found." });
+    }
+
+    if (!canAccessTicketConversation(ticket, req.user, type)) {
+      return res.status(403).json({
+        message: "You do not have access to this ticket conversation.",
+      });
+    }
+
+    const conversation = await TicketConversation.findOne({
+      ticket: ticket._id,
+      type,
+    });
+
+    let lastReadAt = readStateFor(conversation, req.user._id)?.lastReadAt || null;
+    const autoMarkRead =
+      req.user.preferences?.inbox?.markMessagesReadOnOpen !== false;
+
+    if (conversation && autoMarkRead) {
+      lastReadAt = await markConversationRead(conversation, req.user._id);
+      await markMessageNotificationsRead(
+        req.user._id,
+        ticket._id,
+        type,
+        lastReadAt,
+      );
+    }
+
+    let messages = [];
+    let hasMore = false;
+    let nextCursor = null;
+
+    if (conversation) {
+      const messageFilter = { conversation: conversation._id };
+
+      if (req.query.before) {
+        const cursor = String(req.query.before);
+        const separator = cursor.lastIndexOf("|");
+        const timestamp = separator >= 0 ? cursor.slice(0, separator) : "";
+        const messageId = separator >= 0 ? cursor.slice(separator + 1) : "";
+        const beforeDate = new Date(timestamp);
+
+        if (
+          separator < 0 ||
+          Number.isNaN(beforeDate.getTime()) ||
+          !mongoose.Types.ObjectId.isValid(messageId)
+        ) {
+          return res.status(400).json({
+            message: "The message history cursor is invalid.",
+          });
+        }
+
+        messageFilter.$or = [
+          { createdAt: { $lt: beforeDate } },
+          { createdAt: beforeDate, _id: { $lt: messageId } },
+        ];
+      }
+
+      const page = await TicketMessage.find(messageFilter)
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(MESSAGE_LIMIT + 1)
+        .lean();
+
+      hasMore = page.length > MESSAGE_LIMIT;
+      messages = page.slice(0, MESSAGE_LIMIT);
+
+      if (hasMore && messages.length) {
+        const oldest = messages[messages.length - 1];
+        nextCursor = `${oldest.createdAt.toISOString()}|${oldest._id.toString()}`;
+      }
+
+      messages.reverse();
+    }
+
+    await ticket.populate([
+      { path: "reporter", select: "name username" },
+      { path: "assignedRepairer", select: "name username" },
+    ]);
+
+    return res.json({
+      ticket: {
+        id: ticket._id.toString(),
+        ticketNumber: ticket.ticketNumber,
+        location: ticket.location,
+        status: ticket.status,
+        reporter: ticket.reporter
+          ? { id: ticket.reporter._id.toString(), name: ticket.reporter.name }
+          : null,
+        assignedRepairer: ticket.assignedRepairer
+          ? { id: ticket.assignedRepairer._id.toString(), name: ticket.assignedRepairer.name }
+          : null,
+      },
+      type,
+      messages: messages.map((message) => publicMessage(message, req.user._id)),
+      hasMore,
+      nextCursor,
+      unread: Boolean(
+        conversation && isConversationUnread(conversation, req.user._id),
+      ),
+      lastReadAt,
+      canMarkRead: !autoMarkRead,
+    });
+  } catch (error) {
+    console.error("Loading ticket conversation failed:", error.message);
+    return res.status(500).json({
+      message: "Unable to load this ticket conversation.",
+    });
+  }
+});
+
+// Send a message to the shared or internal ticket thread.
+// POST /api/messages/tickets/:ticketId?type=public|internal
+router.post("/tickets/:ticketId", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.ticketId)) {
+      return res.status(400).json({ message: "Invalid ticket ID." });
+    }
+
+    const type = parseType(req.query.type);
+    if (!type) {
+      return res.status(400).json({ message: "Choose a valid conversation type." });
+    }
+
+    const body =
+      typeof req.body?.message === "string" ? req.body.message.trim() : "";
+
+    if (!body || body.length > 4000) {
+      return res.status(400).json({
+        message: "Enter a message of up to 4,000 characters.",
+      });
+    }
+
+    const ticket = await Ticket.findById(req.params.ticketId);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found." });
+    }
+
+    if (!canAccessTicketConversation(ticket, req.user, type)) {
+      return res.status(403).json({
+        message: "You do not have permission to send messages in this conversation.",
+      });
+    }
+
+    if (type === "internal" && !ticket.assignedRepairer) {
+      return res.status(409).json({
+        message: "An internal discussion requires a currently assigned Repairer.",
+      });
+    }
+
+    const conversation = await findOrCreateConversation(ticket._id, type);
+
+    const now = new Date();
+    const message = await TicketMessage.create({
+      conversation: conversation._id,
+      ticket: ticket._id,
+      type,
+      sender: req.user._id,
+      senderName: req.user.name,
+      senderRole: req.user.role,
+      body,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await TicketConversation.updateOne(
+      {
+        _id: conversation._id,
+        $or: [
+          { lastMessageAt: null },
+          { lastMessageAt: { $lt: now } },
+          {
+            lastMessageAt: now,
+            lastMessageId: { $lt: message._id },
+          },
+        ],
+      },
+      {
+        $set: {
+          lastMessageAt: now,
+          lastMessageId: message._id,
+          lastMessagePreview: body.slice(0, 180),
+          lastMessageSender: req.user._id,
+        },
+      },
+    );
+
+    const latestConversation = await TicketConversation.findById(conversation._id);
+    await markConversationRead(latestConversation, req.user._id);
+
+    try {
+      const recipients = await messageRecipients(ticket, type, req.user._id);
+      const targetPath =
+        `/inbox?view=messages&ticketId=${ticket._id.toString()}&type=${type}`;
+
+      await createNotifications(recipients, {
+        category: "message",
+        title: `New message on ticket #${ticket.ticketNumber}`,
+        message: type === "internal"
+          ? `${req.user.name} sent a message in the internal discussion.`
+          : `${req.user.name} sent a message about this maintenance ticket.`,
+        targetPath,
+        relatedTicket: ticket._id,
+        relatedConversationType: type,
+        sender: req.user._id,
+        senderName: req.user.name,
+      });
+    } catch (notificationError) {
+      // The message is already stored; a failed alert must not invite a duplicate resend.
+      console.error("Delivering ticket message alerts failed:", notificationError.message);
+    }
+
+    return res.status(201).json({
+      message: "Your message has been sent.",
+      conversation: {
+        id: latestConversation._id.toString(),
+        ticketId: ticket._id.toString(),
+        type,
+        lastMessageAt: latestConversation.lastMessageAt,
+        lastMessagePreview: latestConversation.lastMessagePreview,
+      },
+      sentMessage: publicMessage(message, req.user._id),
+    });
+  } catch (error) {
+    console.error("Sending ticket message failed:", error.message);
+    return res.status(500).json({
+      message: "Unable to send your message.",
+    });
+  }
+});
+
+// Explicitly mark one conversation as read when auto-read is disabled.
+// PATCH /api/messages/tickets/:ticketId/read?type=public|internal
+router.patch("/tickets/:ticketId/read", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.ticketId)) {
+      return res.status(400).json({ message: "Invalid ticket ID." });
+    }
+
+    const type = parseType(req.query.type);
+    if (!type) {
+      return res.status(400).json({ message: "Choose a valid conversation type." });
+    }
+
+    const ticket = await Ticket.findById(req.params.ticketId);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found." });
+    }
+
+    if (!canAccessTicketConversation(ticket, req.user, type)) {
+      return res.status(403).json({
+        message: "You do not have permission to update this conversation.",
+      });
+    }
+
+    const conversation = await TicketConversation.findOne({
+      ticket: ticket._id,
+      type,
+    });
+
+    const readAt = await markConversationRead(conversation, req.user._id);
+    if (readAt) {
+      await markMessageNotificationsRead(req.user._id, ticket._id, type, readAt);
+    }
+
+    return res.json({
+      message: "Conversation marked as read.",
+      readAt,
+    });
+  } catch (error) {
+    console.error("Marking ticket conversation as read failed:", error.message);
+    return res.status(500).json({
+      message: "Unable to mark this conversation as read.",
+    });
+  }
+});
+
+module.exports = router;

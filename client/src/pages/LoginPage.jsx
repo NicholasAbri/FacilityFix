@@ -29,7 +29,7 @@ function LoginPage({ onLogin }) {
         throw new Error(data.message || "Login failed.");
       }
 
-      onLogin(data.token, data.user);
+      onLogin(data.token, data.user, data.session);
 
       const destination = {
         manager: "/manager",
@@ -86,6 +86,13 @@ function LoginPage({ onLogin }) {
         Authorized to report an issue?{" "}
         <Link to="/register" className="text-link">
           Create your account
+        </Link>
+      </p>
+
+      <p className="auth-footer">
+        Already requested Reporter access?{" "}
+        <Link to="/request-status" className="text-link">
+          Check request status
         </Link>
       </p>
     </section>

@@ -1,4 +1,10 @@
 import { API_URLS } from "./config/api";
+import {
+  unlockNotificationAudio,
+  playNotificationChime as playInboxNotificationChime,
+} from "./utils/notificationSound";
+import { clearSessionCache, fetchSessionCache } from "./utils/sessionCache";
+import useIdleSession from "./hooks/useIdleSession";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Navigate,
@@ -10,12 +16,23 @@ import {
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
+import RequestStatusPage from "./pages/RequestStatusPage";
 import ReporterPage from "./pages/ReporterPage";
 import TicketsPage from "./pages/TicketsPage";
 import ManagerPage from "./pages/ManagerPage";
 import RepairerPage from "./pages/RepairerPage";
 import OverviewPage from "./pages/OverviewPage";
 import RepairerHistoryPage from "./pages/RepairerHistoryPage";
+import ProfilePage from "./pages/ProfilePage";
+import ProfilePhotoRequestsPage from "./pages/ProfilePhotoRequestsPage";
+import EmailChangeRequestsPage from "./pages/EmailChangeRequestsPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import InboxPage from "./pages/InboxPage";
+import AnnouncementsPage from "./pages/AnnouncementsPage";
+import SettingsPage from "./pages/SettingsPage";
+import FacilitySetupPage from "./pages/FacilitySetupPage";
+import FacilityInformationPage from "./pages/FacilityInformationPage";
+import ReportsPage from "./pages/ReportsPage";
 
 import "./App.css";
 
@@ -24,13 +41,59 @@ const TICKETS_API = API_URLS.tickets;
 // Set to true if you want the menu kept open the first time someone visits.
 const DEFAULT_PINNED = false;
 const SIDEBAR_KEY = "facilityfix_sidebar_pinned";
+const THEME_KEY = "facilityfix_theme";
+const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+const DEFAULT_SESSION_WARNING_BEFORE_MS = 2 * 60 * 1000;
 
-function homeFor(role) {
-  if (role === "manager") return "/manager/overview";
-  if (role === "repairer") return "/repairer/overview";
-  if (role === "reporter") return "/report/overview";
+function readStoredDuration(key, fallback) {
+  const stored = Number(sessionStorage.getItem(key));
+  return Number.isFinite(stored) && stored > 0 ? stored : fallback;
+}
 
-  return "/login";
+function getSavedTheme() {
+  try {
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    return ["light", "dark", "system"].includes(savedTheme) ? savedTheme : "system";
+  } catch {
+    return "system";
+  }
+}
+
+function homeFor(userOrRole) {
+  const role =
+    typeof userOrRole === "string" ? userOrRole : userOrRole?.role;
+  const preferredWorkspace =
+    typeof userOrRole === "object"
+      ? userOrRole?.preferences?.defaultWorkspace
+      : "";
+
+  const destinations = {
+    manager: {
+      "manager-overview": "/manager/overview",
+      "manager-new-tickets": "/manager/new-tickets",
+      "manager-all-tickets": "/manager/tickets",
+    },
+    reporter: {
+      "reporter-overview": "/report/overview",
+      "reporter-new-ticket": "/report/new",
+      "reporter-my-tickets": "/report/tickets",
+    },
+    repairer: {
+      "repairer-overview": "/repairer/overview",
+      "repairer-assigned-jobs": "/repairer/jobs",
+      "repairer-work-history": "/repairer/history",
+    },
+  };
+
+  const defaultWorkspace = {
+    manager: "manager-overview",
+    reporter: "reporter-overview",
+    repairer: "repairer-overview",
+  }[role];
+
+  return destinations[role]?.[preferredWorkspace] ||
+    destinations[role]?.[defaultWorkspace] ||
+    "/login";
 }
 
 function roleLabel(role) {
@@ -43,13 +106,27 @@ function roleLabel(role) {
   return labels[role] || "User";
 }
 
+function accountSubtitle(user) {
+  return user.username ? `@${user.username}` : roleLabel(user.role);
+}
+
 function pageTitle(pathname) {
   const titles = {
+    "/facility-setup": "Facility Setup",
+    "/facility": "Facility Information",
     "/manager/overview": "Overview",
     "/manager/new-tickets": "New Tickets",
     "/manager/tickets": "All Tickets",
     "/manager/reporters": "Reporter Management",
     "/manager/repairers": "Repairer Management",
+    "/manager/profile-photo-requests": "Profile Photo Requests",
+    "/manager/email-change-requests": "Repairer Email Requests",
+    "/manager/announcements": "Announcements",
+    "/inbox": "Inbox",
+    "/reports": "Reports",
+    "/profile": "My Profile",
+    "/settings": "Settings",
+    "/verify-email": "Verify Email",
     "/report/overview": "Overview",
     "/report/new": "Report an Issue",
     "/report/tickets": "My Tickets",
@@ -61,7 +138,7 @@ function pageTitle(pathname) {
   return titles[pathname] || "Workspace";
 }
 
-function getNavigation(role, ticketCount) {
+function getNavigation(role, ticketCount, unreadCount) {
   if (role === "manager") {
     return [
       { label: "Overview", to: "/manager/overview", icon: "⌂" },
@@ -69,6 +146,19 @@ function getNavigation(role, ticketCount) {
       { label: "All Tickets", to: "/manager/tickets", icon: "▤" },
       { label: "Reporters", to: "/manager/reporters", icon: "♙" },
       { label: "Repairers", to: "/manager/repairers", icon: "⚒" },
+      { label: "Reports", to: "/reports", icon: "▥" },
+      { label: "Photo Requests", to: "/manager/profile-photo-requests", icon: "▧" },
+      { label: "Email Requests", to: "/manager/email-change-requests", icon: "✉" },
+      {
+        label: "Inbox",
+        to: "/inbox",
+        icon: "▣",
+        count: unreadCount > 0 ? unreadCount : null,
+      },
+      { label: "Announcements", to: "/manager/announcements", icon: "◉" },
+      { label: "Facility Information", to: "/facility", icon: "⌂" },
+      { label: "My Profile", to: "/profile", icon: "♙" },
+      { label: "Settings", to: "/settings", icon: "⚙" },
     ];
   }
 
@@ -82,6 +172,16 @@ function getNavigation(role, ticketCount) {
         icon: "▤",
         count: ticketCount,
       },
+      { label: "Reports", to: "/reports", icon: "▥" },
+      {
+        label: "Inbox",
+        to: "/inbox",
+        icon: "▣",
+        count: unreadCount > 0 ? unreadCount : null,
+      },
+      { label: "Facility Information", to: "/facility", icon: "⌂" },
+      { label: "My Profile", to: "/profile", icon: "♙" },
+      { label: "Settings", to: "/settings", icon: "⚙" },
     ];
   }
 
@@ -90,6 +190,16 @@ function getNavigation(role, ticketCount) {
       { label: "Overview", to: "/repairer/overview", icon: "⌂" },
       { label: "Assigned Jobs", to: "/repairer/jobs", icon: "⚒" },
       { label: "Work History", to: "/repairer/history", icon: "◷" },
+      { label: "Reports", to: "/reports", icon: "▥" },
+      {
+        label: "Inbox",
+        to: "/inbox",
+        icon: "▣",
+        count: unreadCount > 0 ? unreadCount : null,
+      },
+      { label: "Facility Information", to: "/facility", icon: "⌂" },
+      { label: "My Profile", to: "/profile", icon: "♙" },
+      { label: "Settings", to: "/settings", icon: "⚙" },
     ];
   }
 
@@ -102,7 +212,46 @@ function RequireAuth({ user, allowedRoles, children }) {
   }
 
   if (!allowedRoles.includes(user.role)) {
-    return <Navigate to={homeFor(user.role)} replace />;
+    return <Navigate to={homeFor(user)} replace />;
+  }
+
+  return children;
+}
+
+function ManagerFacilityGate({ user, token, setupState, onRetry, children }) {
+  const location = useLocation();
+
+  if (
+    user?.role !== "manager" ||
+    location.pathname === "/facility-setup" ||
+    location.pathname === "/verify-email"
+  ) {
+    return children;
+  }
+
+  if (!token || setupState?.token !== token) {
+    return (
+      <div className="facility-gate-state">
+        <p className="eyebrow">FACILITYFIX</p>
+        <h2>Checking facility setup</h2>
+        <p className="section-description">Confirming whether the building setup has been completed.</p>
+      </div>
+    );
+  }
+
+  if (setupState.error) {
+    return (
+      <div className="facility-gate-state">
+        <p className="eyebrow">FACILITYFIX</p>
+        <h2>Unable to check facility setup</h2>
+        <p className="error-message" role="alert">{setupState.error}</p>
+        <button type="button" onClick={onRetry}>Try again</button>
+      </div>
+    );
+  }
+
+  if (!setupState.status?.exists || setupState.status.setupStatus !== "complete") {
+    return <Navigate to="/facility-setup" replace />;
   }
 
   return children;
@@ -142,9 +291,8 @@ function SidebarIcon() {
   );
 }
 
-function DashboardShell({ user, ticketCount, onLogout, children }) {
+function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogout, children }) {
   const location = useLocation();
-  const navigation = getNavigation(user.role, ticketCount);
   const title = pageTitle(location.pathname);
 
   // pinned = the person clicked to keep the menu open.
@@ -161,10 +309,189 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
 
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
+  const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
+  const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
 
-  const isOpen = pinned || hovering;
+  const showInboxReminder = sidebarUnreadCount > 0 && location.pathname !== "/inbox";
+  const soundEnabled = user?.preferences?.inbox?.soundEnabled !== false;
+  const seenNotificationIdsRef = useRef(null);
+  const inboxLinkRef = useRef(null);
+  const [inboxReminderPosition, setInboxReminderPosition] = useState(null);
+
+  const isOpen = pinned || hovering || showInboxReminder;
+
+  // Position the reminder beside the Inbox link, outside the sidebar navigation.
+  useEffect(() => {
+    if (!showInboxReminder) {
+      setInboxReminderPosition(null);
+      return undefined;
+    }
+
+    function updateReminderPosition() {
+      const link = inboxLinkRef.current;
+      if (!link) return;
+
+      const rect = link.getBoundingClientRect();
+      const bubbleWidth = window.innerWidth <= 700 ? 230 : 224;
+      const left = window.innerWidth <= 700
+        ? Math.max(12, (window.innerWidth - bubbleWidth) / 2)
+        : Math.min(rect.right + 12, window.innerWidth - bubbleWidth - 12);
+      const nextPosition = {
+        top: rect.top + rect.height / 2,
+        left,
+      };
+
+      setInboxReminderPosition((current) => (
+        current &&
+        Math.abs(current.top - nextPosition.top) < 1 &&
+        Math.abs(current.left - nextPosition.left) < 1
+          ? current
+          : nextPosition
+      ));
+    }
+
+    updateReminderPosition();
+    window.addEventListener("resize", updateReminderPosition);
+    window.addEventListener("scroll", updateReminderPosition, true);
+
+    return () => {
+      window.removeEventListener("resize", updateReminderPosition);
+      window.removeEventListener("scroll", updateReminderPosition, true);
+    };
+  }, [showInboxReminder, location.pathname, sidebarUnreadCount]);
+
+  // Unlock Web Audio after a real interaction, then use the shared chime
+  // implementation for notifications and the Settings sound test.
+  useEffect(() => {
+    function unlockAudio() {
+      void unlockNotificationAudio();
+    }
+
+    document.addEventListener("pointerdown", unlockAudio, true);
+    document.addEventListener("keydown", unlockAudio, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", unlockAudio, true);
+      document.removeEventListener("keydown", unlockAudio, true);
+    };
+  }, []);
+
+  const playNotificationChime = useCallback(() => {
+    if (soundEnabled) void playInboxNotificationChime();
+  }, [soundEnabled]);
+
+  // Establish a silent baseline on login, then detect only notifications that
+  // arrive during this signed-in session. Polling also refreshes the Inbox badge.
+  useEffect(() => {
+    if (!token) return undefined;
+
+    let active = true;
+    let polling = false;
+
+    async function checkForNewNotifications() {
+      if (!active || polling || document.hidden) return;
+      polling = true;
+
+      try {
+        const response = await fetch(
+          `${API_URLS.base}/notifications?filter=all&limit=30`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (!response.ok) return;
+
+        const data = await response.json();
+        if (!active) return;
+
+        const notifications = Array.isArray(data.notifications)
+          ? data.notifications
+          : [];
+        const knownIds = seenNotificationIdsRef.current;
+
+        if (!knownIds) {
+          seenNotificationIdsRef.current = new Set(
+            notifications.map((item) => item.id),
+          );
+        } else {
+          const newItems = notifications.filter((item) => !knownIds.has(item.id));
+          newItems.forEach((item) => knownIds.add(item.id));
+
+          const params = new URLSearchParams(location.search);
+          const viewingTicketId = location.pathname === "/inbox" &&
+            params.get("view") === "messages"
+            ? params.get("ticketId")
+            : null;
+          const viewingConversationType = params.get("type") || "public";
+
+          const hasAudibleNewEvent = newItems.some((item) => {
+            if (item.readAt) return false;
+
+            const isOpenConversation =
+              item.category === "message" &&
+              viewingTicketId &&
+              item.relatedTicket === viewingTicketId &&
+              (item.relatedConversationType || "public") === viewingConversationType;
+
+            return !isOpenConversation;
+          });
+
+          if (hasAudibleNewEvent) playNotificationChime();
+        }
+
+        onUnreadCountChange?.(Number(data.unreadCount) || 0);
+
+        let unreadMessageCount = 0;
+        try {
+          const messagesResponse = await fetch(
+            `${API_URLS.base}/messages/unread-count`,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+          if (messagesResponse.ok) {
+            const messagesData = await messagesResponse.json();
+            unreadMessageCount = Number(messagesData.unreadCount) || 0;
+          }
+        } catch {
+          // Keep the last known conversation count if the Messages API is temporarily unavailable.
+        }
+
+        const nonMessageUnreadCount = Number(data.unreadNonMessageCount);
+        const notificationCount = Number.isFinite(nonMessageUnreadCount)
+          ? nonMessageUnreadCount
+          : Number(data.unreadCount) || 0;
+        setSidebarUnreadCount(notificationCount + unreadMessageCount);
+      } catch {
+        // Keep the last known unread count and continue polling after network recovery.
+      } finally {
+        polling = false;
+      }
+    }
+
+    void Promise.resolve().then(checkForNewNotifications);
+
+    const interval = setInterval(() => {
+      if (!document.hidden) checkForNewNotifications();
+    }, 10000);
+
+    const refreshWhenVisible = () => {
+      if (!document.hidden) checkForNewNotifications();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [
+    token,
+    location.pathname,
+    location.search,
+    onUnreadCountChange,
+    playNotificationChime,
+  ]);
 
   function savePinned(value) {
     if (isMobileScreen()) return;
@@ -232,6 +559,28 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
     };
   }, []);
 
+  if (location.pathname === "/facility-setup") {
+    return (
+      <div className="facility-setup-shell">
+        <header className="facility-setup-topbar">
+          <div className="facility-setup-brand">
+            <div className="brand-mark">F</div>
+            <div>
+              <strong>FacilityFix</strong>
+              <span>Building Maintenance</span>
+            </div>
+          </div>
+          <div className="facility-setup-user">
+            <span>{user.name || "Facility Manager"}</span>
+            <button type="button" onClick={onLogout}>Sign out</button>
+          </div>
+        </header>
+        <main className="facility-setup-main">{children}</main>
+        <footer className="facility-setup-footer">FacilityFix · Building Maintenance</footer>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`dashboard-layout collapsible ${pinned ? "is-pinned" : ""} ${
@@ -271,11 +620,15 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
 
         <div className="sidebar-user">
           <div className="sidebar-avatar">
-            {(user.name || "U").charAt(0).toUpperCase()}
+            {user.profilePhotoUrl ? (
+              <img src={user.profilePhotoUrl} alt="" />
+            ) : (
+              (user.name || "U").charAt(0).toUpperCase()
+            )}
           </div>
           <div className="sidebar-user-info">
             <strong>{user.name || "User"}</strong>
-            <span>{roleLabel(user.role)}</span>
+            <span>{accountSubtitle(user)}</span>
           </div>
         </div>
 
@@ -287,9 +640,12 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
               key={item.to}
               to={item.to}
               end
-              onClick={handleNavigate}
+              ref={item.to === "/inbox" ? inboxLinkRef : undefined}
+              onClick={() => {
+                handleNavigate();
+              }}
               className={({ isActive }) =>
-                `sidebar-link ${isActive ? "active" : ""}`
+                `sidebar-link ${isActive ? "active" : ""} ${item.to === "/inbox" && showInboxReminder ? "inbox-reminder-active" : ""}`
               }
             >
               <span className="sidebar-link-icon" aria-hidden="true">
@@ -316,6 +672,21 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
         </div>
       </aside>
 
+      {showInboxReminder && inboxReminderPosition && (
+        <div
+          className="inbox-reminder-callout"
+          role="status"
+          style={{
+            top: `${inboxReminderPosition.top}px`,
+            left: `${inboxReminderPosition.left}px`,
+          }}
+        >
+          <span className="inbox-reminder-kicker">NEW ACTIVITY</span>
+          <strong>Check your Inbox</strong>
+          <span className="inbox-reminder-copy">You have unread messages or updates.</span>
+        </div>
+      )}
+
       <div className="workspace-main">
         <header className="workspace-topbar">
           <div>
@@ -325,11 +696,15 @@ function DashboardShell({ user, ticketCount, onLogout, children }) {
 
           <div className="topbar-user">
             <div className="topbar-user-avatar">
-              {(user.name || "U").charAt(0).toUpperCase()}
+              {user.profilePhotoUrl ? (
+                <img src={user.profilePhotoUrl} alt="" />
+              ) : (
+                (user.name || "U").charAt(0).toUpperCase()
+              )}
             </div>
             <div>
               <strong>{user.name || "User"}</strong>
-              <span>{roleLabel(user.role)}</span>
+              <span>{accountSubtitle(user)}</span>
             </div>
           </div>
         </header>
@@ -391,61 +766,392 @@ function App() {
     }
   });
 
+  const [sessionId, setSessionId] = useState(() => (
+    sessionStorage.getItem("facilityfix_session_id") || ""
+  ));
+  const [idleExpiresAt, setIdleExpiresAt] = useState(() => (
+    sessionStorage.getItem("facilityfix_idle_expires_at") || ""
+  ));
+  const [idleTimeoutMs, setIdleTimeoutMs] = useState(() => (
+    readStoredDuration("facilityfix_idle_timeout_ms", DEFAULT_SESSION_IDLE_TIMEOUT_MS)
+  ));
+  const [idleWarningBeforeMs, setIdleWarningBeforeMs] = useState(() => (
+    readStoredDuration("facilityfix_idle_warning_before_ms", DEFAULT_SESSION_WARNING_BEFORE_MS)
+  ));
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState(() => {
+    const storedOffset = Number(sessionStorage.getItem("facilityfix_server_clock_offset_ms"));
+    return Number.isFinite(storedOffset) ? storedOffset : 0;
+  });
   const [ticketCount, setTicketCount] = useState(null);
+  const [, setUnreadCount] = useState(0);
+  const [logoutWarning, setLogoutWarning] = useState("");
+  const [theme, setTheme] = useState(getSavedTheme);
+  const [managerSetup, setManagerSetup] = useState({
+    token: null,
+    status: null,
+    error: "",
+  });
+  const [managerSetupRetry, setManagerSetupRetry] = useState(0);
   const { token, user } = session;
+  const sessionRef = useRef(session);
 
-  const refreshTicketCount = useCallback(async () => {
+  const expireSessionLocally = useCallback((message) => {
+    const activeSession = sessionRef.current;
+    if (activeSession.token) clearSessionCache(activeSession.token);
+    if (sessionId) {
+      try {
+        localStorage.removeItem(`facilityfix_idle_expiry_${sessionId}`);
+      } catch {
+        // Local sign-out still proceeds if storage is unavailable.
+      }
+    }
+
+    sessionStorage.removeItem("facilityfix_token");
+    sessionStorage.removeItem("facilityfix_user");
+    sessionStorage.removeItem("facilityfix_session_id");
+    sessionStorage.removeItem("facilityfix_idle_expires_at");
+    sessionStorage.removeItem("facilityfix_idle_timeout_ms");
+    sessionStorage.removeItem("facilityfix_idle_warning_before_ms");
+    sessionStorage.removeItem("facilityfix_server_clock_offset_ms");
+    setIdleTimeoutMs(DEFAULT_SESSION_IDLE_TIMEOUT_MS);
+    setIdleWarningBeforeMs(DEFAULT_SESSION_WARNING_BEFORE_MS);
+    setServerClockOffsetMs(0);
+
+    const signedOutSession = { token: null, user: null };
+    sessionRef.current = signedOutSession;
+    setSession(signedOutSession);
+    setSessionId("");
+    setIdleExpiresAt("");
+    setTicketCount(null);
+    setUnreadCount(0);
+    setLogoutWarning(message || "");
+  }, [sessionId]);
+
+  const {
+    warningVisible: idleWarningVisible,
+    secondsRemaining: idleSecondsRemaining,
+    isExtending: isSessionExtending,
+    extendError: sessionExtendError,
+    staySignedIn,
+  } = useIdleSession({
+    token,
+    sessionId,
+    idleExpiresAt,
+    serverClockOffsetMs,
+    warningBeforeMs: idleWarningBeforeMs,
+    onExpire: expireSessionLocally,
+  });
+
+  useEffect(() => {
+    if (!token || user?.role !== "manager") return undefined;
+
+    let active = true;
+
+    async function loadManagerSetupStatus() {
+      try {
+        const response = await fetch(API_URLS.facility + "/setup/status", {
+          headers: { Authorization: "Bearer " + token },
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to check facility setup.");
+        }
+
+        if (active) {
+          setManagerSetup({ token, status: data, error: "" });
+        }
+      } catch (err) {
+        if (active) {
+          setManagerSetup({
+            token,
+            status: null,
+            error: err.message || "Unable to check facility setup.",
+          });
+        }
+      }
+    }
+
+    loadManagerSetupStatus();
+
+    return () => {
+      active = false;
+    };
+  }, [token, user?.role, managerSetupRetry]);
+
+  useEffect(() => {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function applyTheme() {
+      const resolvedTheme =
+        theme === "system" ? (systemTheme.matches ? "dark" : "light") : theme;
+      document.documentElement.dataset.theme = resolvedTheme;
+      document.documentElement.style.colorScheme = resolvedTheme;
+    }
+
+    applyTheme();
+
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // The selected theme still applies for this visit if storage is unavailable.
+    }
+
+    if (theme !== "system") return undefined;
+
+    systemTheme.addEventListener("change", applyTheme);
+    return () => systemTheme.removeEventListener("change", applyTheme);
+  }, [theme]);
+
+  const refreshTicketCount = useCallback(async (force = false) => {
     if (!token || user?.role !== "reporter") {
-      setTicketCount(null);
       return;
     }
 
     try {
-      const response = await fetch(TICKETS_API, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const data = await fetchSessionCache(
+        token,
+        "tickets:reporter",
+        async () => {
+          const response = await fetch(TICKETS_API, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
 
-      if (!response.ok) {
-        setTicketCount(null);
-        return;
-      }
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.message || "Could not load ticket count.");
+          }
 
-      const data = await response.json();
-      setTicketCount(Array.isArray(data) ? data.length : null);
+          const tickets = await response.json();
+          return Array.isArray(tickets) ? tickets : [];
+        },
+        { force },
+      );
+
+      setTicketCount(data.length);
     } catch {
-      setTicketCount(null);
+      // Keep the last known count if a refresh is temporarily unavailable.
     }
   }, [token, user?.role]);
 
   useEffect(() => {
-    refreshTicketCount();
+    void Promise.resolve().then(refreshTicketCount);
   }, [refreshTicketCount]);
 
-  function handleLogin(newToken, newUser) {
+  const refreshUnreadCount = useCallback(async () => {
+    if (!token) return;
+
+    try {
+      const response = await fetch(
+        `${API_URLS.base}/notifications?filter=all&limit=1`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+      setUnreadCount(Number(data.unreadCount) || 0);
+    } catch {
+      // Keep the last known unread count if the Inbox is temporarily unavailable.
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+
+    void Promise.resolve().then(refreshUnreadCount);
+
+    const interval = setInterval(() => {
+      if (!document.hidden) refreshUnreadCount();
+    }, 60000);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refreshUnreadCount();
+    };
+
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [token, refreshUnreadCount]);
+
+  function handleLogin(newToken, newUser, loginSession) {
+    if (sessionRef.current.token && sessionRef.current.token !== newToken) {
+      clearSessionCache(sessionRef.current.token);
+    }
+
+    const accountAppearance = newUser?.preferences?.appearance;
+    if (["light", "dark", "system"].includes(accountAppearance)) {
+      setTheme(accountAppearance);
+    }
+
+    const nextSessionId = loginSession?.id || "";
+    const nextIdleExpiresAt = loginSession?.idleExpiresAt || "";
+    const nextIdleTimeoutMs =
+      Number.isFinite(loginSession?.idleTimeoutMs) && loginSession.idleTimeoutMs > 0
+        ? loginSession.idleTimeoutMs
+        : DEFAULT_SESSION_IDLE_TIMEOUT_MS;
+    const nextIdleWarningBeforeMs =
+      Number.isFinite(loginSession?.warningBeforeMs) && loginSession.warningBeforeMs > 0
+        ? loginSession.warningBeforeMs
+        : DEFAULT_SESSION_WARNING_BEFORE_MS;
+    const loginServerTime = Date.parse(loginSession?.serverTime || "");
+    const nextServerClockOffsetMs = Number.isFinite(loginServerTime)
+      ? loginServerTime - Date.now()
+      : 0;
+
+    const nextSession = { token: newToken, user: newUser };
+    if (newUser?.role !== "reporter") setTicketCount(null);
+    sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
-    setSession({ token: newToken, user: newUser });
+    sessionStorage.setItem("facilityfix_session_id", nextSessionId);
+    sessionStorage.setItem("facilityfix_idle_expires_at", nextIdleExpiresAt);
+    sessionStorage.setItem("facilityfix_idle_timeout_ms", String(nextIdleTimeoutMs));
+    sessionStorage.setItem(
+      "facilityfix_idle_warning_before_ms",
+      String(nextIdleWarningBeforeMs),
+    );
+    sessionStorage.setItem(
+      "facilityfix_server_clock_offset_ms",
+      String(nextServerClockOffsetMs),
+    );
+    setSessionId(nextSessionId);
+    setIdleExpiresAt(nextIdleExpiresAt);
+    setIdleTimeoutMs(nextIdleTimeoutMs);
+    setIdleWarningBeforeMs(nextIdleWarningBeforeMs);
+    setServerClockOffsetMs(nextServerClockOffsetMs);
+    setLogoutWarning("");
+    setSession(nextSession);
   }
 
-  function handleLogout() {
-    sessionStorage.removeItem("facilityfix_token");
-    sessionStorage.removeItem("facilityfix_user");
-    setSession({ token: null, user: null });
-    setTicketCount(null);
+  const handleUserUpdated = useCallback((updatedUser) => {
+    const currentSession = sessionRef.current;
+
+    if (!currentSession.user || !currentSession.token) return;
+
+    const nextSession = {
+      ...currentSession,
+      user: {
+        ...currentSession.user,
+        ...updatedUser,
+        preferences: {
+          ...(currentSession.user.preferences || {}),
+          ...(updatedUser.preferences || {}),
+        },
+      },
+    };
+
+    const accountAppearance = updatedUser?.preferences?.appearance;
+    if (["light", "dark", "system"].includes(accountAppearance)) {
+      setTheme(accountAppearance);
+    }
+
+    sessionRef.current = nextSession;
+    sessionStorage.setItem(
+      "facilityfix_user",
+      JSON.stringify(nextSession.user),
+    );
+    setSession(nextSession);
+  }, []);
+
+  const handleThemeChange = useCallback((appearance) => {
+    handleUserUpdated({ preferences: { appearance } });
+  }, [handleUserUpdated]);
+
+  const refreshCurrentUser = useCallback(async () => {
+    if (!token) return;
+
+    try {
+      const response = await fetch(`${API_URLS.auth}/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!response.ok) {
+        if (
+          response.status === 401 &&
+          sessionRef.current.token === token
+        ) {
+          // A backend-rejected session must be cleared locally as well.
+          expireSessionLocally("Your session has ended. Please log in again.");
+        }
+
+        return;
+      }
+
+      const data = await response.json();
+
+      if (data.user) {
+        handleUserUpdated(data.user);
+      }
+    } catch {
+      // Keep the last known profile visible if a refresh is temporarily unavailable.
+    }
+  }, [token, handleUserUpdated, expireSessionLocally]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+
+    void Promise.resolve().then(refreshCurrentUser);
+
+    const interval = setInterval(() => {
+      if (!document.hidden) refreshCurrentUser();
+    }, 120000);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refreshCurrentUser();
+    };
+
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [token, refreshCurrentUser]);
+
+  async function handleLogout() {
+    let revocationFailed = false;
+
+    try {
+      const response = await fetch(`${API_URLS.auth}/logout`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        revocationFailed = true;
+      }
+    } catch {
+      revocationFailed = true;
+    } finally {
+      // Always end the local session, even if the network is unavailable.
+      expireSessionLocally(
+        revocationFailed
+          ? "You have been signed out on this device, but the server could not confirm session revocation. Your previous token may remain valid until it expires."
+          : "",
+      );
+    }
   }
 
   const routes = (
     <Routes>
       <Route
         path="/"
-        element={<Navigate to={user ? homeFor(user.role) : "/login"} replace />}
+        element={<Navigate to={user ? homeFor(user) : "/login"} replace />}
       />
 
       <Route
         path="/login"
         element={
           user ? (
-            <Navigate to={homeFor(user.role)} replace />
+            <Navigate to={homeFor(user)} replace />
           ) : (
             <LoginPage onLogin={handleLogin} />
           )
@@ -455,7 +1161,43 @@ function App() {
       <Route
         path="/register"
         element={
-          user ? <Navigate to={homeFor(user.role)} replace /> : <RegisterPage />
+          user ? <Navigate to={homeFor(user)} replace /> : <RegisterPage />
+        }
+      />
+
+      <Route
+        path="/request-status"
+        element={
+          user ? (
+            <Navigate to={homeFor(user)} replace />
+          ) : (
+            <RequestStatusPage />
+          )
+        }
+      />
+      <Route
+        path="/verify-email"
+        element={
+          <VerifyEmailPage
+            onUserUpdated={handleUserUpdated}
+            isSignedIn={Boolean(user)}
+          />
+        }
+      />
+
+      <Route
+        path="/facility-setup"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <FacilitySetupPage
+              token={token}
+              onComplete={() => setManagerSetup({
+                token,
+                status: { exists: true, setupStatus: "complete" },
+                error: "",
+              })}
+            />
+          </RequireAuth>
         }
       />
 
@@ -464,7 +1206,7 @@ function App() {
         path="/manager"
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
-            <Navigate to="/manager/overview" replace />
+            <Navigate to={homeFor(user)} replace />
           </RequireAuth>
         }
       />
@@ -508,13 +1250,107 @@ function App() {
           </RequireAuth>
         }
       />
+      <Route
+        path="/manager/profile-photo-requests"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <ProfilePhotoRequestsPage token={token} />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/manager/email-change-requests"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <EmailChangeRequestsPage token={token} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/reports"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager", "reporter", "repairer"]}>
+            <ReportsPage token={token} user={user} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/inbox"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <InboxPage token={token} user={user} onUnreadCountChange={setUnreadCount} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/manager/announcements"
+        element={
+          <RequireAuth user={user} allowedRoles={["manager"]}>
+            <AnnouncementsPage token={token} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/facility"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <FacilityInformationPage token={token} user={user} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <ProfilePage token={token} onUserUpdated={handleUserUpdated} />
+          </RequireAuth>
+        }
+      />
+
+      <Route
+        path="/settings"
+        element={
+          <RequireAuth
+            user={user}
+            allowedRoles={["manager", "reporter", "repairer"]}
+          >
+            <SettingsPage
+              theme={theme}
+              token={token}
+              user={user}
+              onThemeChange={handleThemeChange}
+              onDefaultWorkspaceChange={(defaultWorkspace) =>
+                handleUserUpdated({ preferences: { defaultWorkspace } })
+              }
+              onInboxPreferencesChange={(inbox) =>
+                handleUserUpdated({ preferences: { inbox } })
+              }
+              onLogout={handleLogout}
+            />
+          </RequireAuth>
+        }
+      />
 
       {/* Reporter routes. */}
       <Route
         path="/report"
         element={
           <RequireAuth user={user} allowedRoles={["reporter"]}>
-            <Navigate to="/report/overview" replace />
+            <Navigate to={homeFor(user)} replace />
           </RequireAuth>
         }
       />
@@ -548,7 +1384,7 @@ function App() {
         path="/repairer"
         element={
           <RequireAuth user={user} allowedRoles={["repairer"]}>
-            <Navigate to="/repairer/overview" replace />
+            <Navigate to={homeFor(user)} replace />
           </RequireAuth>
         }
       />
@@ -579,20 +1415,78 @@ function App() {
 
       <Route
         path="*"
-        element={<Navigate to={user ? homeFor(user.role) : "/login"} replace />}
+        element={<Navigate to={user ? homeFor(user) : "/login"} replace />}
       />
     </Routes>
   );
 
   return (
     <div className={user ? "app app-authenticated" : "app app-public"}>
+      {user && idleWarningVisible && (
+        <div className="idle-session-overlay" role="presentation">
+          <section
+            className="idle-session-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="idle-session-title"
+          >
+            <p className="eyebrow">SESSION SECURITY</p>
+            <h2 id="idle-session-title">Are you still using FacilityFix?</h2>
+            <p className="idle-session-description">
+              For security, FacilityFix signs you out after {Math.round(idleTimeoutMs / 60000)}{" "}
+              {Math.round(idleTimeoutMs / 60000) === 1 ? "minute" : "minutes"} without detected activity.
+            </p>
+            <p className="idle-session-timer" role="timer" aria-live="off" aria-atomic="true">
+              Time remaining:{" "}
+              <strong>
+                {Math.floor(idleSecondsRemaining / 60)}:
+                {String(idleSecondsRemaining % 60).padStart(2, "0")}
+              </strong>
+            </p>
+            {sessionExtendError && (
+              <p className="idle-session-error" role="alert">
+                {sessionExtendError}
+              </p>
+            )}
+            <button
+              className="idle-session-continue"
+              type="button"
+              disabled={isSessionExtending}
+              onClick={staySignedIn}
+            >
+              {isSessionExtending ? "Extending session…" : "Stay signed in"}
+            </button>
+          </section>
+        </div>
+      )}
+
+      {!user && logoutWarning && (
+        <p className="error-message" role="alert">
+          {logoutWarning}
+        </p>
+      )}
+
       {user ? (
         <DashboardShell
+          token={token}
           user={user}
           ticketCount={ticketCount}
+          onUnreadCountChange={setUnreadCount}
           onLogout={handleLogout}
         >
-          {routes}
+          {user.role === "manager" ? (
+            <ManagerFacilityGate
+              user={user}
+              token={token}
+              setupState={managerSetup}
+              onRetry={() => {
+                setManagerSetup({ token: null, status: null, error: "" });
+                setManagerSetupRetry((current) => current + 1);
+              }}
+            >
+              {routes}
+            </ManagerFacilityGate>
+          ) : routes}
         </DashboardShell>
       ) : (
         <PublicLayout>{routes}</PublicLayout>

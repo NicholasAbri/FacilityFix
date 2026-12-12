@@ -1,6 +1,8 @@
 const helmet = require("helmet");
 const cors = require("cors");
-const rateLimit = require("express-rate-limit");
+const { createHash } = require("node:crypto");
+const jwt = require("jsonwebtoken");
+const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 
 // Normalize origins to prevent trailing-slash mismatches.
 function normalizeOrigin(url) {
@@ -78,10 +80,44 @@ const registerLimiter = rateLimit({
   ),
 });
 
-// Whole API: 300 requests per 15 minutes per IP address.
+// Whole API: 600 requests per 15 minutes per signed-in session.
+// Unauthenticated requests remain grouped by IP. This prevents unrelated users
+// sharing a school, office or household connection from exhausting one bucket.
+function apiRateLimitKey(req) {
+  const authorization = req.get("authorization") || "";
+  const bearerToken = authorization.toLowerCase().startsWith("bearer ")
+    ? authorization.slice(7).trim()
+    : "";
+
+  if (bearerToken && process.env.JWT_SECRET) {
+    try {
+      // Only verified device sessions receive independent rate-limit buckets.
+      // Arbitrary/expired tokens fall back to the caller's IP bucket.
+      const claims = jwt.verify(bearerToken, process.env.JWT_SECRET);
+
+      if (
+        typeof claims.sub === "string" &&
+        typeof claims.sid === "string" &&
+        claims.sid.length >= 20
+      ) {
+        const sessionKey = createHash("sha256")
+          .update(bearerToken)
+          .digest("hex");
+
+        return `session:${sessionKey}`;
+      }
+    } catch {
+      // Invalid, expired or legacy tokens are not authenticated sessions.
+    }
+  }
+
+  return `ip:${ipKeyGenerator(req.ip)}`;
+}
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 300,
+  limit: 600,
+  keyGenerator: apiRateLimitKey,
   standardHeaders: true,
   legacyHeaders: false,
   message: limiterMessage("Too many requests. Please slow down."),
@@ -93,4 +129,5 @@ module.exports = {
   loginLimiter,
   registerLimiter,
   apiLimiter,
+  apiRateLimitKey,
 };

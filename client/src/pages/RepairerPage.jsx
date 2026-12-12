@@ -1,5 +1,8 @@
 import { API_URLS } from "../config/api";
+import ImagePreviewModal from "../components/ImagePreviewModal";
+import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import { useCallback, useEffect, useState } from "react";
+import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
 
 const API_URL = API_URLS.tickets;
@@ -14,9 +17,12 @@ function displayUrgency(urgency) {
 }
 
 function RepairerPage({ token }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = "tickets:repairer";
+  const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
+  const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [updatingTicketId, setUpdatingTicketId] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [statusFilter, setStatusFilter] = useState("All");
 
@@ -30,22 +36,29 @@ function RepairerPage({ token }) {
   });
 
   const loadAssignedJobs = useCallback(
-    async (showLoading = true) => {
-      if (showLoading) setLoading(true);
+    async ({ showLoading = true, force = false } = {}) => {
+      const hasCachedData = Boolean(getSessionCache(token, cacheKey));
+      if (showLoading && !hasCachedData) setLoading(true);
       setError("");
 
       try {
-        const response = await fetch(API_URL, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const assignedTickets = await fetchSessionCache(
+          token,
+          cacheKey,
+          async () => {
+            const response = await fetch(API_URL, {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+            const data = await response.json();
 
-        const data = await response.json();
+            if (!response.ok) {
+              throw new Error(data.message || "Unable to retrieve assigned jobs.");
+            }
 
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to retrieve assigned jobs.");
-        }
-
-        const assignedTickets = Array.isArray(data) ? data : [];
+            return Array.isArray(data) ? data : [];
+          },
+          { force },
+        );
 
         setTickets(assignedTickets);
 
@@ -74,19 +87,26 @@ function RepairerPage({ token }) {
         if (showLoading) setLoading(false);
       }
     },
-    [token],
+    [token, cacheKey],
   );
 
-  // Load jobs when the Repairer workspace opens.
+  // Reuse valid assigned-job data on return visits and refresh in the background.
   useEffect(() => {
-    loadAssignedJobs();
+    void Promise.resolve().then(() => loadAssignedJobs({ showLoading: true }));
 
-    // Check periodically for new job assignments.
-    const interval = setInterval(() => {
-      loadAssignedJobs(false);
-    }, 15000);
+    const refreshIfVisible = () => {
+      if (!document.hidden) {
+        loadAssignedJobs({ showLoading: false, force: true });
+      }
+    };
 
-    return () => clearInterval(interval);
+    const interval = setInterval(refreshIfVisible, 60000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [loadAssignedJobs]);
 
   // Automatically scroll to and highlight an acknowledged job.
@@ -151,11 +171,12 @@ function RepairerPage({ token }) {
         );
       }
 
-      // Close the notification.
+      // Close the notification and invalidate the old assigned-job list.
+      invalidateSessionCache(token, cacheKey);
       setAssignmentNotification(null);
 
       // Refresh the assigned jobs.
-      await loadAssignedJobs(false);
+      await loadAssignedJobs({ showLoading: false, force: true });
 
       // Trigger the scroll and highlight after the job list updates.
       setHighlightRequest((previous) => ({
@@ -166,6 +187,51 @@ function RepairerPage({ token }) {
       setError(err.message || "Could not acknowledge assignment.");
     } finally {
       setAcknowledging(false);
+    }
+  }
+
+  // Repairers can move only their assigned jobs through the first two stages.
+  async function handleUpdateStatus(ticket) {
+    const targetStatus = {
+      Submitted: "In Progress",
+      "In Progress": "Work Completed",
+    }[ticket.status];
+
+    if (!targetStatus || updatingTicketId) return;
+
+    setUpdatingTicketId(ticket._id);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(`${API_URL}/${ticket._id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status: targetStatus }),
+      });
+
+      const data = await response.json();
+
+      if (response.status === 401) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not update this job.");
+      }
+
+      setSuccess(
+        `${ticket.ticketNumber} successfully moved to ${targetStatus}.`,
+      );
+      invalidateSessionCache(token, cacheKey);
+      await loadAssignedJobs({ showLoading: false, force: true });
+    } catch (err) {
+      setError(err.message || "Could not update this job.");
+    } finally {
+      setUpdatingTicketId(null);
     }
   }
 
@@ -295,7 +361,7 @@ function RepairerPage({ token }) {
         <button
           type="button"
           className="refresh-button"
-          onClick={loadAssignedJobs}
+          onClick={() => loadAssignedJobs({ force: true })}
           disabled={loading}
         >
           {loading ? "Loading..." : "Refresh Jobs"}
@@ -305,6 +371,12 @@ function RepairerPage({ token }) {
       {error && (
         <p className="error-message" role="alert">
           {error}
+        </p>
+      )}
+
+      {success && (
+        <p className="success-message" role="status">
+          {success}
         </p>
       )}
 
@@ -553,14 +625,47 @@ function RepairerPage({ token }) {
                       </div>
                     )}
 
-                    {/* TICKET DETAILS */}
-                    <div className="ticket-details">
-                      <span>Urgency: {displayUrgency(ticket.urgency)}</span>
+                    <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
+                      {ticket.reporter && (
+                        <TicketParticipantProfile
+                          token={token}
+                          ticketId={ticket._id}
+                          participantId={ticket.reporter}
+                          label="Reporter"
+                        />
+                      )}
                     </div>
 
-                    <small>
+                    {/* TICKET DETAILS */}
+                    <div className="ticket-details">
+                      <div className="ticket-detail-row">
+                        <strong>Urgency</strong>
+                        <span>{displayUrgency(ticket.urgency)}</span>
+                      </div>
+                      <div className="ticket-detail-row">
+                        <strong>Assigned to</strong>
+                        <span>You</span>
+                      </div>
+                    </div>
+
+                    <small className="ticket-timestamp">
                       Reported: {new Date(ticket.createdAt).toLocaleString()}
                     </small>
+
+                    <div className="repairer-ticket-actions">
+                      <button
+                        type="button"
+                        className="repairer-ticket-status-action"
+                        onClick={() => handleUpdateStatus(ticket)}
+                        disabled={Boolean(updatingTicketId)}
+                      >
+                        {updatingTicketId === ticket._id
+                          ? "Updating..."
+                          : ticket.status === "Submitted"
+                            ? "Start Work →"
+                            : "Mark Work Completed ✓"}
+                      </button>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -763,82 +868,7 @@ function RepairerPage({ token }) {
         </div>
       )}
 
-      {/* FULL-SIZE PHOTO PREVIEW */}
-      {previewImage && (
-        <div
-          role="presentation"
-          onClick={handleCloseImage}
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 1000,
-            backgroundColor: "rgba(0, 0, 0, 0.88)",
-            display: "flex",
-            justifyContent: "center",
-            alignItems: "center",
-            padding: "20px",
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Photo for ${previewImage.ticketNumber}`}
-            onClick={(event) => event.stopPropagation()}
-            style={{
-              backgroundColor: "#ffffff",
-              borderRadius: "14px",
-              padding: "14px",
-              width: "100%",
-              maxWidth: "1000px",
-              maxHeight: "95vh",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                width: "100%",
-                marginBottom: "12px",
-              }}
-            >
-              <strong>{previewImage.ticketNumber}</strong>
-
-              <button
-                type="button"
-                onClick={handleCloseImage}
-                aria-label="Close image preview"
-                style={{
-                  border: "none",
-                  borderRadius: "8px",
-                  padding: "9px 16px",
-                  backgroundColor: "#1f2937",
-                  color: "#ffffff",
-                  cursor: "pointer",
-                  fontSize: "14px",
-                }}
-              >
-                Close ✕
-              </button>
-            </div>
-
-            <img
-              src={previewImage.photoUrl}
-              alt={`Full maintenance issue photo for ${previewImage.ticketNumber}`}
-              style={{
-                display: "block",
-                maxWidth: "100%",
-                maxHeight: "82vh",
-                objectFit: "contain",
-                borderRadius: "8px",
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </div>
   );
 }

@@ -5,8 +5,10 @@ const User = require("../models/User");
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const ReporterAccessRequest = require("../models/ReporterAccessRequest");
+const { createNotifications } = require("../services/notifications");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
+const { withFacilityManagementAudit } = require("../services/facilityAudit");
 
 const router = express.Router();
 
@@ -68,90 +70,110 @@ router.get("/", async (req, res) => {
 router.patch("/:id/approve", async (req, res) => {
   if (!checkId(req, res)) return;
 
-  let claimed = null;
-
   try {
-    // Claim the request first, so two clicks cannot approve it twice.
-    claimed = await ReporterAccessRequest.findOneAndUpdate(
-      { _id: req.params.id, status: "pending" },
-      {
-        status: "approved",
-        reviewedBy: req.user._id,
-        reviewedAt: new Date(),
-      },
-    ).select("+passwordHash");
+    const request = await ReporterAccessRequest.findById(req.params.id).select("name status");
 
-    if (!claimed) {
-      const exists = await ReporterAccessRequest.exists({
-        _id: req.params.id,
-      });
-
-      return res.status(exists ? 409 : 404).json({
-        message: exists
-          ? "This request has already been reviewed."
-          : "Access request not found.",
-      });
+    if (!request) {
+      return res.status(404).json({ message: "Access request not found." });
+    }
+    if (request.status !== "pending") {
+      return res.status(409).json({ message: "This request has already been reviewed." });
     }
 
-    const { name, email, passwordHash } = claimed;
+    const event = {
+      action: "reporter_access_approved",
+      targetType: "reporter_access_request",
+      targetId: request._id.toString(),
+      targetName: request.name,
+      changes: [{ field: "requestStatus", before: "pending", after: "approved" }],
+    };
 
-    const [existingUser, repairerRecord, reporterRecord] = await Promise.all([
-      User.findOne({ email }),
-      RepairerAuthorization.findOne({ email }),
-      ReporterAuthorization.findOne({ email }),
-    ]);
+    let approvedUser = null;
 
-    if (existingUser || repairerRecord || reporterRecord || !passwordHash) {
-      await ReporterAccessRequest.updateOne(
-        { _id: claimed._id },
-        { status: "pending", reviewedBy: null, reviewedAt: null },
+    await withFacilityManagementAudit(req.user, event, async (session) => {
+      const claimed = await ReporterAccessRequest.findOneAndUpdate(
+        { _id: request._id, status: "pending" },
+        {
+          $set: {
+            status: "approved",
+            reviewedBy: req.user._id,
+            reviewedAt: new Date(),
+          },
+        },
+        { new: true, session },
+      ).select("+passwordHash");
+
+      if (!claimed) {
+        const error = new Error("This request has already been reviewed. Refresh the list.");
+        error.status = 409;
+        throw error;
+      }
+
+      const { name, email, passwordHash } = claimed;
+
+      // Keep all operations on this transaction session sequential.
+      const existingUser = await User.findOne({ email }).session(session);
+      const repairerRecord = await RepairerAuthorization.findOne({
+        email,
+      }).session(session);
+      const reporterRecord = await ReporterAuthorization.findOne({
+        email,
+      }).session(session);
+
+      if (existingUser || repairerRecord || reporterRecord || !passwordHash) {
+        const error = new Error(
+          "This email already has an account or an authorization record. Reject this request or manage the email from the Reporters page.",
+        );
+        error.status = 409;
+        throw error;
+      }
+
+      const [user] = await User.create(
+        [{
+          name,
+          email,
+          passwordHash,
+          role: "reporter",
+          isActive: true,
+        }],
+        { session },
       );
 
-      return res.status(409).json({
-        message:
-          "This email already has an account or an authorization record. Reject this request or manage the email from the Reporters page.",
-      });
-    }
+      await ReporterAuthorization.create(
+        [{
+          name,
+          email,
+          isActive: true,
+          authorizedBy: req.user._id,
+          registeredUser: user._id,
+        }],
+        { session },
+      );
 
-    const user = await User.create({
-      name,
-      email,
-      passwordHash,
-      role: "reporter",
-      isActive: true,
+      await ReporterAccessRequest.updateOne(
+        { _id: claimed._id },
+        { $unset: { passwordHash: "" } },
+        { session },
+      );
+
+      approvedUser = user;
     });
 
     try {
-      await ReporterAuthorization.create({
-        name,
-        email,
-        isActive: true,
-        authorizedBy: req.user._id,
-        registeredUser: user._id,
+      await createNotifications([approvedUser._id], {
+        category: "access",
+        title: "Reporter access approved",
+        message: "Your request to use FacilityFix as a Reporter has been approved. You can now sign in and submit maintenance tickets.",
+        targetPath: "/report/overview",
       });
-    } catch (error) {
-      await User.deleteOne({ _id: user._id });
-      throw error;
+    } catch (notificationError) {
+      console.error("Reporter access approval notification failed:", notificationError.message);
     }
-
-    // The password hash is no longer needed once the account exists.
-    await ReporterAccessRequest.updateOne(
-      { _id: claimed._id },
-      { $unset: { passwordHash: "" } },
-    );
 
     return res.json({
       message: "Access request approved. The reporter can now log in.",
     });
   } catch (error) {
-    // Put the request back so the manager can try again.
-    if (claimed) {
-      await ReporterAccessRequest.updateOne(
-        { _id: claimed._id },
-        { status: "pending", reviewedBy: null, reviewedAt: null },
-      ).catch(() => {});
-    }
-
     if (error.code === 11000) {
       return res.status(409).json({
         message: "An account or authorization already exists for this email.",
@@ -159,9 +181,8 @@ router.patch("/:id/approve", async (req, res) => {
     }
 
     console.error("Approving access request failed:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to approve this request.",
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to approve this request.",
     });
   }
 });
@@ -175,33 +196,48 @@ router.patch("/:id/reject", async (req, res) => {
   if (!checkId(req, res)) return;
 
   try {
-    const rejected = await ReporterAccessRequest.findOneAndUpdate(
-      { _id: req.params.id, status: "pending" },
-      {
-        status: "rejected",
-        reviewedBy: req.user._id,
-        reviewedAt: new Date(),
-      },
-    );
+    const request = await ReporterAccessRequest.findById(req.params.id).select("name status");
 
-    if (!rejected) {
-      const exists = await ReporterAccessRequest.exists({
-        _id: req.params.id,
-      });
-
-      return res.status(exists ? 409 : 404).json({
-        message: exists
-          ? "This request has already been reviewed."
-          : "Access request not found.",
-      });
+    if (!request) {
+      return res.status(404).json({ message: "Access request not found." });
     }
+    if (request.status !== "pending") {
+      return res.status(409).json({ message: "This request has already been reviewed." });
+    }
+
+    await withFacilityManagementAudit(req.user, {
+      action: "reporter_access_rejected",
+      targetType: "reporter_access_request",
+      targetId: request._id.toString(),
+      targetName: request.name,
+      changes: [{ field: "requestStatus", before: "pending", after: "rejected" }],
+    }, async (session) => {
+      const rejected = await ReporterAccessRequest.findOneAndUpdate(
+        { _id: request._id, status: "pending" },
+        {
+          $set: {
+            status: "rejected",
+            reviewedBy: req.user._id,
+            reviewedAt: new Date(),
+          },
+        },
+        { new: true, session },
+      );
+
+      if (!rejected) {
+        const error = new Error("This request has already been reviewed. Refresh the list.");
+        error.status = 409;
+        throw error;
+      }
+
+      return rejected;
+    });
 
     return res.json({ message: "Access request rejected." });
   } catch (error) {
     console.error("Rejecting access request failed:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to reject this request.",
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to reject this request.",
     });
   }
 });

@@ -28,9 +28,16 @@ app.use("/api/auth/login", loginLimiter);
 app.use("/api/auth/login", requestStatus);
 app.use("/api/auth/register", registerLimiter);
 app.use("/api/auth/reporter-requests", registerLimiter);
+app.use("/api/auth/reporter-request-status", registerLimiter);
 
 app.use("/api/tickets", require("./routes/tickets"));
+app.use("/api/reports", require("./routes/reports"));
 app.use("/api/auth", require("./routes/auth"));
+app.use("/api/profile", require("./routes/profile"));
+app.use("/api/notifications", require("./routes/notifications"));
+app.use("/api/messages", require("./routes/messages"));
+app.use("/api/announcements", require("./routes/announcements"));
+app.use("/api/facility", require("./routes/facility"));
 
 // Access requests must be mounted before the general manager router.
 app.use("/api/manager/access-requests", require("./routes/accessRequests"));
@@ -47,10 +54,17 @@ app.get("/health", (req, res) => {
 
 const PORT = process.env.PORT || 5000;
 
+// Keep the database name environment-specific. Local development can set
+// MONGODB_DB=facilityfix_local_development without changing the connection URI.
+// When MONGODB_DB is absent, the driver's existing default is preserved.
+const mongoOptions = process.env.MONGODB_DB
+  ? { dbName: process.env.MONGODB_DB }
+  : {};
+
 mongoose
-  .connect(process.env.MONGODB_URI)
+  .connect(process.env.MONGODB_URI, mongoOptions)
   .then(() => {
-    console.log("MongoDB connected successfully!");
+    console.log(`MongoDB connected successfully to database: ${mongoose.connection.name}`);
 
     app.listen(PORT, () => {
       console.log(`FacilityFix server running on port ${PORT}`);

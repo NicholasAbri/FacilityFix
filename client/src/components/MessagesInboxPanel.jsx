@@ -1,0 +1,639 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { API_URLS } from "../config/api";
+
+const API = API_URLS.base;
+
+function formatMessageDate(value) {
+  if (!value) return "";
+  return new Date(value).toLocaleString();
+}
+
+function conversationKey(ticketId, type) {
+  return `${ticketId}:${type}`;
+}
+
+function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState("all");
+  const [conversations, setConversations] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const selectedRef = useRef(selected);
+  const threadRequestVersionRef = useRef(0);
+  const [ticket, setTicket] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const messageHistoryRef = useRef(null);
+  const shouldScrollLatestRef = useRef(false);
+  const hasLoadedOlderMessagesRef = useRef(false);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [nextMessageCursor, setNextMessageCursor] = useState(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [threadError, setThreadError] = useState("");
+  const [unread, setUnread] = useState(false);
+  const [canMarkRead, setCanMarkRead] = useState(false);
+
+  const isReporter = user?.role === "reporter";
+  const markOnOpen =
+    user?.preferences?.inbox?.markMessagesReadOnOpen !== false;
+
+  const refreshNotificationUnreadCount = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `${API}/notifications?filter=all&limit=1`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      onUnreadCountChange?.(Number(data.unreadCount) || 0);
+    } catch {
+      // Keep the last known Inbox badge while notifications are unavailable.
+    }
+  }, [token, onUnreadCountChange]);
+
+  const loadConversations = useCallback(async () => {
+    setError("");
+
+    try {
+      const response = await fetch(
+        `${API}/messages/conversations?type=${filter}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load Messages.");
+      }
+
+      setConversations(data.conversations || []);
+    } catch (err) {
+      setError(err.message || "Unable to load Messages.");
+    } finally {
+      setLoadingList(false);
+    }
+  }, [token, filter]);
+
+  const loadThread = useCallback(async (selection) => {
+    if (!selection?.ticketId || !selection?.type) return;
+
+    const requestVersion = ++threadRequestVersionRef.current;
+    hasLoadedOlderMessagesRef.current = false;
+    shouldScrollLatestRef.current = true;
+    setLoadingThread(true);
+    setThreadError("");
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to open this conversation.");
+      }
+
+      if (
+        requestVersion !== threadRequestVersionRef.current ||
+        selectedRef.current?.ticketId !== selection.ticketId ||
+        selectedRef.current?.type !== selection.type
+      ) {
+        return;
+      }
+
+      setTicket(data.ticket || null);
+      setMessages(data.messages || []);
+      setHasOlderMessages(Boolean(data.hasMore));
+      setNextMessageCursor(data.nextCursor || null);
+      setUnread(Boolean(data.unread));
+      setCanMarkRead(Boolean(data.canMarkRead));
+
+      if (markOnOpen) {
+        setConversations((current) => current.map((item) =>
+          item.ticketId === selection.ticketId && item.type === selection.type
+            ? { ...item, unread: false }
+            : item
+        ));
+        refreshNotificationUnreadCount();
+      }
+    } catch (err) {
+      if (
+        requestVersion === threadRequestVersionRef.current &&
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setTicket(null);
+        setMessages([]);
+        setHasOlderMessages(false);
+        setNextMessageCursor(null);
+        setThreadError(err.message || "Unable to open this conversation.");
+      }
+    } finally {
+      if (requestVersion === threadRequestVersionRef.current) {
+        setLoadingThread(false);
+      }
+    }
+  }, [token, markOnOpen, refreshNotificationUnreadCount]);
+
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      setLoadingList(true);
+      return loadConversations();
+    });
+
+    const refresh = () => {
+      if (!document.hidden) loadConversations();
+    };
+    const interval = setInterval(refresh, 45000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [loadConversations]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const ticketId = params.get("ticketId");
+    const type = params.get("type");
+
+    if (params.get("view") === "messages" && ticketId &&
+        ["public", "internal"].includes(type)) {
+      void Promise.resolve().then(() => {
+        setSelected((current) =>
+          current?.ticketId === ticketId && current?.type === type
+            ? current
+            : { ticketId, type }
+        );
+      });
+    }
+  }, [location.search]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      if (selected) return loadThread(selected);
+      return undefined;
+    });
+  }, [selected, loadThread]);
+
+  const clearRevokedConversation = useCallback((selection, status) => {
+    if (
+      ![401, 403, 404].includes(status) ||
+      selectedRef.current?.ticketId !== selection.ticketId ||
+      selectedRef.current?.type !== selection.type
+    ) {
+      return false;
+    }
+
+    threadRequestVersionRef.current += 1;
+    hasLoadedOlderMessagesRef.current = false;
+    setTicket(null);
+    setMessages([]);
+    setHasOlderMessages(false);
+    setNextMessageCursor(null);
+    setSelected(null);
+    setThreadError("");
+
+    if (status === 401) {
+      setConversations([]);
+      setError("Your session has expired. Sign in again to continue.");
+    } else {
+      loadConversations();
+    }
+
+    navigate("/inbox?view=messages", { replace: true });
+    return true;
+  }, [loadConversations, navigate]);
+
+  const refreshOpenThread = useCallback(async (selection) => {
+    if (!selection?.ticketId || !selection?.type || document.hidden) return;
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (
+        selectedRef.current?.ticketId !== selection.ticketId ||
+        selectedRef.current?.type !== selection.type
+      ) {
+        return;
+      }
+
+      if (!response.ok) {
+        clearRevokedConversation(selection, response.status);
+        return;
+      }
+
+      setTicket(data.ticket || null);
+      const historyContainer = messageHistoryRef.current;
+      const isNearLatest = !historyContainer ||
+        historyContainer.scrollHeight - historyContainer.scrollTop - historyContainer.clientHeight < 100;
+      shouldScrollLatestRef.current = isNearLatest;
+
+      const latestMessages = data.messages || [];
+
+      if (!hasLoadedOlderMessagesRef.current) {
+        setMessages(latestMessages);
+        setHasOlderMessages(Boolean(data.hasMore));
+        setNextMessageCursor(data.nextCursor || null);
+      } else {
+        setMessages((current) => {
+          const oldestLatestMessage = latestMessages[0] || null;
+          const oldestLatestTime = oldestLatestMessage
+            ? new Date(oldestLatestMessage.createdAt).getTime()
+            : null;
+          const latestIds = new Set(latestMessages.map((message) => message.id));
+          const previouslyLoadedOlder = oldestLatestMessage
+            ? current.filter((message) => {
+                if (latestIds.has(message.id)) return false;
+
+                const messageTime = new Date(message.createdAt).getTime();
+                return (
+                  messageTime < oldestLatestTime ||
+                  (messageTime === oldestLatestTime && message.id < oldestLatestMessage.id)
+                );
+              })
+            : current;
+
+          return [...previouslyLoadedOlder, ...latestMessages];
+        });
+      }
+
+      setUnread(Boolean(data.unread));
+      setCanMarkRead(Boolean(data.canMarkRead));
+    } catch {
+      // Preserve the open thread if a background refresh is temporarily unavailable.
+    }
+  }, [token, clearRevokedConversation]);
+
+  const latestMessageId = messages[messages.length - 1]?.id;
+
+  useEffect(() => {
+    if (!shouldScrollLatestRef.current || !messageHistoryRef.current) return;
+
+    messageHistoryRef.current.scrollTop = messageHistoryRef.current.scrollHeight;
+    shouldScrollLatestRef.current = false;
+  }, [latestMessageId]);
+
+  useEffect(() => {
+    if (!selected) return undefined;
+
+    const refresh = () => refreshOpenThread(selected);
+    const interval = setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [selected, refreshOpenThread]);
+
+  function openConversation(item) {
+    const next = { ticketId: item.ticketId, type: item.type };
+    setSelected(next);
+    setDraft("");
+    navigate(
+      `/inbox?view=messages&ticketId=${encodeURIComponent(item.ticketId)}&type=${item.type}`,
+      { replace: true },
+    );
+  }
+
+  function closeConversation() {
+    threadRequestVersionRef.current += 1;
+    hasLoadedOlderMessagesRef.current = false;
+    setSelected(null);
+    setTicket(null);
+    setMessages([]);
+    setLoadingThread(false);
+    setThreadError("");
+    navigate("/inbox?view=messages", { replace: true });
+  }
+
+  async function loadOlderMessages() {
+    if (!selected || !nextMessageCursor || loadingOlder) return;
+    const selection = selected;
+
+    shouldScrollLatestRef.current = false;
+    setLoadingOlder(true);
+    setThreadError("");
+
+    try {
+      const params = new URLSearchParams({
+        type: selected.type,
+        before: nextMessageCursor,
+      });
+      const response = await fetch(
+        `${API}/messages/tickets/${selected.ticketId}?${params.toString()}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (clearRevokedConversation(selection, response.status)) return;
+        throw new Error(data.message || "Unable to load older messages.");
+      }
+
+      if (
+        selectedRef.current?.ticketId !== selection.ticketId ||
+        selectedRef.current?.type !== selection.type
+      ) {
+        return;
+      }
+
+      hasLoadedOlderMessagesRef.current = true;
+      setMessages((current) => [...(data.messages || []), ...current]);
+      setHasOlderMessages(Boolean(data.hasMore));
+      setNextMessageCursor(data.nextCursor || null);
+    } catch (err) {
+      setThreadError(err.message || "Unable to load older messages.");
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const message = draft.trim();
+
+    if (!message || !selected || sending) return;
+    const selection = selected;
+
+    setSending(true);
+    setThreadError("");
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ message }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (clearRevokedConversation(selection, response.status)) return;
+        throw new Error(data.message || "Unable to send your message.");
+      }
+
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setDraft("");
+        await loadThread(selection);
+      }
+
+      await loadConversations();
+    } catch (err) {
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setThreadError(err.message || "Unable to send your message.");
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function markConversationRead() {
+    if (!selected || !unread) return;
+    const selection = selected;
+
+    try {
+      const response = await fetch(
+        `${API}/messages/tickets/${selection.ticketId}/read?type=${selection.type}`,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (clearRevokedConversation(selection, response.status)) return;
+        throw new Error(data.message || "Unable to mark this conversation as read.");
+      }
+
+      setConversations((current) => current.map((item) =>
+        item.ticketId === selection.ticketId && item.type === selection.type
+          ? { ...item, unread: false }
+          : item
+      ));
+
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setUnread(false);
+      }
+
+      refreshNotificationUnreadCount();
+    } catch (err) {
+      if (
+        selectedRef.current?.ticketId === selection.ticketId &&
+        selectedRef.current?.type === selection.type
+      ) {
+        setThreadError(err.message || "Unable to update this conversation.");
+      }
+    }
+  }
+
+  const unreadConversations = conversations.filter((item) => item.unread).length;
+
+  return (
+    <section className="message-inbox-panel">
+      <div className="message-inbox-toolbar">
+        <div>
+          <h3>Ticket conversations</h3>
+          <p>{unreadConversations} unread conversation{unreadConversations === 1 ? "" : "s"}</p>
+        </div>
+        <div className="message-inbox-filters" role="group" aria-label="Filter conversations">
+          {[
+            { value: "all", label: "All" },
+            { value: "public", label: "Ticket conversations" },
+            ...(isReporter ? [] : [{ value: "internal", label: "Internal discussions" }]),
+          ].map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              className={filter === item.value ? "message-filter active" : "message-filter"}
+              onClick={() => setFilter(item.value)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && <p className="error-message" role="alert">{error}</p>}
+
+      <div className="message-inbox-layout">
+        <aside className="message-conversation-list" aria-label="Ticket conversations">
+          {loadingList ? (
+            <p className="message-inbox-empty">Loading conversations...</p>
+          ) : conversations.length === 0 ? (
+            <p className="message-inbox-empty">No ticket conversations are available yet.</p>
+          ) : conversations.map((item) => (
+            <button
+              key={conversationKey(item.ticketId, item.type)}
+              type="button"
+              className={
+                selected?.ticketId === item.ticketId && selected?.type === item.type
+                  ? "message-conversation-item selected"
+                  : "message-conversation-item"
+              }
+              onClick={() => openConversation(item)}
+            >
+              <span className="message-conversation-heading">
+                <strong>#{item.ticketNumber}</strong>
+                {item.unread && <span className="message-unread-dot" aria-label="Unread" />}
+              </span>
+              <span className="message-conversation-location">{item.location}</span>
+              <span className="message-conversation-meta">
+                {item.type === "internal" ? "Internal discussion" : "Ticket conversation"}
+                {" · "}
+                {item.status}
+              </span>
+              <span className="message-conversation-preview">
+                {item.lastMessagePreview || (item.hasMessages ? "Open conversation" : "Start a conversation")}
+              </span>
+              {item.lastMessageAt && (
+                <time dateTime={item.lastMessageAt}>{formatMessageDate(item.lastMessageAt)}</time>
+              )}
+            </button>
+          ))}
+        </aside>
+
+        <section className="message-thread-panel" aria-label="Selected conversation">
+          {!selected ? (
+            <div className="message-thread-placeholder">
+              <span aria-hidden="true">✉</span>
+              <h3>Choose a conversation</h3>
+              <p>Select a ticket on the left to read or send messages.</p>
+            </div>
+          ) : loadingThread ? (
+            <p className="message-inbox-empty">Loading conversation...</p>
+          ) : threadError && !ticket ? (
+            <div className="message-thread-placeholder">
+              <p className="error-message" role="alert">{threadError}</p>
+              <button type="button" className="message-secondary-button" onClick={() => loadThread(selected)}>
+                Try again
+              </button>
+              <button type="button" className="message-secondary-button" onClick={closeConversation}>
+                Back to conversations
+              </button>
+            </div>
+          ) : ticket ? (
+            <>
+              <header className="message-thread-header">
+                <div className="message-thread-title">
+                  <button type="button" className="message-back-button" onClick={closeConversation}>
+                    ← Conversations
+                  </button>
+                  <h3>Ticket #{ticket.ticketNumber}</h3>
+                  <p>{ticket.location} · {ticket.status}</p>
+                  <span className={selected.type === "internal" ? "message-thread-type internal" : "message-thread-type"}>
+                    {selected.type === "internal"
+                      ? "Private: Manager and current assigned Repairer"
+                      : "Shared: Reporter, Manager and assigned Repairer"}
+                  </span>
+                </div>
+                {unread && canMarkRead && (
+                  <button type="button" className="message-secondary-button" onClick={markConversationRead}>
+                    Mark as read
+                  </button>
+                )}
+              </header>
+
+              <div
+                className="message-thread-history"
+                aria-live="polite"
+                ref={messageHistoryRef}
+              >
+                {hasOlderMessages && (
+                  <button
+                    type="button"
+                    className="message-load-older"
+                    onClick={loadOlderMessages}
+                    disabled={loadingOlder}
+                  >
+                    {loadingOlder ? "Loading older messages..." : "Load older messages"}
+                  </button>
+                )}
+                {messages.length === 0 ? (
+                  <div className="message-thread-placeholder compact">
+                    <span aria-hidden="true">✉</span>
+                    <h3>No messages yet</h3>
+                    <p>Start the conversation below.</p>
+                  </div>
+                ) : messages.map((item) => (
+                  <article
+                    key={item.id}
+                    className={item.mine ? "ticket-chat-message mine" : "ticket-chat-message"}
+                  >
+                    <div className="ticket-chat-message-meta">
+                      <strong>{item.mine ? "You" : item.sender.name}</strong>
+                      <span>{item.sender.role === "manager" ? "Facility Manager" : item.sender.role === "repairer" ? "Repairer" : "Reporter"}</span>
+                      <time dateTime={item.createdAt}>{formatMessageDate(item.createdAt)}</time>
+                    </div>
+                    <p>{item.body}</p>
+                  </article>
+                ))}
+              </div>
+
+              {threadError && <p className="error-message" role="alert">{threadError}</p>}
+
+              <form className="message-composer" onSubmit={sendMessage}>
+                <label htmlFor="ticket-message-draft">Write a message</label>
+                <textarea
+                  id="ticket-message-draft"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  placeholder="Type your message..."
+                  rows={3}
+                  maxLength={4000}
+                  required
+                />
+                <div className="message-composer-footer">
+                  <span>{draft.length}/4000</span>
+                  <button type="submit" disabled={!draft.trim() || sending}>
+                    {sending ? "Sending..." : "Send message"}
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : (
+            <div className="message-thread-placeholder">
+              <p>Select a conversation to continue.</p>
+            </div>
+          )}
+        </section>
+      </div>
+    </section>
+  );
+}
+
+export default MessagesInboxPanel;
