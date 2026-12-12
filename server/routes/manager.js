@@ -15,6 +15,7 @@ const {
 } = require("../services/email");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
+const { withFacilityManagementAudit } = require("../services/facilityAudit");
 
 const router = express.Router();
 
@@ -30,12 +31,13 @@ function validNameAndEmail(name, email) {
   );
 }
 
-async function invalidateUserSessions(userId) {
+async function invalidateUserSessions(userId, session) {
   if (!userId) return;
 
   await User.updateOne(
     { _id: userId },
     { $inc: { tokenVersion: 1 } },
+    session ? { session } : {},
   );
 }
 
@@ -75,10 +77,9 @@ router.get("/reporters", async (req, res) => {
 // Authorize or reactivate a reporter
 router.post("/reporters", async (req, res) => {
   try {
-    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
-
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     const email =
-      typeof req.body.email === "string"
+      typeof req.body?.email === "string"
         ? req.body.email.trim().toLowerCase()
         : "";
 
@@ -89,7 +90,6 @@ router.post("/reporters", async (req, res) => {
     }
 
     const repairerRecord = await RepairerAuthorization.findOne({ email });
-
     if (repairerRecord) {
       return res.status(409).json({
         message: "This email already has a repairer authorization.",
@@ -99,47 +99,91 @@ router.post("/reporters", async (req, res) => {
     const existing = await ReporterAuthorization.findOne({ email });
 
     if (existing) {
-      // A revoked account must sign in again after reactivation.
-      if (!existing.isActive && existing.registeredUser) {
-        await invalidateUserSessions(existing.registeredUser);
-      }
+      const previousName = existing.name;
+      const previousIsActive = existing.isActive;
+      const event = {
+        action: previousIsActive
+          ? "reporter_authorization_updated"
+          : "reporter_access_reactivated",
+        targetType: "reporter_authorization",
+        targetId: existing._id.toString(),
+        targetName: name,
+        changes: [
+          ...(previousName !== name
+            ? [{ field: "name", before: previousName, after: name }]
+            : []),
+          ...(!previousIsActive
+            ? [{ field: "accessStatus", before: "revoked", after: "active" }]
+            : []),
+        ],
+      };
 
-      existing.name = name;
-      existing.isActive = true;
-      existing.authorizedBy = req.user._id;
+      const updated = await withFacilityManagementAudit(req.user, event, async (session) => {
+        const current = await ReporterAuthorization.findById(existing._id).session(session);
+        if (!current) {
+          const error = new Error("Reporter authorization no longer exists.");
+          error.status = 409;
+          throw error;
+        }
 
-      await existing.save();
+        if (!current.isActive && current.registeredUser) {
+          await invalidateUserSessions(current.registeredUser, session);
+        }
 
-      if (existing.registeredUser) {
-        await User.findByIdAndUpdate(existing.registeredUser, {
-          name,
-        });
-      }
+        current.name = name;
+        current.isActive = true;
+        current.authorizedBy = req.user._id;
+        await current.save({ session });
+
+        if (current.registeredUser) {
+          await User.findByIdAndUpdate(
+            current.registeredUser,
+            { name },
+            { session },
+          );
+        }
+
+        return current;
+      });
 
       return res.json({
-        message: "Reporter authorization updated.",
+        message: previousIsActive
+          ? "Reporter authorization updated."
+          : "Reporter access reactivated. The Reporter must sign in again.",
         reporter: {
-          id: existing._id.toString(),
-          name: existing.name,
-          email: existing.email,
-          isActive: existing.isActive,
-          registered: Boolean(existing.registeredUser),
+          id: updated._id.toString(),
+          name: updated.name,
+          email: updated.email,
+          isActive: updated.isActive,
+          registered: Boolean(updated.registeredUser),
         },
       });
     }
 
     const existingUser = await User.findOne({ email });
-
     if (existingUser) {
       return res.status(409).json({
         message: "An account already exists with this email.",
       });
     }
 
-    const reporter = await ReporterAuthorization.create({
-      name,
-      email,
-      authorizedBy: req.user._id,
+    const event = {
+      action: "reporter_authorized",
+      targetType: "reporter_authorization",
+      targetName: name,
+      changes: [
+        { field: "name", before: null, after: name },
+        { field: "accessStatus", before: null, after: "active" },
+      ],
+    };
+
+    const [reporter] = await withFacilityManagementAudit(req.user, event, async (session) => {
+      const created = await ReporterAuthorization.create(
+        [{ name, email, authorizedBy: req.user._id }],
+        { session },
+      );
+      event.targetId = created[0]._id.toString();
+      return created;
     });
 
     return res.status(201).json({
@@ -160,9 +204,8 @@ router.post("/reporters", async (req, res) => {
     }
 
     console.error("Authorizing reporter failed:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to authorize reporter.",
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to authorize reporter.",
     });
   }
 });
@@ -177,28 +220,49 @@ router.patch("/reporters/:id/revoke", async (req, res) => {
     }
 
     const reporter = await ReporterAuthorization.findById(req.params.id);
-
     if (!reporter) {
       return res.status(404).json({
         message: "Reporter authorization not found.",
       });
     }
 
-    if (reporter.isActive && reporter.registeredUser) {
-      await invalidateUserSessions(reporter.registeredUser);
+    if (!reporter.isActive) {
+      return res.json({ message: "Reporter authorization is already revoked." });
     }
 
-    reporter.isActive = false;
-    await reporter.save();
+    await withFacilityManagementAudit(req.user, {
+      action: "reporter_access_revoked",
+      targetType: "reporter_authorization",
+      targetId: reporter._id.toString(),
+      targetName: reporter.name,
+      changes: [{ field: "accessStatus", before: "active", after: "revoked" }],
+    }, async (session) => {
+      const current = await ReporterAuthorization.findOne({
+        _id: reporter._id,
+        isActive: true,
+      }).session(session);
+
+      if (!current) {
+        const error = new Error("Reporter authorization has already changed. Refresh the list.");
+        error.status = 409;
+        throw error;
+      }
+
+      if (current.registeredUser) {
+        await invalidateUserSessions(current.registeredUser, session);
+      }
+
+      current.isActive = false;
+      await current.save({ session });
+    });
 
     return res.json({
-      message: "Reporter authorization revoked.",
+      message: "Reporter authorization revoked. Existing sessions have been invalidated.",
     });
   } catch (error) {
     console.error("Revoking reporter failed:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to revoke reporter authorization.",
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to revoke reporter authorization.",
     });
   }
 });
@@ -239,10 +303,9 @@ router.get("/repairers", async (req, res) => {
 // Authorize, update, or reactivate a repairer
 router.post("/repairers", async (req, res) => {
   try {
-    const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
-
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     const email =
-      typeof req.body.email === "string"
+      typeof req.body?.email === "string"
         ? req.body.email.trim().toLowerCase()
         : "";
 
@@ -252,9 +315,7 @@ router.post("/repairers", async (req, res) => {
       });
     }
 
-    // An email cannot have both reporter and repairer authorizations.
     const reporterRecord = await ReporterAuthorization.findOne({ email });
-
     if (reporterRecord) {
       return res.status(409).json({
         message: "This email already has a reporter authorization.",
@@ -264,51 +325,94 @@ router.post("/repairers", async (req, res) => {
     const existing = await RepairerAuthorization.findOne({ email });
 
     if (existing) {
-      // A revoked account must sign in again after reactivation.
-      if (!existing.isActive && existing.registeredUser) {
-        await invalidateUserSessions(existing.registeredUser);
-      }
+      const previousName = existing.name;
+      const previousIsActive = existing.isActive;
+      const event = {
+        action: previousIsActive
+          ? "repairer_authorization_updated"
+          : "repairer_access_reactivated",
+        targetType: "repairer_authorization",
+        targetId: existing._id.toString(),
+        targetName: name,
+        changes: [
+          ...(previousName !== name
+            ? [{ field: "name", before: previousName, after: name }]
+            : []),
+          ...(!previousIsActive
+            ? [{ field: "accessStatus", before: "revoked", after: "active" }]
+            : []),
+        ],
+      };
 
-      existing.name = name;
-      existing.isActive = true;
-      existing.authorizedBy = req.user._id;
+      const updated = await withFacilityManagementAudit(req.user, event, async (session) => {
+        const current = await RepairerAuthorization.findById(existing._id).session(session);
+        if (!current) {
+          const error = new Error("Repairer authorization no longer exists.");
+          error.status = 409;
+          throw error;
+        }
 
-      await existing.save();
+        if (!current.isActive && current.registeredUser) {
+          await invalidateUserSessions(current.registeredUser, session);
+        }
 
-      // Keep an already-registered repairer's public name synchronized.
-      if (existing.registeredUser) {
-        await User.findByIdAndUpdate(existing.registeredUser, {
-          name,
-        });
-      }
+        current.name = name;
+        current.isActive = true;
+        current.authorizedBy = req.user._id;
+        await current.save({ session });
+
+        if (current.registeredUser) {
+          await User.findByIdAndUpdate(
+            current.registeredUser,
+            { name },
+            { session },
+          );
+        }
+
+        return current;
+      });
 
       return res.json({
-        message: "Repairer authorization updated successfully.",
+        message: previousIsActive
+          ? "Repairer authorization updated successfully."
+          : "Repairer access reactivated. The Repairer must sign in again.",
         repairer: {
-          id: existing._id.toString(),
-          name: existing.name,
-          email: existing.email,
-          isActive: existing.isActive,
-          registered: Boolean(existing.registeredUser),
-          registeredUser: existing.registeredUser
-            ? existing.registeredUser.toString()
+          id: updated._id.toString(),
+          name: updated.name,
+          email: updated.email,
+          isActive: updated.isActive,
+          registered: Boolean(updated.registeredUser),
+          registeredUser: updated.registeredUser
+            ? updated.registeredUser.toString()
             : null,
         },
       });
     }
 
     const existingUser = await User.findOne({ email });
-
     if (existingUser) {
       return res.status(409).json({
         message: "An account already exists with this email.",
       });
     }
 
-    const repairer = await RepairerAuthorization.create({
-      name,
-      email,
-      authorizedBy: req.user._id,
+    const event = {
+      action: "repairer_authorized",
+      targetType: "repairer_authorization",
+      targetName: name,
+      changes: [
+        { field: "name", before: null, after: name },
+        { field: "accessStatus", before: null, after: "active" },
+      ],
+    };
+
+    const [repairer] = await withFacilityManagementAudit(req.user, event, async (session) => {
+      const created = await RepairerAuthorization.create(
+        [{ name, email, authorizedBy: req.user._id }],
+        { session },
+      );
+      event.targetId = created[0]._id.toString();
+      return created;
     });
 
     return res.status(201).json({
@@ -330,9 +434,8 @@ router.post("/repairers", async (req, res) => {
     }
 
     console.error("Authorizing repairer failed:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to authorize repairer.",
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to authorize repairer.",
     });
   }
 });
@@ -347,32 +450,52 @@ router.patch("/repairers/:id/revoke", async (req, res) => {
     }
 
     const repairer = await RepairerAuthorization.findById(req.params.id);
-
     if (!repairer) {
       return res.status(404).json({
         message: "Repairer authorization not found.",
       });
     }
 
-    if (repairer.isActive && repairer.registeredUser) {
-      await invalidateUserSessions(repairer.registeredUser);
+    if (!repairer.isActive) {
+      return res.json({ message: "Repairer authorization is already revoked." });
     }
 
-    repairer.isActive = false;
-    await repairer.save();
+    await withFacilityManagementAudit(req.user, {
+      action: "repairer_access_revoked",
+      targetType: "repairer_authorization",
+      targetId: repairer._id.toString(),
+      targetName: repairer.name,
+      changes: [{ field: "accessStatus", before: "active", after: "revoked" }],
+    }, async (session) => {
+      const current = await RepairerAuthorization.findOne({
+        _id: repairer._id,
+        isActive: true,
+      }).session(session);
+
+      if (!current) {
+        const error = new Error("Repairer authorization has already changed. Refresh the list.");
+        error.status = 409;
+        throw error;
+      }
+
+      if (current.registeredUser) {
+        await invalidateUserSessions(current.registeredUser, session);
+      }
+
+      current.isActive = false;
+      await current.save({ session });
+    });
 
     return res.json({
-      message: "Repairer authorization revoked.",
+      message: "Repairer authorization revoked. Existing sessions have been invalidated.",
     });
   } catch (error) {
     console.error("Revoking repairer failed:", error.message);
-
-    return res.status(500).json({
-      message: "Unable to revoke repairer authorization.",
+    return res.status(error.status || 500).json({
+      message: error.status ? error.message : "Unable to revoke repairer authorization.",
     });
   }
 });
-
 
 // ========================================
 // REPAIRER EMAIL CHANGE APPROVALS
