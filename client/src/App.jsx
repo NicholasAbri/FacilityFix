@@ -1,4 +1,8 @@
 import { API_URLS } from "./config/api";
+import {
+  unlockNotificationAudio,
+  playNotificationChime as playInboxNotificationChime,
+} from "./utils/notificationSound";
 import { clearSessionCache, fetchSessionCache } from "./utils/sessionCache";
 import useIdleSession from "./hooks/useIdleSession";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -312,67 +316,29 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
 
   const showInboxReminder = sidebarUnreadCount > 0 && location.pathname !== "/inbox";
   const soundEnabled = user?.preferences?.inbox?.soundEnabled !== false;
-  const audioContextRef = useRef(null);
   const seenNotificationIdsRef = useRef(null);
 
   const isOpen = pinned || hovering || showInboxReminder;
 
 
-  // Browser audio must be unlocked by a real user gesture. Do this independently
-  // of the sound preference so users can enable sounds later in Settings.
+  // Unlock Web Audio after a real interaction, then use the shared chime
+  // implementation for notifications and the Settings sound test.
   useEffect(() => {
-    function unlockNotificationAudio() {
-      const AudioContextConstructor =
-        window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextConstructor) return;
-
-      if (!audioContextRef.current) {
-        try {
-          audioContextRef.current = new AudioContextConstructor();
-        } catch {
-          return;
-        }
-      }
-
-      if (audioContextRef.current.state === "suspended") {
-        audioContextRef.current.resume().catch(() => {});
-      }
+    function unlockAudio() {
+      void unlockNotificationAudio();
     }
 
-    document.addEventListener("pointerdown", unlockNotificationAudio, true);
-    document.addEventListener("keydown", unlockNotificationAudio, true);
+    document.addEventListener("pointerdown", unlockAudio, true);
+    document.addEventListener("keydown", unlockAudio, true);
 
     return () => {
-      document.removeEventListener("pointerdown", unlockNotificationAudio, true);
-      document.removeEventListener("keydown", unlockNotificationAudio, true);
-      if (audioContextRef.current) {
-        audioContextRef.current.close().catch(() => {});
-        audioContextRef.current = null;
-      }
+      document.removeEventListener("pointerdown", unlockAudio, true);
+      document.removeEventListener("keydown", unlockAudio, true);
     };
   }, []);
 
   const playNotificationChime = useCallback(() => {
-    const context = audioContextRef.current;
-    if (!soundEnabled || !context || context.state !== "running") return;
-
-    const now = context.currentTime;
-    [660, 880].forEach((frequency, index) => {
-      const startAt = now + index * 0.11;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency, startAt);
-      gain.gain.setValueAtTime(0.0001, startAt);
-      gain.gain.exponentialRampToValueAtTime(0.12, startAt + 0.018);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.19);
-
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(startAt);
-      oscillator.stop(startAt + 0.2);
-    });
+    if (soundEnabled) void playInboxNotificationChime();
   }, [soundEnabled]);
 
   // Establish a silent baseline on login, then detect only notifications that
