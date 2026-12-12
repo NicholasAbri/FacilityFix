@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_URLS } from "../config/api";
 
-const WARNING_BEFORE_MS = 2 * 60 * 1000;
+const DEFAULT_WARNING_BEFORE_MS = 2 * 60 * 1000;
 const ACTIVITY_THROTTLE_MS = 20 * 1000;
 
 function expiryStorageKey(sessionId) {
@@ -32,8 +32,13 @@ export default function useIdleSession({
   sessionId,
   idleExpiresAt,
   serverClockOffsetMs = 0,
+  warningBeforeMs = DEFAULT_WARNING_BEFORE_MS,
   onExpire,
 }) {
+  const warningThresholdMs =
+    Number.isFinite(warningBeforeMs) && warningBeforeMs > 0
+      ? warningBeforeMs
+      : DEFAULT_WARNING_BEFORE_MS;
   const [warningVisible, setWarningVisible] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [isExtending, setIsExtending] = useState(false);
@@ -98,7 +103,7 @@ export default function useIdleSession({
       }
 
       const nextSeconds = Math.ceil(remaining / 1000);
-      const shouldWarn = remaining <= WARNING_BEFORE_MS;
+      const shouldWarn = remaining <= warningThresholdMs;
 
       setSecondsRemaining(nextSeconds);
       warningVisibleRef.current = shouldWarn;
@@ -304,10 +309,17 @@ export default function useIdleSession({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       activityHandler.current = null;
     };
-  }, [token, sessionId, idleExpiresAt, serverClockOffsetMs, onExpire]);
+  }, [token, sessionId, idleExpiresAt, serverClockOffsetMs, warningThresholdMs, onExpire]);
 
   const staySignedIn = useCallback(() => {
-    return activityHandler.current?.();
+    const handler = activityHandler.current;
+
+    if (typeof handler !== "function") {
+      setExtendError("Session confirmation is not ready. Please try again.");
+      return Promise.resolve(false);
+    }
+
+    return handler();
   }, []);
 
   const hasActiveSession = Boolean(token && sessionId);
