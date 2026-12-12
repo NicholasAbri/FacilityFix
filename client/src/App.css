@@ -7163,48 +7163,109 @@ footer {
   font-size: 0.72rem;
 }
 
-/* Persistent, animated Inbox reminder for unread items after sign-in. */
+/* Subtle Inbox highlight with an external callout pointing back to the menu item. */
 .sidebar-link.inbox-reminder-active {
   position: relative;
-  flex-wrap: wrap;
-  box-shadow: 0 0 0 1px rgb(251 146 60 / 85%);
-  animation: inboxReminderPulse 2s ease-in-out infinite;
+  background: rgb(234 88 12 / 13%);
+  color: #fff7ed;
+  box-shadow: inset 3px 0 0 #fb923c, 0 0 16px rgb(234 88 12 / 10%);
+  animation: inboxLinkGlow 2.8s ease-in-out infinite;
 }
 
-.inbox-reminder-prompt {
+.inbox-reminder-callout {
+  position: fixed;
+  z-index: 120;
   display: flex;
-  flex: 1 0 calc(100% - 34px);
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 2px 34px;
-  color: #fed7aa;
-  font-size: 0.69rem;
-  font-weight: 750;
-  line-height: 1.35;
-  white-space: normal;
+  flex-direction: column;
+  gap: 3px;
+  width: 224px;
+  padding: 12px 14px;
+  border: 1px solid rgb(251 146 60 / 32%);
+  border-radius: 11px;
+  background: #29211d;
+  color: #fff7ed;
+  box-shadow: 0 12px 32px rgb(28 25 23 / 28%);
+  pointer-events: none;
+  transform: translateY(-50%);
+  animation: inboxCalloutEnter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    inboxCalloutFloat 3s ease-in-out 260ms infinite;
 }
 
-.inbox-reminder-arrow {
-  display: inline-block;
-  flex: 0 0 auto;
+.inbox-reminder-callout::before {
+  position: absolute;
+  top: 50%;
+  left: -8px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-right: 8px solid #29211d;
+  border-bottom: 8px solid transparent;
+  content: "";
+  transform: translateY(-50%);
+}
+
+.inbox-reminder-kicker {
   color: #fdba74;
-  font-size: 1rem;
-  animation: inboxReminderArrow 1s ease-in-out infinite alternate;
+  font-size: 0.61rem;
+  font-weight: 850;
+  letter-spacing: 0.11em;
 }
 
-@keyframes inboxReminderPulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgb(251 146 60 / 65%); }
-  50% { box-shadow: 0 0 0 3px rgb(251 146 60 / 20%); }
+.inbox-reminder-callout strong {
+  color: #fff7ed;
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.25;
 }
 
-@keyframes inboxReminderArrow {
-  from { transform: translateX(-2px); }
-  to { transform: translateX(4px); }
+.inbox-reminder-copy {
+  color: #d6c7bc;
+  font-size: 0.71rem;
+  line-height: 1.4;
+}
+
+@keyframes inboxLinkGlow {
+  0%, 100% {
+    box-shadow: inset 3px 0 0 #fb923c, 0 0 0 rgb(234 88 12 / 0%);
+  }
+  50% {
+    box-shadow: inset 3px 0 0 #fdba74, 0 0 13px rgb(234 88 12 / 18%);
+  }
+}
+
+@keyframes inboxCalloutEnter {
+  from { opacity: 0; translate: 8px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes inboxCalloutFloat {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -3px; }
+}
+
+@media (max-width: 700px) {
+  .inbox-reminder-callout {
+    top: auto !important;
+    bottom: 14px;
+    left: 50% !important;
+    width: min(224px, calc(100vw - 28px));
+    transform: translateX(-50%);
+  }
+
+  .inbox-reminder-callout::before {
+    top: -8px;
+    left: 50%;
+    border-top: 0;
+    border-right: 8px solid transparent;
+    border-bottom: 8px solid #29211d;
+    border-left: 8px solid transparent;
+    transform: translateX(-50%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar-link.inbox-reminder-active,
-  .inbox-reminder-arrow {
+  .inbox-reminder-callout {
     animation: none;
   }
 }
