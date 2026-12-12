@@ -7218,3 +7218,33 @@ footer {
     width: 100%;
   }
 }
+
+
+.settings-test-sound-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-top: 4px;
+  padding: 8px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.settings-test-sound-button:hover {
+  border-color: var(--accent, #ea580c);
+  background: var(--surface-hover, var(--surface));
+}
+
+.settings-test-sound-button:focus-visible {
+  outline: 2px solid var(--accent, #ea580c);
+  outline-offset: 2px;
+}
