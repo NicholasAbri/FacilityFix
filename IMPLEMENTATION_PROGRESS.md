@@ -1162,3 +1162,24 @@ No production deployment, production data mutation or `main` branch change was p
 4. Browser-check the registration screens and status messages without creating or consuming registrations using existing accounts. State-changing registration tests require a dedicated disposable test identity and explicit agreement.
 
 No production deployment, production data mutation or `main` branch change was performed.
+
+### Phase 10 — Inactivity warning, activity detection and session extension correction
+
+**Implemented on `facilityfix-development`; local verification is pending.**
+
+- The inactivity warning now shows a live `MM:SS` countdown based on the server-confirmed session expiry instead of a static “two minutes” message.
+- The client now detects pointer movement, pointer interaction, keyboard input, touch movement, scrolling and tab focus/return. Activity requests remain throttled so pointer movement does not flood the API.
+- Login and session-activity responses now include a server timestamp. The client uses the measured server/client clock offset when calculating the warning and expiry, preventing a mismatched computer clock from making the prompt appear early.
+- The “Stay signed in” action visibly enters an extending state, displays API/network errors and retries if an automatic activity request was already in flight and failed. The warning's own pointer/key events no longer race the explicit confirmation.
+- Session extension remains server-authoritative: the existing 30-minute inactivity expiry and two-minute warning threshold are unchanged. A request rejected by the server ends the local session.
+- A session ended in another tab is now reflected in the current tab.
+
+**Verification required after pulling:**
+1. Run `npm --prefix server test`.
+2. Run `node --check server/routes/auth.js`.
+3. Run `npm --prefix client run lint` and `npm --prefix client run build`.
+4. In a signed-in local session, confirm normal pointer movement and keyboard/scroll activity keep the warning away. For a safe timing check, temporarily use a test-only shorter timeout in an isolated local test setup; do not alter production timeout settings or real account data.
+5. When the warning appears, confirm the countdown visibly decreases and **Stay signed in** closes the warning only after the server confirms the extension. Confirm a failed request displays an actionable error.
+
+No production deployment, production data mutation or `main` branch change was performed.
+
