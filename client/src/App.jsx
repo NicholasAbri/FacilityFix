@@ -565,6 +565,10 @@ function App() {
   const [idleExpiresAt, setIdleExpiresAt] = useState(() => (
     sessionStorage.getItem("facilityfix_idle_expires_at") || ""
   ));
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState(() => {
+    const storedOffset = Number(sessionStorage.getItem("facilityfix_server_clock_offset_ms"));
+    return Number.isFinite(storedOffset) ? storedOffset : 0;
+  });
   const [ticketCount, setTicketCount] = useState(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
@@ -594,6 +598,8 @@ function App() {
     sessionStorage.removeItem("facilityfix_user");
     sessionStorage.removeItem("facilityfix_session_id");
     sessionStorage.removeItem("facilityfix_idle_expires_at");
+    sessionStorage.removeItem("facilityfix_server_clock_offset_ms");
+    setServerClockOffsetMs(0);
 
     const signedOutSession = { token: null, user: null };
     sessionRef.current = signedOutSession;
@@ -605,10 +611,17 @@ function App() {
     setLogoutWarning(message || "");
   }, [sessionId]);
 
-  const { warningVisible: idleWarningVisible, staySignedIn } = useIdleSession({
+  const {
+    warningVisible: idleWarningVisible,
+    secondsRemaining: idleSecondsRemaining,
+    isExtending: isSessionExtending,
+    extendError: sessionExtendError,
+    staySignedIn,
+  } = useIdleSession({
     token,
     sessionId,
     idleExpiresAt,
+    serverClockOffsetMs,
     onExpire: expireSessionLocally,
   });
 
@@ -767,6 +780,10 @@ function App() {
 
     const nextSessionId = loginSession?.id || "";
     const nextIdleExpiresAt = loginSession?.idleExpiresAt || "";
+    const loginServerTime = Date.parse(loginSession?.serverTime || "");
+    const nextServerClockOffsetMs = Number.isFinite(loginServerTime)
+      ? loginServerTime - Date.now()
+      : 0;
 
     const nextSession = { token: newToken, user: newUser };
     sessionRef.current = nextSession;
@@ -774,8 +791,13 @@ function App() {
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
     sessionStorage.setItem("facilityfix_session_id", nextSessionId);
     sessionStorage.setItem("facilityfix_idle_expires_at", nextIdleExpiresAt);
+    sessionStorage.setItem(
+      "facilityfix_server_clock_offset_ms",
+      String(nextServerClockOffsetMs),
+    );
     setSessionId(nextSessionId);
     setIdleExpiresAt(nextIdleExpiresAt);
+    setServerClockOffsetMs(nextServerClockOffsetMs);
     setLogoutWarning("");
     setSession(nextSession);
   }
@@ -1184,9 +1206,28 @@ function App() {
           >
             <p className="eyebrow">SESSION SECURITY</p>
             <h2 id="idle-session-title">Are you still using FacilityFix?</h2>
-            <p>Your session will end in two minutes due to inactivity.</p>
-            <button type="button" onClick={staySignedIn}>
-              Stay signed in
+            <p className="idle-session-description">
+              For security, FacilityFix signs you out after 30 minutes without detected activity.
+            </p>
+            <p className="idle-session-timer" role="timer" aria-live="off" aria-atomic="true">
+              Time remaining:{" "}
+              <strong>
+                {Math.floor(idleSecondsRemaining / 60)}:
+                {String(idleSecondsRemaining % 60).padStart(2, "0")}
+              </strong>
+            </p>
+            {sessionExtendError && (
+              <p className="idle-session-error" role="alert">
+                {sessionExtendError}
+              </p>
+            )}
+            <button
+              className="idle-session-continue"
+              type="button"
+              disabled={isSessionExtending}
+              onClick={() => { void staySignedIn(); }}
+            >
+              {isSessionExtending ? "Extending session…" : "Stay signed in"}
             </button>
           </section>
         </div>
