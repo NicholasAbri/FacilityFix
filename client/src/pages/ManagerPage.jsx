@@ -1403,8 +1403,9 @@ function ManagerPage({ token, view = "overview" }) {
         </div>
       )}
 
-      <TicketReasonModal
-        open={Boolean(decisionTicket)}
+      {decisionTicket && (
+        <TicketReasonModal
+        open={true}
         ticketNumber={decisionTicket?.ticketNumber || ""}
         title="Reject this ticket?"
         description="Use this when the submitted report is invalid, duplicated or outside the facility's responsibility. The Reporter will be notified and the reason will remain in the ticket records."
@@ -1412,7 +1413,8 @@ function ManagerPage({ token, view = "overview" }) {
         isLoading={Boolean(updatingId)}
         onConfirm={handleRejectTicket}
         onCancel={() => setDecisionTicket(null)}
-      />
+        />
+      )}
 
       <ConfirmationModal
         open={Boolean(accessConfirmation)}
