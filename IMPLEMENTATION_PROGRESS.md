@@ -1120,3 +1120,25 @@ No production deployment, production data mutation or `main` branch change was p
 4. Browser-check that profile name/username changes still display correctly and that the Profile and Manager authorization lists stay consistent. Do not change existing user records just to create test evidence.
 
 No production deployment, production data mutation or `main` branch change was performed.
+
+
+### Phase 10 — Repairer email-change decision audit and transaction hardening
+
+**Implemented on `facilityfix-development`; local verification is pending.**
+
+- Manager approval and rejection of a Repairer email-change request now re-read the pending request and linked Repairer inside a MongoDB transaction.
+- The request stage/status update and Manager audit event commit atomically. Concurrent review attempts cannot both process the same pending request.
+- The target email reservation checks are performed sequentially within the same transaction session before the request advances to verification.
+- Verification email delivery occurs after the transaction. If delivery fails, the request is restored to the Manager approval queue in a second transaction and a separate audit event records the delivery failure. The Repairer's current active email is not changed by Manager approval; it remains active until successful verification.
+- Notification failures are logged after the committed decision and do not return a false failure response.
+- Audit entries record the Manager, Repairer name, request ID, approval/rejection or delivery-failure state transition. They do not store either email address, token, token hash or credential.
+- Added model validation tests for approval, rejection and verification-delivery failure audit events; added labels to the Facility Information audit history.
+
+**Verification required after pulling:**
+1. Run `npm --prefix server test`.
+2. Run `node --check server/routes/manager.js` and `node --check server/models/FacilityAuditEvent.js`.
+3. Run `npm --prefix client run build`.
+4. Confirm Manager → Facility Information renders the new email-change audit labels.
+5. Do not approve/reject an existing Repairer's request merely to test this checkpoint; use only a dedicated disposable test request after explicit agreement.
+
+No production deployment, production data mutation or `main` branch change was performed.
