@@ -38,6 +38,7 @@ function auditValue(value) {
         ? `${value.count} item(s): ${names}${value.truncated ? ", and more" : ""}`
         : `${value.count} item(s)`;
     }
+    if (value.name) return `${value.name}${value.status ? " (" + value.status + ")" : ""}`;
     if (value.status) return value.status;
     return JSON.stringify(value);
   }
