@@ -1060,3 +1060,24 @@ No production deployment, production data mutation, or `main` branch change was 
 - Exercise representative facility changes in the local Atlas database and confirm each has exactly one audit entry; confirm rejected/no-op changes do not create entries.
 - Verify Reporter and Repairer requests to GET /api/facility/audit are denied.
 - This is a partial Phase 10 checkpoint, not sign-off for the full security review. No production deployment, production data mutation or main branch change was performed.
+
+### Phase 10 — Manager access administration audit extension
+
+**Implemented on `facilityfix-development`; local automated verification and browser checks are pending.**
+
+- Extended the existing Manager-only Facility audit history to record Reporter and Repairer authorization creation, name updates, reactivation and revocation.
+- Added audit entries for Reporter access-request approval and rejection.
+- Manager account-access changes and their audit records are committed together in a MongoDB transaction. A failed audit write therefore prevents the related access change from being committed.
+- Revocation and reactivation keep the existing token-version invalidation behaviour; token invalidation is included in the same transaction as the authorization change.
+- Audit entries record the Manager, target name, action, access/request status and relevant name changes. Email addresses, passwords, password hashes, session tokens and verification tokens are not copied into the audit history.
+- The Facility Information audit section now identifies both facility-configuration and account-access activity.
+
+**Verification required after pulling:**
+1. Run `npm --prefix server test`.
+2. Run syntax checks for `server/models/FacilityAuditEvent.js`, `server/services/facilityAudit.js`, `server/routes/manager.js` and `server/routes/accessRequests.js`.
+3. Run `npm --prefix client run build`.
+4. In the local environment, authorize, rename, revoke and reactivate a test Reporter and Repairer; approve and reject test Reporter access requests; confirm each successful change creates exactly one matching audit record.
+5. Confirm Reporter and Repairer cannot retrieve the Manager-only audit history.
+6. Do not run mutating checks against production or switch the local database away from the established `test` database without explicit agreement.
+
+No production deployment, production data mutation or `main` branch change was performed.
