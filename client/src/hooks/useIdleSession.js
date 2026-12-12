@@ -42,10 +42,6 @@ export default function useIdleSession({
 
   useEffect(() => {
     if (!token) {
-      setWarningVisible(false);
-      setSecondsRemaining(0);
-      setIsExtending(false);
-      setExtendError("");
       activityHandler.current = null;
       return undefined;
     }
@@ -125,10 +121,16 @@ export default function useIdleSession({
         });
       } catch (error) {
         if (error.name === "AbortError") {
-          throw new Error("The server took too long to respond. Check your connection and try again.");
+          throw new Error(
+            "The server took too long to respond. Check your connection and try again.",
+            { cause: error },
+          );
         }
 
-        throw new Error("FacilityFix could not reach the server. Check your connection and try again.");
+        throw new Error(
+          "FacilityFix could not reach the server. Check your connection and try again.",
+          { cause: error },
+        );
       } finally {
         window.clearTimeout(requestTimeout);
       }
@@ -308,11 +310,13 @@ export default function useIdleSession({
     return activityHandler.current?.();
   }, []);
 
+  const hasActiveSession = Boolean(token && sessionId);
+
   return {
-    warningVisible,
-    secondsRemaining,
-    isExtending,
-    extendError,
+    warningVisible: hasActiveSession && warningVisible,
+    secondsRemaining: hasActiveSession ? secondsRemaining : 0,
+    isExtending: hasActiveSession && isExtending,
+    extendError: hasActiveSession ? extendError : "",
     staySignedIn,
   };
 }
