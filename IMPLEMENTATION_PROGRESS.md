@@ -1102,3 +1102,21 @@ No production deployment, production data mutation or `main` branch change was p
 5. Do not approve/reject existing users' pending requests just to test this change. A data-changing workflow check requires a dedicated disposable test account and explicit agreement.
 
 No production deployment, production data mutation or `main` branch change was performed.
+
+
+### Phase 10 — Profile identity consistency and transaction operation ordering
+
+**Implemented on `facilityfix-development`; local verification is pending.**
+
+- Profile name and username changes now re-read the signed-in account within a MongoDB transaction and save the identity changes together.
+- When a Reporter or Repairer changes their name, the corresponding authorization record is updated in that same transaction. A failure cannot leave the account name and Manager authorization list out of sync.
+- Username uniqueness is checked inside the transaction; the existing unique-index conflict response remains in place for concurrent updates.
+- Replaced parallel database operations sharing one transaction session with sequential reads in the email-verification flow and Reporter access-request approval flow. Non-transactional parallel reads remain unchanged.
+
+**Verification required after pulling:**
+1. Run `npm --prefix server test`.
+2. Run syntax checks for `server/routes/profile.js`, `server/routes/accessRequests.js` and `server/routes/manager.js`.
+3. Run `npm --prefix client run build`.
+4. Browser-check that profile name/username changes still display correctly and that the Profile and Manager authorization lists stay consistent. Do not change existing user records just to create test evidence.
+
+No production deployment, production data mutation or `main` branch change was performed.
