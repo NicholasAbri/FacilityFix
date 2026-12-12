@@ -6898,3 +6898,106 @@ footer {
     border-radius: 16px 16px 12px 12px;
   }
 }
+
+
+/* Manager-only facility configuration audit history */
+.facility-audit-panel {
+  border-color: var(--border);
+}
+
+.facility-audit-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facility-audit-item {
+  min-width: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.facility-audit-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.facility-audit-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.facility-audit-heading strong {
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.facility-audit-heading span,
+.facility-audit-heading small {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.facility-audit-heading small {
+  text-align: right;
+}
+
+.facility-audit-details {
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.facility-audit-details summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.facility-audit-details ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.facility-audit-details li {
+  overflow-wrap: anywhere;
+}
+
+.facility-audit-details li span {
+  color: var(--text-primary);
+  font-weight: 650;
+  text-transform: capitalize;
+}
+
+.facility-audit-details li small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.facility-audit-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+@media (max-width: 640px) {
+  .facility-audit-heading {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .facility-audit-heading small {
+    text-align: left;
+  }
+}
