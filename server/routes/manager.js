@@ -795,29 +795,31 @@ router.patch("/profile-photo-requests/:id", async (req, res) => {
       });
     }
 
+    const auditEvent = {
+      action: decision === "approve"
+        ? "profile_photo_approved"
+        : "profile_photo_rejected",
+      targetType: "profile_photo_request",
+      targetId: req.params.id,
+      changes: [
+        {
+          field: "requestStatus",
+          before: "pending",
+          after: decision === "approve" ? "approved" : "rejected",
+        },
+        ...(decision === "approve"
+          ? [{
+              field: "activeProfilePhoto",
+              before: "previous approved photo or default avatar",
+              after: "requested photo",
+            }]
+          : []),
+      ],
+    };
+
     const review = await withFacilityManagementAudit(
       req.user,
-      {
-        action: decision === "approve"
-          ? "profile_photo_approved"
-          : "profile_photo_rejected",
-        targetType: "profile_photo_request",
-        targetId: req.params.id,
-        changes: [
-          {
-            field: "requestStatus",
-            before: "pending",
-            after: decision === "approve" ? "approved" : "rejected",
-          },
-          ...(decision === "approve"
-            ? [{
-                field: "activeProfilePhoto",
-                before: "previous approved photo or default avatar",
-                after: "requested photo",
-              }]
-            : []),
-        ],
-      },
+      auditEvent,
       async (session) => {
         const photoRequest = await ProfilePhotoRequest.findOne({
           _id: req.params.id,
@@ -838,6 +840,7 @@ router.patch("/profile-photo-requests/:id", async (req, res) => {
           throw error;
         }
 
+        auditEvent.targetName = account.name;
         const previousPublicId = account.profilePhotoPublicId || "";
         const requestedPublicId = photoRequest.photoPublicId;
 
