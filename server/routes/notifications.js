@@ -63,7 +63,7 @@ router.get("/", async (req, res) => {
       query.createdAt = { $lt: before };
     }
 
-    const [items, unreadCount] = await Promise.all([
+    const [items, unreadCount, unreadNonMessageCount] = await Promise.all([
       Notification.find(query)
         .sort({ createdAt: -1, _id: -1 })
         .limit(limit + 1)
@@ -71,6 +71,11 @@ router.get("/", async (req, res) => {
       Notification.countDocuments({
         recipient: req.user._id,
         readAt: null,
+      }),
+      Notification.countDocuments({
+        recipient: req.user._id,
+        readAt: null,
+        category: { $ne: "message" },
       }),
     ]);
 
@@ -80,6 +85,7 @@ router.get("/", async (req, res) => {
     return res.json({
       notifications: notifications.map(publicNotification),
       unreadCount,
+      unreadNonMessageCount,
       hasMore,
       nextCursor:
         hasMore && notifications.length
