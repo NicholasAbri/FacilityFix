@@ -1183,3 +1183,22 @@ No production deployment, production data mutation or `main` branch change was p
 
 No production deployment, production data mutation or `main` branch change was performed.
 
+### Follow-up — React Hooks lint corrections
+
+**Implemented on `facilityfix-development`; local lint/build verification is pending.**
+
+- Removed the idle-session hook's synchronous state resets from its no-token effect path. Its returned UI state is now derived from whether a session is active.
+- Preserved caught network errors as `Error.cause` when converting them into user-facing session-extension messages.
+- Moved initial data-load kickoffs into scheduled asynchronous callbacks across the affected screens so effects do not synchronously trigger cascading state updates.
+- Derived the Inbox's active view directly from the router URL and saved preference rather than mirroring route state in an effect.
+- Moved the Messages panel's selected-thread ref synchronization into an effect after render.
+- Removed an unused profile preview variable.
+- Kept the React Hooks lint rules enabled; no blanket rule suppression or configuration weakening was introduced.
+
+**Verification required after pulling:**
+1. Run `npm run lint` from the `client` directory.
+2. Run `npm --prefix server test`.
+3. Run `npm --prefix client run build`.
+
+No production deployment, production data mutation or `main` branch change was performed.
+
