@@ -65,6 +65,51 @@ const ticketEventSchema = new mongoose.Schema(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 
+// Ticket history is append-only. Permit event creation, but reject attempts
+// to rewrite or remove an event through normal Mongoose document/query APIs.
+const IMMUTABLE_TICKET_EVENT_ERROR =
+  "Ticket history events are append-only and cannot be modified or deleted.";
+
+ticketEventSchema.pre("save", function preventTicketEventOverwrite() {
+  if (!this.isNew) {
+    throw new Error(IMMUTABLE_TICKET_EVENT_ERROR);
+  }
+});
+
+for (const operation of [
+  "updateOne",
+  "updateMany",
+  "findOneAndUpdate",
+  "replaceOne",
+  "findOneAndReplace",
+  "deleteMany",
+  "findOneAndDelete",
+]) {
+  ticketEventSchema.pre(operation, function preventTicketEventQueryMutation() {
+    throw new Error(IMMUTABLE_TICKET_EVENT_ERROR);
+  });
+}
+
+ticketEventSchema.pre("bulkWrite", function preventTicketEventBulkWrite() {
+  throw new Error(IMMUTABLE_TICKET_EVENT_ERROR);
+});
+
+ticketEventSchema.pre(
+  "deleteOne",
+  { query: true, document: false },
+  function preventTicketEventQueryDelete() {
+    throw new Error(IMMUTABLE_TICKET_EVENT_ERROR);
+  },
+);
+
+ticketEventSchema.pre(
+  "deleteOne",
+  { document: true, query: false },
+  function preventTicketEventDocumentDelete() {
+    throw new Error(IMMUTABLE_TICKET_EVENT_ERROR);
+  },
+);
+
 // An event key makes retries idempotent without preventing legitimate later
 // transitions back to a previously used value.
 ticketEventSchema.index({ eventKey: 1 }, { unique: true });
