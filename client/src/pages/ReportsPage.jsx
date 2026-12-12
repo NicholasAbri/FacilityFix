@@ -130,8 +130,11 @@ function ReportsPage({ token, user }) {
       setRepairers(Array.isArray(repairerData) ? repairerData : []);
     }
 
-    loadSupportingFilters();
-    loadReport(initialFilters);
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      loadSupportingFilters();
+      loadReport(initialFilters);
+    });
 
     return () => { active = false; };
     // The first report is loaded when this page opens for the current session.
