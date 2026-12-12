@@ -1202,3 +1202,22 @@ No production deployment, production data mutation or `main` branch change was p
 
 No production deployment, production data mutation or `main` branch change was performed.
 
+
+### Phase 10 — final security and data-integrity hardening
+
+**Implemented on `facilityfix-development`; local verification is pending.**
+
+- Hardened the shared API rate-limit key: only a cryptographically verified JWT with a valid device-session claim receives an independent per-session bucket. Invalid, expired and legacy bearer tokens fall back to the caller's IP bucket, closing the previous bypass where arbitrary token strings could create unlimited buckets.
+- Made `FacilityAuditEvent` and `TicketEvent` append-only through their Mongoose models. Existing records reject document saves, query update/replace/delete operations and bulk writes. New events can still be created by the existing transaction/event services. This is application-layer protection; privileged direct database access remains outside the model boundary.
+- Changed normal logout to revoke only the current browser/device session record. It no longer increments the account-wide token version or terminates other devices. Account-wide token-version invalidation remains available for access revocation and other security events.
+- Session revocation now records `revokedAt` and moves that session's `idleExpiresAt` to the revocation time so MongoDB's TTL cleanup can remove the record promptly.
+- Re-reviewed API route guards and data scoping for ticket ownership, current Repairer assignment, messaging participants, report scope, Manager administration, profile access and notification ownership. Rechecked the existing upload constraints: one image per request, 5 MB maximum, JPG/PNG/WebP MIME and signature validation, and authenticated role-gated upload routes.
+- Added automated tests for rate-limit key selection, append-only facility/ticket events and per-device revocation.
+
+**Verification required after pulling:**
+1. Run `npm --prefix server test`.
+2. Run `node --check server/middleware/security.js`, `node --check server/models/FacilityAuditEvent.js`, `node --check server/models/TicketEvent.js`, `node --check server/models/Session.js` and `node --check server/routes/auth.js`.
+3. Run `npm --prefix client run lint` and `npm --prefix client run build`.
+4. Confirm the tests pass before marking Phase 10 complete. Do not test revocation or access decisions by changing real users' authorization records, pending requests, profile photos or ticket data.
+
+No production deployment, production data mutation or `main` branch change was performed.
