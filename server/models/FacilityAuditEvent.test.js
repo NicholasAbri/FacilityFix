@@ -131,3 +131,27 @@ test("limits one audit event to 120 change entries", () => {
   }));
   assert.ok(event.validateSync().errors.changes);
 });
+
+test("prevents existing audit events from being updated or deleted", async () => {
+  const immutableMessage = /append-only and cannot be modified or deleted/;
+  const event = new FacilityAuditEvent(validEvent());
+  event.isNew = false;
+
+  await assert.rejects(event.save(), immutableMessage);
+  await assert.rejects(event.deleteOne(), immutableMessage);
+
+  const queryMutations = [
+    () => FacilityAuditEvent.updateOne({}, { $set: { targetName: "changed" } }),
+    () => FacilityAuditEvent.updateMany({}, { $set: { targetName: "changed" } }),
+    () => FacilityAuditEvent.findOneAndUpdate({}, { $set: { targetName: "changed" } }),
+    () => FacilityAuditEvent.replaceOne({}, validEvent()),
+    () => FacilityAuditEvent.findOneAndReplace({}, validEvent()),
+    () => FacilityAuditEvent.deleteOne({}),
+    () => FacilityAuditEvent.deleteMany({}),
+    () => FacilityAuditEvent.findOneAndDelete({}),
+  ];
+
+  for (const buildMutation of queryMutations) {
+    await assert.rejects(buildMutation().exec(), immutableMessage);
+  }
+});
