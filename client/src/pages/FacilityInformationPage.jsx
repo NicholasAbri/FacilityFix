@@ -198,8 +198,10 @@ function FacilityInformationPage({ token, user }) {
   }, [isManager, request]);
 
   useEffect(() => {
-    loadFacility();
-    if (isManager) loadAudit();
+    void Promise.resolve().then(() => {
+      loadFacility();
+      if (isManager) loadAudit();
+    });
   }, [isManager, loadAudit, loadFacility]);
 
   function showNotice(message) {
