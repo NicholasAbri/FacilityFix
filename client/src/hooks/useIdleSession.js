@@ -166,73 +166,76 @@ export default function useIdleSession({
     async function recordActivity(force = false) {
       if (expired) return false;
 
-      if (document.hidden) {
-        if (force) {
-          setExtendError("Return to this FacilityFix tab before extending your session.");
-        }
-        return false;
-      }
-
-      // A manual confirmation waits for any automatic activity request already
-      // in flight. It retries when that request failed instead of silently doing nothing.
-      if (pendingRequest) {
-        if (!force) return false;
-
-        const previousRequest = pendingRequest;
-        let previousSucceeded = false;
-
-        try {
-          previousSucceeded = await previousRequest;
-        } catch {
-          previousSucceeded = false;
-        }
-
-        if (previousSucceeded || expired) return previousSucceeded;
-        if (pendingRequest === previousRequest) pendingRequest = null;
-      }
-
-      const now = serverNow();
-      const remaining = currentExpiry - now;
-
-      if (remaining <= 0) {
-        expire("You were signed out after 30 minutes of inactivity. Please sign in again.");
-        return false;
-      }
-
-      if (
-        !force &&
-        now - lastActivitySentAt < ACTIVITY_THROTTLE_MS &&
-        remaining > NEAR_EXPIRY_FORCE_WINDOW_MS
-      ) {
-        return false;
-      }
-
-      lastActivitySentAt = now;
       if (force) {
         setIsExtending(true);
         setExtendError("");
       }
 
-      const request = sendActivityRequest();
-      pendingRequest = request;
-
       try {
-        const succeeded = await request;
-
-        if (!succeeded && force && !expired) {
-          setExtendError("Your session could not be extended. Please sign in again.");
+        if (document.hidden) {
+          if (force) {
+            setExtendError("Return to this FacilityFix tab before extending your session.");
+          }
+          return false;
         }
 
-        return succeeded;
+        // A manual confirmation waits for any automatic activity request already
+        // in flight. It retries when that request failed instead of silently doing nothing.
+        if (pendingRequest) {
+          if (!force) return false;
+
+          const previousRequest = pendingRequest;
+          let previousSucceeded = false;
+
+          try {
+            previousSucceeded = await previousRequest;
+          } catch {
+            previousSucceeded = false;
+          }
+
+          if (previousSucceeded || expired) return previousSucceeded;
+          if (pendingRequest === previousRequest) pendingRequest = null;
+        }
+
+        const now = serverNow();
+        const remaining = currentExpiry - now;
+
+        if (remaining <= 0) {
+          expire("You were signed out after 30 minutes of inactivity. Please sign in again.");
+          return false;
+        }
+
+        if (
+          !force &&
+          now - lastActivitySentAt < ACTIVITY_THROTTLE_MS &&
+          remaining > NEAR_EXPIRY_FORCE_WINDOW_MS
+        ) {
+          return false;
+        }
+
+        lastActivitySentAt = now;
+        const request = sendActivityRequest();
+        pendingRequest = request;
+
+        try {
+          const succeeded = await request;
+
+          if (!succeeded && force && !expired) {
+            setExtendError("Your session could not be extended. Please sign in again.");
+          }
+
+          return succeeded;
+        } finally {
+          if (pendingRequest === request) pendingRequest = null;
+          syncDeadline();
+        }
       } catch (error) {
         if (force && !expired) {
           setExtendError(error.message || "Unable to extend your session. Please try again.");
         }
         return false;
       } finally {
-        if (pendingRequest === request) pendingRequest = null;
         if (force) setIsExtending(false);
-        syncDeadline();
       }
     }
 
