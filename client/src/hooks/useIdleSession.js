@@ -113,15 +113,25 @@ export default function useIdleSession({
     async function sendActivityRequest() {
       let response;
 
+      const controller = new AbortController();
+      const requestTimeout = window.setTimeout(() => controller.abort(), 10000);
+
       try {
         response = await fetch(`${API_URLS.auth}/session/activity`, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${token}`,
           },
+          signal: controller.signal,
         });
-      } catch {
+      } catch (error) {
+        if (error.name === "AbortError") {
+          throw new Error("The server took too long to respond. Check your connection and try again.");
+        }
+
         throw new Error("FacilityFix could not reach the server. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(requestTimeout);
       }
 
       if (response.status === 401) {
