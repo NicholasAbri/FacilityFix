@@ -8,6 +8,42 @@ function active(items = []) {
   return items.filter((item) => item.status === "active");
 }
 
+const AUDIT_ACTION_LABELS = {
+  facility_created: "Facility registered",
+  facility_updated: "Facility details updated",
+  floor_added: "Floor added",
+  floors_reordered: "Floor order changed",
+  floor_renamed: "Floor renamed",
+  floor_archived: "Floor archived",
+  space_type_added: "Custom space type added",
+  space_type_renamed: "Space type renamed",
+  space_type_archived: "Space type archived",
+  spaces_added: "Spaces added",
+  space_updated: "Space updated or moved",
+  space_archived: "Space archived",
+  setup_completed: "Facility setup completed",
+};
+
+function auditValue(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) {
+    return value.map((item) => (
+      item && typeof item === "object" ? (item.name || item.id || "Item") : String(item)
+    )).join(", ");
+  }
+  if (typeof value === "object") {
+    if (typeof value.count === "number") {
+      const names = Array.isArray(value.names) ? value.names.join(", ") : "";
+      return names
+        ? `${value.count} item(s): ${names}${value.truncated ? ", and more" : ""}`
+        : `${value.count} item(s)`;
+    }
+    if (value.status) return value.status;
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
 function FacilityInformationPage({ token, user }) {
   const isManager = user?.role === "manager";
   const [facility, setFacility] = useState(null);
@@ -16,6 +52,11 @@ function FacilityInformationPage({ token, user }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmAction, setConfirmAction] = useState(null);
+  const [auditEvents, setAuditEvents] = useState([]);
+  const [auditCursor, setAuditCursor] = useState(null);
+  const [auditHasMore, setAuditHasMore] = useState(false);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState("");
 
   const [details, setDetails] = useState({
     name: "",
@@ -77,6 +118,29 @@ function FacilityInformationPage({ token, user }) {
     return data;
   }, [token]);
 
+  const loadAudit = useCallback(async ({ cursor = null, append = false } = {}) => {
+    if (!isManager) return;
+
+    setAuditLoading(true);
+    setAuditError("");
+
+    try {
+      const params = new URLSearchParams({ limit: "15" });
+      if (cursor) params.set("cursor", cursor);
+      const result = await request("/audit?" + params.toString());
+
+      setAuditEvents((current) => append
+        ? [...current, ...(result.events || [])]
+        : (result.events || []));
+      setAuditCursor(result.nextCursor || null);
+      setAuditHasMore(Boolean(result.hasMore));
+    } catch (err) {
+      setAuditError(err.message || "Unable to load facility audit history.");
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [isManager, request]);
+
   const loadFacility = useCallback(async (showLoader = true) => {
     if (showLoader) setLoading(true);
     setError("");
@@ -119,7 +183,8 @@ function FacilityInformationPage({ token, user }) {
 
   useEffect(() => {
     loadFacility();
-  }, [loadFacility]);
+    if (isManager) loadAudit();
+  }, [isManager, loadAudit, loadFacility]);
 
   function showNotice(message) {
     setNotice(message);
@@ -134,6 +199,7 @@ function FacilityInformationPage({ token, user }) {
     try {
       const result = await action();
       await loadFacility(false);
+      if (isManager) await loadAudit();
       showNotice(result?.message || successMessage);
       return true;
     } catch (err) {
@@ -567,6 +633,77 @@ function FacilityInformationPage({ token, user }) {
         </div>
         {isManager && archivedSpaceTypeCount > 0 && <p className="facility-setup-note">Archived categories remain visible to preserve historical references.</p>}
       </section>
+
+      {isManager && (
+        <section className="facility-info-panel facility-audit-panel">
+          <div className="facility-info-panel-heading">
+            <div>
+              <p className="eyebrow">MANAGEMENT RECORD</p>
+              <h3>Facility audit history</h3>
+              <p className="section-description">
+                Important building and location-catalogue changes, with the Manager account and time recorded.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="refresh-button"
+              onClick={() => loadAudit()}
+              disabled={auditLoading}
+            >
+              {auditLoading ? "Refreshing..." : "Refresh history"}
+            </button>
+          </div>
+
+          {auditError && <p className="error-message" role="alert">{auditError}</p>}
+          {!auditEvents.length && !auditLoading && !auditError && (
+            <p className="empty-state">No facility changes have been recorded yet.</p>
+          )}
+
+          {auditEvents.length > 0 && (
+            <ol className="facility-audit-list">
+              {auditEvents.map((event) => (
+                <li className="facility-audit-item" key={event.id}>
+                  <div className="facility-audit-heading">
+                    <div>
+                      <strong>{AUDIT_ACTION_LABELS[event.action] || "Facility change"}</strong>
+                      {event.targetName && <span>{event.targetName}</span>}
+                    </div>
+                    <small>
+                      {event.actorName} · {new Date(event.createdAt).toLocaleString()}
+                    </small>
+                  </div>
+                  {event.changes?.length > 0 && (
+                    <details className="facility-audit-details">
+                      <summary>View recorded changes</summary>
+                      <ul>
+                        {event.changes.map((change, index) => (
+                          <li key={change.field + index}>
+                            <span>{change.field.replace(/([A-Z])/g, " $1")}</span>
+                            <small>{auditValue(change.before)} → {auditValue(change.after)}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {auditHasMore && (
+            <div className="facility-audit-more">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => loadAudit({ cursor: auditCursor, append: true })}
+                disabled={auditLoading}
+              >
+                {auditLoading ? "Loading..." : "Load older activity"}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="facility-info-panel">
         <div className="facility-info-panel-heading">
