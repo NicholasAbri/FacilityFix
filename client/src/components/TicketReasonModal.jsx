@@ -15,10 +15,6 @@ function TicketReasonModal({
   const [reason, setReason] = useState("");
 
   useEffect(() => {
-    if (open) setReason("");
-  }, [open, ticketNumber]);
-
-  useEffect(() => {
     if (!open) return undefined;
 
     function handleKeyDown(event) {
