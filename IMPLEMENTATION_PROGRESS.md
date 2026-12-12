@@ -2,7 +2,7 @@
 
 ## Current position
 
-**Current active roadmap phase: Phase 5 — Inbox and ticket messaging.** Phase 2 setup was completed in the isolated `facilityfix_local_development` database. Phase 3 location integration was confirmed locally by the user. Phase 4 profile previews, role-based API access and email privacy rules are implemented; the user reported 50 server tests passing, a successful 49-module frontend build and successful backend syntax checks. Manual confirmation of the profile modal remains outstanding. Phase 5 messaging, separate internal discussions, reassignment access rules, unread handling and Inbox preferences are now implemented on `facilityfix-development`; fresh local tests, build and browser verification are pending.
+**Current active roadmap phase: Phase 10 — final security/data-integrity verification and the approved ticket-decision/Inbox feature slice.** Phase 2 setup was completed in the isolated `facilityfix_local_development` database. Phase 3 location integration was confirmed locally by the user. Phase 4 profile previews, role-based API access and email privacy rules are implemented; the user reported 50 server tests passing, a successful 49-module frontend build and successful backend syntax checks. Manual confirmation of the profile modal remains outstanding. Phase 5 messaging, separate internal discussions, reassignment access rules, unread handling and Inbox preferences are now implemented on `facilityfix-development`; fresh local tests, build and browser verification are pending.
 
 
 **Phase 1 — demonstration-safe improvements: complete and locally confirmed.**  
@@ -1221,3 +1221,32 @@ No production deployment, production data mutation or `main` branch change was p
 4. Confirm the tests pass before marking Phase 10 complete. Do not test revocation or access decisions by changing real users' authorization records, pending requests, profile photos or ticket data.
 
 No production deployment, production data mutation or `main` branch change was performed.
+
+### Approved feature slice — ticket decisions, Inbox reminder and notification sounds (12 December 2026)
+
+**Implementation committed to facilityfix-development; fresh local automated and browser verification is pending. No production deployment or main branch change was made.**
+
+**Ticket workflow**
+- Extended the ticket schema with separate Rejected and Cancelled outcomes, closure reason/date/actor metadata and a permanent hasBeenAssigned marker.
+- Added backend-enforced Reporter cancellation, Manager rejection, Manager assignment cancellation and exceptional In-Progress stop-work actions. Each action requires a non-empty reason (maximum 1,000 characters) and checks the role, ticket owner and allowed workflow stage server-side.
+- Added append-only history event types for Reporter cancellation, Manager rejection, assignment cancellation and stopped work.
+- Reporter cancellation and Manager rejection are restricted to Submitted tickets that have never been assigned. A Manager-cancelled pre-work assignment returns to the unassigned Submitted queue, but does not restore Reporter edit/cancel permissions and cannot later be rejected.
+- Manager stop-work changes an assigned In-Progress ticket to Cancelled. Reporter and Repairer are notified. Manager assignment cancellation notifies both the Reporter and former Repairer; old message/assignment alerts for the former assignee are cleared.
+- Reporter/Manager ticket lists include Rejected and Cancelled filters and show closure reason/date. Repairer work history includes Manager-stopped jobs. Reports accept the new statuses, exclude Rejected/Cancelled from active unresolved counts and include cancelled assignments in historical Repairer workload reporting.
+- Decision notifications use a required category so optional ticket-update preferences cannot suppress them. Users may still turn off the sound.
+
+**Inbox and sound**
+- Added an animated Inbox menu reminder for unread notification records and unread chat conversations across all three roles, with a combined badge that avoids counting chat-message notification records twice.
+- Added an account-level sound preference in Settings, enabled by default.
+- Added current-session notification detection with a 10-second polling interval, silent login baseline for old unread items, one subtle in-app chime for new unread events, and suppression when the user is already viewing the exact incoming conversation.
+- Browser audio is unlocked on a real user gesture. The feature does not claim closed-app or operating-system push alerts.
+
+**Verification required after pulling**
+1. Run npm --prefix server test.
+2. Run npm --prefix client run lint and npm --prefix client run build.
+3. Run node --check on the changed backend files.
+4. In a local development session, verify each permitted and forbidden ticket action using disposable/test records only. Verify reasons, immutable history, Inbox notices for both parties, and that assignment cancellation does not restore Reporter rights.
+5. Verify unread-message reminders for each role, silent old unread items on login, sound on a new event from another page, no sound in the exact open conversation, and sound OFF in Settings.
+6. Keep tests isolated. Do not mutate existing real Reporter/Repairer authorisations, live ticket records or production data merely to test these new flows.
+
+Do not mark the feature slice or Phase 10 locally verified until the new server tests, lint, build, syntax checks and the described browser checks have actually passed.
