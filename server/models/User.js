@@ -107,6 +107,10 @@ const userSchema = new mongoose.Schema(
           type: Boolean,
           default: true,
         },
+        soundEnabled: {
+          type: Boolean,
+          default: true,
+        },
       },
     },
   },
