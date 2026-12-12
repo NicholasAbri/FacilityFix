@@ -2,6 +2,7 @@ import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import ConfirmationModal from "../components/ConfirmationModal";
+import TicketReasonModal from "../components/TicketReasonModal";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -65,6 +66,7 @@ function ManagerPage({ token, view = "overview" }) {
 
   // Stores successful assignment details for the confirmation popup.
   const [assignmentConfirmation, setAssignmentConfirmation] = useState(null);
+  const [decisionTicket, setDecisionTicket] = useState(null);
 
   useEffect(() => {
     return () => {
@@ -387,6 +389,36 @@ function ManagerPage({ token, view = "overview" }) {
       return false;
     } finally {
       setSaving(false);
+    }
+  }
+
+
+  async function handleRejectTicket(reason) {
+    if (!decisionTicket) return;
+
+    setUpdatingId(decisionTicket._id);
+    try {
+      const response = await fetch(`${API}/tickets/${decisionTicket._id}/reject`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to reject this ticket.");
+      }
+
+      setDecisionTicket(null);
+      invalidateSessionCache(token, "tickets:manager");
+      await loadData({ showLoading: false, force: true });
+      showToast("success", data.message || "Ticket rejected.");
+    } catch (decisionError) {
+      showToast("error", decisionError.message || "Unable to reject this ticket.");
+    } finally {
+      setUpdatingId(null);
     }
   }
 
@@ -781,6 +813,19 @@ function ManagerPage({ token, view = "overview" }) {
                 <p className="assignment-unavailable">
                   No active registered repairers are available.
                 </p>
+              )}
+
+              {!ticket.hasBeenAssigned && (
+                <div className="ticket-decision-actions">
+                  <button
+                    type="button"
+                    className="ticket-decision-danger"
+                    onClick={() => setDecisionTicket(ticket)}
+                    disabled={Boolean(updatingId)}
+                  >
+                    Reject Ticket
+                  </button>
+                </div>
               )}
             </article>
           ))}
@@ -1357,6 +1402,17 @@ function ManagerPage({ token, view = "overview" }) {
           </div>
         </div>
       )}
+
+      <TicketReasonModal
+        open={Boolean(decisionTicket)}
+        ticketNumber={decisionTicket?.ticketNumber || ""}
+        title="Reject this ticket?"
+        description="Use this when the submitted report is invalid, duplicated or outside the facility's responsibility. The Reporter will be notified and the reason will remain in the ticket records."
+        confirmLabel="Reject Ticket"
+        isLoading={Boolean(updatingId)}
+        onConfirm={handleRejectTicket}
+        onCancel={() => setDecisionTicket(null)}
+      />
 
       <ConfirmationModal
         open={Boolean(accessConfirmation)}
