@@ -198,8 +198,10 @@ This roadmap supersedes the earlier phase groupings in this document. It preserv
 - Keep all important in-app notifications working independently of email delivery.
 
 ### Phase 10 — Security, data integrity and audit
-- Review server-side role and ownership checks for all new APIs.
-- Add audit history for important facility configuration and management changes.
+
+**First implementation checkpoint:** Manager-only facility audit history is being added to facilityfix-development. The facility record and audit entry are committed together in a MongoDB transaction. Full security review and browser verification remain pending.
+- Review server-side role and ownership checks for all APIs, including new APIs.
+- Keep an append-only, Manager-readable record of important facility configuration changes, including official details, floors, space types, spaces and setup completion.
 - Validate inputs, prevent duplicate active location records and protect archived/historical references.
 - Verify upload security, session handling, access revocation, sensitive-data exposure and rate limits.
 - Plan any data migration/backward compatibility before changing existing ticket records.
