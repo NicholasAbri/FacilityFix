@@ -6,7 +6,7 @@ const { randomUUID } = require("crypto");
 
 const User = require("../models/User");
 const Session = require("../models/Session");
-const { SESSION_IDLE_TIMEOUT_MS } = require("../constants/session");
+const { SESSION_IDLE_TIMEOUT_MS, SESSION_WARNING_BEFORE_MS } = require("../constants/session");
 const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const ReporterAccessRequest = require("../models/ReporterAccessRequest");
@@ -596,6 +596,8 @@ router.post("/login", async (req, res) => {
         id: sessionId,
         idleExpiresAt,
         serverTime: now.toISOString(),
+        idleTimeoutMs: SESSION_IDLE_TIMEOUT_MS,
+        warningBeforeMs: SESSION_WARNING_BEFORE_MS,
       },
       user: {
         id: user._id,
