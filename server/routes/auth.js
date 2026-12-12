@@ -675,23 +675,30 @@ router.post("/session/activity", requireAuth, async (req, res) => {
 router.post("/logout", requireAuth, async (req, res) => {
   try {
     const revokedAt = new Date();
-    await User.updateOne(
-      { _id: req.user._id },
-      { $inc: { tokenVersion: 1 } },
-    );
-    await Session.updateMany(
-      { user: req.user._id, revokedAt: null },
-      { $set: { revokedAt } },
-    );
+    const currentSession = req.sessionRecord;
+
+    if (
+      !currentSession ||
+      currentSession.user.toString() !== req.user._id.toString() ||
+      !currentSession.revokeAt(revokedAt)
+    ) {
+      return res.status(401).json({
+        message: "This device session has already ended. Please sign in again.",
+      });
+    }
+
+    // A normal sign-out revokes only this browser/device. Account-wide
+    // tokenVersion changes remain reserved for access/security revocations.
+    await currentSession.save();
 
     return res.json({
-      message: "Signed out successfully.",
+      message: "Signed out of this device successfully.",
     });
   } catch (error) {
     console.error("Logout failed:", error.message);
 
     return res.status(500).json({
-      message: "Unable to revoke this session. Please try again.",
+      message: "Unable to revoke this device session. Please try again.",
     });
   }
 });
