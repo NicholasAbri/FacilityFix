@@ -1142,3 +1142,23 @@ No production deployment, production data mutation or `main` branch change was p
 5. Do not approve/reject an existing Repairer's request merely to test this checkpoint; use only a dedicated disposable test request after explicit agreement.
 
 No production deployment, production data mutation or `main` branch change was performed.
+
+
+### Phase 10 — Authorized registration and post-commit notification integrity
+
+**Implemented on `facilityfix-development`; local verification is pending.**
+
+- Authorized Reporter and Repairer registration now re-reads the active role authorizations, checks existing accounts and consumes the selected authorization in one MongoDB transaction with User creation.
+- The legacy immediate-registration path for unused pre-authorized Reporter records now uses the same atomic account-create/authorization-link pattern.
+- Concurrent or repeated registration attempts are revalidated against the current authorization inside the transaction. A duplicate or already-consumed authorization returns a conflict rather than creating an unlinked account.
+- A welcome notification failure no longer changes a successfully committed registration into an HTTP failure response.
+- Reporter access-request submission and Manager approval now treat notification delivery as a post-commit side effect. A notification failure is logged but does not incorrectly tell the client that the already-saved request/account creation failed.
+- The access request approval transaction still creates the Reporter account, links its authorization, removes the stored request password hash and records the Manager audit event atomically.
+
+**Verification required after pulling:**
+1. Run `npm --prefix server test`.
+2. Run `node --check server/routes/auth.js` and `node --check server/routes/accessRequests.js`.
+3. Run `npm --prefix client run build`.
+4. Browser-check the registration screens and status messages without creating or consuming registrations using existing accounts. State-changing registration tests require a dedicated disposable test identity and explicit agreement.
+
+No production deployment, production data mutation or `main` branch change was performed.
