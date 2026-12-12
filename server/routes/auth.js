@@ -201,12 +201,16 @@ router.post("/reporter-requests", async (req, res) => {
       status: "pending",
     });
 
-    await notifyManagers({
-      category: "access",
-      title: "New Reporter access request",
-      message: `${name} has requested access to FacilityFix as a Reporter. Review the request in Reporter Management.`,
-      targetPath: "/manager/reporters",
-    });
+    try {
+      await notifyManagers({
+        category: "access",
+        title: "New Reporter access request",
+        message: `${name} has requested access to FacilityFix as a Reporter. Review the request in Reporter Management.`,
+        targetPath: "/manager/reporters",
+      });
+    } catch (notificationError) {
+      console.error("New Reporter request notification failed:", notificationError.message);
+    }
 
     return res.status(201).json({
       message:
@@ -219,6 +223,10 @@ router.post("/reporter-requests", async (req, res) => {
         message:
           "A pending access request or account already exists for this email.",
       });
+    }
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ message: error.message });
     }
 
     console.error("Reporter access request failed:", error.message);
