@@ -17,6 +17,13 @@ const ReporterAuthorization = require("../models/ReporterAuthorization");
 const RepairerAuthorization = require("../models/RepairerAuthorization");
 const { createNotifications, notifyManagers } = require("../services/notifications");
 const {
+  normalizeDecisionReason,
+  canReporterCancel,
+  canManagerReject,
+  canManagerCancelAssignment,
+  canManagerStopWork,
+} = require("../utils/ticketDecision");
+const {
   sendTicketSubmittedEmail,
   sendTicketAssignedEmail,
   sendTicketResolvedEmail,
@@ -38,6 +45,8 @@ const validStatuses = [
   "In Progress",
   "Work Completed",
   "Resolved",
+  "Rejected",
+  "Cancelled",
 ];
 
 const nextStatus = {
@@ -54,6 +63,7 @@ function removeTicketEmailMetadata(ticket) {
   delete safeTicket.assignmentEmailSentAt;
   delete safeTicket.resolvedAt;
   delete safeTicket.resolutionEmailSentAt;
+  delete safeTicket.closedBy;
 
   return safeTicket;
 }
@@ -451,8 +461,8 @@ router.patch("/:id", requireAuth, requireRole("reporter"), async (req, res) => {
       });
     }
 
-    // A reporter cannot edit a ticket after a repairer is assigned.
-    if (ticket.assignedRepairer) {
+    // Once a ticket has ever been assigned, Reporter editing rights do not return.
+    if (ticket.assignedRepairer || ticket.hasBeenAssigned) {
       return res.status(409).json({
         message:
           "This ticket can no longer be edited because it has been assigned to a repairer.",
@@ -712,6 +722,282 @@ router.patch(
   },
 );
 
+
+// ========================================
+// REPORTER / MANAGER: TICKET DECISIONS
+// ========================================
+
+router.patch("/:id/cancel", requireAuth, requireRole("reporter"), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid ticket ID." });
+    }
+
+    const decision = normalizeDecisionReason(req.body?.reason);
+    if (!decision.ok) {
+      return res.status(400).json({ message: decision.message });
+    }
+
+    const ticket = await Ticket.findById(req.params.id);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found." });
+    }
+
+    if (!ticket.reporter || ticket.reporter.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "You cannot cancel another Reporter's ticket." });
+    }
+
+    if (!canReporterCancel(ticket)) {
+      return res.status(409).json({
+        message: "A ticket can only be cancelled by its Reporter before it has ever been assigned and while its status is Submitted.",
+      });
+    }
+
+    const previousStatus = ticket.status;
+    ticket.status = "Cancelled";
+    ticket.closureType = "cancelled";
+    ticket.closureReason = decision.reason;
+    ticket.closedAt = new Date();
+    ticket.closedBy = req.user._id;
+
+    await persistTicketMutation({
+      ticket,
+      actor: req.user,
+      events: [{
+        eventType: "ticket_cancelled",
+        previousValue: { status: previousStatus },
+        newValue: { status: ticket.status, reason: decision.reason, cancelledBy: "reporter" },
+      }],
+    });
+
+    await notifyManagers({
+      category: "ticket_status",
+      title: `Reporter cancelled ticket: ${ticket.ticketNumber}`,
+      message: `${req.user.name} cancelled this ticket. Reason: ${decision.reason}`,
+      targetPath: "/manager/tickets",
+      relatedTicket: ticket._id,
+    });
+
+    return res.json({
+      message: "Your ticket has been cancelled and saved in your records.",
+      ticket: removePrivateNotes(ticket),
+    });
+  } catch (error) {
+    console.error("Reporter ticket cancellation failed:", error.message);
+    return res.status(500).json({ message: "Unable to cancel this ticket." });
+  }
+});
+
+router.patch("/:id/reject", requireAuth, requireRole("manager"), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid ticket ID." });
+    }
+
+    const decision = normalizeDecisionReason(req.body?.reason);
+    if (!decision.ok) {
+      return res.status(400).json({ message: decision.message });
+    }
+
+    const ticket = await Ticket.findById(req.params.id);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found." });
+    }
+
+    if (!canManagerReject(ticket)) {
+      return res.status(409).json({
+        message: "Only a Submitted ticket that has never been assigned can be rejected.",
+      });
+    }
+
+    const previousStatus = ticket.status;
+    ticket.status = "Rejected";
+    ticket.closureType = "rejected";
+    ticket.closureReason = decision.reason;
+    ticket.closedAt = new Date();
+    ticket.closedBy = req.user._id;
+
+    await persistTicketMutation({
+      ticket,
+      actor: req.user,
+      events: [{
+        eventType: "ticket_rejected",
+        previousValue: { status: previousStatus },
+        newValue: { status: ticket.status, reason: decision.reason },
+      }],
+    });
+
+    if (ticket.reporter) {
+      await createNotifications([ticket.reporter], {
+        category: "ticket_status",
+        title: `Ticket rejected: ${ticket.ticketNumber}`,
+        message: `The Facility Manager rejected your maintenance ticket. Reason: ${decision.reason}`,
+        targetPath: "/report/tickets",
+        relatedTicket: ticket._id,
+      });
+    }
+
+    return res.json({
+      message: "Ticket rejected. The reason has been recorded in its history.",
+      ticket: removeTicketEmailMetadata(ticket),
+    });
+  } catch (error) {
+    console.error("Manager ticket rejection failed:", error.message);
+    return res.status(500).json({ message: "Unable to reject this ticket." });
+  }
+});
+
+// Cancelling an assignment does not cancel the ticket. It returns the ticket
+// to the unassigned Submitted queue, but never restores Reporter edit/cancel rights.
+router.patch("/:id/cancel-assignment", requireAuth, requireRole("manager"), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid ticket ID." });
+    }
+
+    const decision = normalizeDecisionReason(req.body?.reason);
+    if (!decision.ok) {
+      return res.status(400).json({ message: decision.message });
+    }
+
+    const ticket = await Ticket.findById(req.params.id);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found." });
+    }
+
+    if (!canManagerCancelAssignment(ticket)) {
+      return res.status(409).json({
+        message: "An assignment can only be cancelled while the ticket is Submitted and before work has started.",
+      });
+    }
+
+    const previousRepairerId = ticket.assignedRepairer;
+    const previousRepairer = await User.findById(previousRepairerId).select("name");
+    const previousAssignment = {
+      repairerId: previousRepairerId,
+      repairerName: previousRepairer?.name || "Former Repairer",
+    };
+
+    ticket.assignedRepairer = null;
+    ticket.hasBeenAssigned = true;
+    ticket.assignmentNotes = "";
+    ticket.assignmentNotificationPending = false;
+    ticket.assignmentNotificationAcknowledgedAt = null;
+    ticket.assignmentNotificationAt = null;
+    ticket.assignmentEmailSentAt = null;
+
+    await persistTicketMutation({
+      ticket,
+      actor: req.user,
+      events: [{
+        eventType: "assignment_cancelled",
+        previousValue: previousAssignment,
+        newValue: { assignedRepairer: null, reason: decision.reason },
+      }],
+    });
+
+    try {
+      await Notification.updateMany(
+        {
+          recipient: previousRepairerId,
+          relatedTicket: ticket._id,
+          category: "message",
+        },
+        { $set: { readAt: new Date(), targetPath: "" } },
+      );
+    } catch (notificationError) {
+      console.error("Clearing former assignee message alerts failed:", notificationError.message);
+    }
+
+    const notices = [];
+    if (ticket.reporter) {
+      notices.push(createNotifications([ticket.reporter], {
+        category: "assignment",
+        title: `Repairer assignment cancelled: ${ticket.ticketNumber}`,
+        message: `The Manager cancelled the repairer assignment. The ticket remains submitted and may be reassigned. Reason: ${decision.reason}`,
+        targetPath: "/report/tickets",
+        relatedTicket: ticket._id,
+      }));
+    }
+    notices.push(createNotifications([previousRepairerId], {
+      category: "assignment",
+      title: `Assignment cancelled: ${ticket.ticketNumber}`,
+      message: `The Manager cancelled this job assignment. Reason: ${decision.reason}`,
+      targetPath: "/repairer/overview",
+      relatedTicket: ticket._id,
+    }));
+    await Promise.all(notices);
+
+    return res.json({
+      message: "The assignment has been cancelled. The ticket is back in the unassigned queue.",
+      ticket: removeTicketEmailMetadata(ticket),
+    });
+  } catch (error) {
+    console.error("Manager assignment cancellation failed:", error.message);
+    return res.status(500).json({ message: "Unable to cancel this assignment." });
+  }
+});
+
+// Exceptional Manager action: stop a job already In Progress and close the ticket.
+router.patch("/:id/stop-work", requireAuth, requireRole("manager"), async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: "Invalid ticket ID." });
+    }
+
+    const decision = normalizeDecisionReason(req.body?.reason);
+    if (!decision.ok) {
+      return res.status(400).json({ message: decision.message });
+    }
+
+    const ticket = await Ticket.findById(req.params.id);
+    if (!ticket) {
+      return res.status(404).json({ message: "Ticket not found." });
+    }
+
+    if (!canManagerStopWork(ticket)) {
+      return res.status(409).json({
+        message: "Manager can stop work only on an assigned ticket that is currently In Progress.",
+      });
+    }
+
+    const repairerId = ticket.assignedRepairer;
+    const previousStatus = ticket.status;
+    ticket.status = "Cancelled";
+    ticket.closureType = "cancelled";
+    ticket.closureReason = decision.reason;
+    ticket.closedAt = new Date();
+    ticket.closedBy = req.user._id;
+
+    await persistTicketMutation({
+      ticket,
+      actor: req.user,
+      events: [{
+        eventType: "work_stopped",
+        previousValue: { status: previousStatus, repairerId },
+        newValue: { status: ticket.status, reason: decision.reason },
+      }],
+    });
+
+    const recipients = [ticket.reporter, repairerId].filter(Boolean);
+    await createNotifications(recipients, {
+      category: "ticket_status",
+      title: `Work stopped: ${ticket.ticketNumber}`,
+      message: `The Facility Manager has stopped work and cancelled this ticket. Reason: ${decision.reason}`,
+      targetPath: "/report/tickets",
+      relatedTicket: ticket._id,
+    });
+
+    return res.json({
+      message: "Work has been stopped and the ticket marked Cancelled.",
+      ticket: removeTicketEmailMetadata(ticket),
+    });
+  } catch (error) {
+    console.error("Manager stop-work action failed:", error.message);
+    return res.status(500).json({ message: "Unable to stop work on this ticket." });
+  }
+});
+
 // ========================================
 // MANAGER: ASSIGN OR REASSIGN TICKET
 // ========================================
@@ -810,6 +1096,7 @@ router.patch(
       const isNewAssignmentEmailEvent = isNewAssignmentEvent || assignmentNotesChanged;
 
       ticket.assignedRepairer = repairer._id;
+      ticket.hasBeenAssigned = true;
       ticket.assignmentNotes = nextAssignmentNotes;
 
       // Keep the event identity stable when the same assignment request is retried.
