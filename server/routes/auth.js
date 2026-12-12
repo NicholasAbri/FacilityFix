@@ -142,6 +142,18 @@ router.post("/reporter-requests", async (req, res) => {
             throw error;
           }
 
+          const conflictingRepairerAuthorization = await RepairerAuthorization.findOne({
+            email,
+          }).session(registrationSession);
+
+          if (conflictingRepairerAuthorization) {
+            const error = new Error(
+              "This email already has a repairer authorization. Please use the existing Repairer registration option.",
+            );
+            error.statusCode = 409;
+            throw error;
+          }
+
           const [createdUser] = await User.create(
             [{
               name: currentAuthorization.name,
