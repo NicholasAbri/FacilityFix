@@ -99,6 +99,19 @@ router.post("/reporters", async (req, res) => {
     const existing = await ReporterAuthorization.findOne({ email });
 
     if (existing) {
+      if (existing.isActive && existing.name === name) {
+        return res.json({
+          message: "Reporter authorization is already up to date.",
+          reporter: {
+            id: existing._id.toString(),
+            name: existing.name,
+            email: existing.email,
+            isActive: existing.isActive,
+            registered: Boolean(existing.registeredUser),
+          },
+        });
+      }
+
       const previousName = existing.name;
       const previousIsActive = existing.isActive;
       const event = {
@@ -325,6 +338,22 @@ router.post("/repairers", async (req, res) => {
     const existing = await RepairerAuthorization.findOne({ email });
 
     if (existing) {
+      if (existing.isActive && existing.name === name) {
+        return res.json({
+          message: "Repairer authorization is already up to date.",
+          repairer: {
+            id: existing._id.toString(),
+            name: existing.name,
+            email: existing.email,
+            isActive: existing.isActive,
+            registered: Boolean(existing.registeredUser),
+            registeredUser: existing.registeredUser
+              ? existing.registeredUser.toString()
+              : null,
+          },
+        });
+      }
+
       const previousName = existing.name;
       const previousIsActive = existing.isActive;
       const event = {
