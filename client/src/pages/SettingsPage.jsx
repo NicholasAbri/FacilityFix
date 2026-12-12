@@ -44,6 +44,7 @@ const DEFAULT_INBOX_PREFERENCES = {
   },
   markMessagesReadOnOpen: true,
   markNotificationsReadOnOpen: true,
+  soundEnabled: true,
 };
 
 const WORKSPACE_SHORTCUTS = {
@@ -284,6 +285,23 @@ function SettingsPage({
           </select>
 
           <div className="settings-inbox-options">
+            <label className="settings-inbox-toggle">
+              <input
+                type="checkbox"
+                checked={inboxPreferences.soundEnabled !== false}
+                onChange={(event) =>
+                  saveInboxPreferences({
+                    ...inboxPreferences,
+                    soundEnabled: event.target.checked,
+                  })
+                }
+                disabled={savingInbox}
+              />
+              <span>
+                <strong>Play notification sounds</strong>
+                <small>Play a short sound for new notifications while FacilityFix is open. Older unread items remain silent.</small>
+              </span>
+            </label>
             <label className="settings-inbox-toggle">
               <input
                 type="checkbox"
