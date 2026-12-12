@@ -7245,22 +7245,26 @@ footer {
 
 @media (max-width: 700px) {
   .inbox-reminder-callout {
-    top: auto !important;
-    bottom: 14px;
-    left: 50% !important;
-    width: min(224px, calc(100vw - 28px));
-    transform: translateX(-50%);
+    width: min(224px, calc(100vw - 24px));
+    transform: none;
   }
 
   .inbox-reminder-callout::before {
     top: -8px;
-    left: 50%;
+    left: var(--arrow-left, 50%);
     border-top: 0;
     border-right: 8px solid transparent;
     border-bottom: 8px solid #29211d;
     border-left: 8px solid transparent;
     transform: translateX(-50%);
   }
+
+}
+
+.sidebar-toggle.inbox-reminder-pulse {
+  border-color: #fb923c;
+  color: #c2410c;
+  animation: inboxMenuPulse 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7398,4 +7402,10 @@ footer {
   .message-thread-header {
     flex-direction: column;
   }
+}
+
+
+@keyframes inboxMenuPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(234 88 12 / 0%); }
+  50% { box-shadow: 0 0 0 7px rgb(234 88 12 / 16%); }
 }
