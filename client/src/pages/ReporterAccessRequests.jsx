@@ -72,8 +72,20 @@ function ReporterAccessRequests({ token, onUpdated }) {
   );
 
   useEffect(() => {
-    const cached = Boolean(getSessionCache(token, cacheKey)?.data);
-    loadRequests({ showLoading: !cached });
+    const cachedData = getSessionCache(token, cacheKey)?.data;
+    const hasCachedData = Boolean(cachedData);
+
+    void Promise.resolve().then(() => {
+      if (hasCachedData) {
+        setRequests(cachedData);
+        setLoading(false);
+      } else {
+        setRequests([]);
+        setLoading(true);
+      }
+
+      return loadRequests({ showLoading: !hasCachedData });
+    });
 
     const refreshIfVisible = () => {
       if (!document.hidden) {
