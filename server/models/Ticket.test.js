@@ -82,3 +82,39 @@ test("unlisted locations cannot be saved without a description and facility refe
     return true;
   });
 });
+
+
+test("supports distinct Rejected and Cancelled ticket outcomes with closure reasons", async () => {
+  for (const [status, closureType] of [
+    ["Rejected", "rejected"],
+    ["Cancelled", "cancelled"],
+  ]) {
+    const ticket = makeTicket({
+      status,
+      closureType,
+      closureReason: "Recorded decision reason",
+      closedAt: new Date(),
+      closedBy: new mongoose.Types.ObjectId(),
+    });
+    await assert.doesNotReject(ticket.validate());
+  }
+});
+
+test("tracks historical assignment so Reporter rights cannot be restored", async () => {
+  const ticket = makeTicket();
+  assert.equal(ticket.hasBeenAssigned, false);
+  ticket.hasBeenAssigned = true;
+  await assert.doesNotReject(ticket.validate());
+});
+
+test("rejects unsupported closure types and overlong closure reasons", async () => {
+  const invalidType = makeTicket({ closureType: "resolved" });
+  await assert.rejects(invalidType.validate(), (error) =>
+    Boolean(error.errors.closureType),
+  );
+
+  const longReason = makeTicket({ closureReason: "x".repeat(1001) });
+  await assert.rejects(longReason.validate(), (error) =>
+    Boolean(error.errors.closureReason),
+  );
+});
