@@ -58,4 +58,12 @@ sessionSchema.methods.extendActivity = function (date = new Date()) {
   return true;
 };
 
+sessionSchema.methods.revokeAt = function (date = new Date()) {
+  if (!this.isActiveAt(date)) return false;
+  this.revokedAt = date;
+  // Expire the record promptly; authentication also checks revokedAt directly.
+  this.idleExpiresAt = date;
+  return true;
+};
+
 module.exports = mongoose.model("Session", sessionSchema);
