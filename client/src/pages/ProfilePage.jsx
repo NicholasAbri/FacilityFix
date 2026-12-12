@@ -91,7 +91,7 @@ function ProfilePage({ token, onUserUpdated }) {
   }, [token, onUserUpdated]);
 
   useEffect(() => {
-    loadProfile({ showLoading: true });
+    void Promise.resolve().then(() => loadProfile({ showLoading: true }));
   }, [loadProfile]);
 
   useEffect(() => {
