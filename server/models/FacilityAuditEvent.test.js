@@ -58,6 +58,30 @@ test("requires a recognised target type and change field", () => {
   assert.ok(invalidChange.validateSync().errors["changes.0.field"]);
 });
 
+test("accepts audited Manager account access decisions", () => {
+  const reporterApproval = new FacilityAuditEvent(validEvent({
+    action: "reporter_access_approved",
+    targetType: "reporter_access_request",
+    changes: [{ field: "requestStatus", before: "pending", after: "approved" }],
+  }));
+  assert.equal(reporterApproval.validateSync(), undefined);
+
+  const repairerRevocation = new FacilityAuditEvent(validEvent({
+    action: "repairer_access_revoked",
+    targetType: "repairer_authorization",
+    changes: [{ field: "accessStatus", before: "active", after: "revoked" }],
+  }));
+  assert.equal(repairerRevocation.validateSync(), undefined);
+});
+
+test("rejects an unsupported management audit action", () => {
+  const event = new FacilityAuditEvent(validEvent({
+    action: "password_exposed",
+    targetType: "reporter_access_request",
+  }));
+  assert.ok(event.validateSync().errors.action);
+});
+
 test("limits one audit event to 120 change entries", () => {
   const event = new FacilityAuditEvent(validEvent({
     changes: Array.from({ length: 121 }, (_, index) => ({
