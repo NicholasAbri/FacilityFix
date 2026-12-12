@@ -68,3 +68,32 @@ test("does not extend a session after it has expired", () => {
   assert.equal(session.idleExpiresAt.toISOString(), previousExpiry);
 });
 
+test("revokes only the current device session", () => {
+  const user = new mongoose.Types.ObjectId();
+  const currentDevice = makeSession({
+    user,
+    sessionId: "f156cb11-0ca4-40f5-9c84-8b2b4a29a350",
+  });
+  const otherDevice = makeSession({
+    user,
+    sessionId: "d2631e8e-e36b-4d96-a2bd-2f95d8c021a1",
+  });
+  const revokedAt = new Date("2026-12-11T12:05:00.000Z");
+
+  assert.equal(currentDevice.revokeAt(revokedAt), true);
+  assert.equal(currentDevice.revokedAt.toISOString(), revokedAt.toISOString());
+  assert.equal(currentDevice.idleExpiresAt.toISOString(), revokedAt.toISOString());
+  assert.equal(currentDevice.isActiveAt(revokedAt), false);
+  assert.equal(otherDevice.isActiveAt(revokedAt), true);
+  assert.equal(currentDevice.revokeAt(revokedAt), false);
+});
+
+test("does not revoke an already expired device session", () => {
+  const revokedAt = new Date("2026-12-11T12:30:00.000Z");
+  const expired = makeSession({
+    idleExpiresAt: new Date("2026-12-11T12:29:59.000Z"),
+  });
+
+  assert.equal(expired.revokeAt(revokedAt), false);
+  assert.equal(expired.revokedAt, null);
+});
