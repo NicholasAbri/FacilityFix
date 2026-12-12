@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const validStatuses = ["Submitted", "In Progress", "Work Completed", "Resolved"];
+const validStatuses = ["Submitted", "In Progress", "Work Completed", "Resolved", "Rejected", "Cancelled"];
 const urgencyAliases = {
   "Not urgent": ["Not urgent", "Routine"],
   "Needs attention soon": ["Needs attention soon"],
@@ -200,7 +200,7 @@ function buildLocationReport(tickets) {
     };
 
     current.tickets += 1;
-    if (ticket.status !== "Resolved") current.unresolved += 1;
+    if (["Submitted", "In Progress", "Work Completed"].includes(ticket.status)) current.unresolved += 1;
     locations.set(label, current);
   }
 
@@ -220,6 +220,7 @@ function buildRepairerWorkload(tickets, events) {
         assignedTicketIds: new Set(),
         reassignedAwayTicketIds: new Set(),
         completedTicketIds: new Set(),
+        assignmentCancelledTicketIds: new Set(),
         currentlyAssigned: 0,
       });
     }
@@ -241,6 +242,15 @@ function buildRepairerWorkload(tickets, events) {
       if (nextEntry) nextEntry.assignedTicketIds.add(event.ticket.toString());
     }
 
+    if (event.eventType === "assignment_cancelled") {
+      const previous = event.previousValue || {};
+      const previousEntry = entry(previous.repairerId, previous.repairerName);
+      if (previousEntry) {
+        previousEntry.assignmentCancelledTicketIds.add(event.ticket.toString());
+        previousEntry.assignedTicketIds.add(event.ticket.toString());
+      }
+    }
+
     if (
       event.eventType === "status_changed" &&
       event.actorRole === "repairer" &&
@@ -256,7 +266,7 @@ function buildRepairerWorkload(tickets, events) {
     if (!repairer) continue;
     const item = entry(repairer._id || repairer, repairer.name);
     if (item) {
-      if (ticket.status !== "Resolved") item.currentlyAssigned += 1;
+      if (["Submitted", "In Progress", "Work Completed"].includes(ticket.status)) item.currentlyAssigned += 1;
       item.assignedTicketIds.add(ticket._id.toString());
     }
   }
@@ -268,6 +278,7 @@ function buildRepairerWorkload(tickets, events) {
       ticketsAssigned: item.assignedTicketIds.size,
       currentlyAssigned: item.currentlyAssigned,
       reassignedAway: item.reassignedAwayTicketIds.size,
+      assignmentsCancelled: item.assignmentCancelledTicketIds.size,
       completedByRepairer: item.completedTicketIds.size,
     }))
     .sort((a, b) => b.ticketsAssigned - a.ticketsAssigned);
