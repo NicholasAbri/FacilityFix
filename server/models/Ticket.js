@@ -151,8 +151,39 @@ const ticketSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["Submitted", "In Progress", "Work Completed", "Resolved"],
+      enum: ["Submitted", "In Progress", "Work Completed", "Resolved", "Rejected", "Cancelled"],
       default: "Submitted",
+    },
+
+    // Historical assignment marker prevents Reporter rights from returning
+    // after a Manager cancels an assignment.
+    hasBeenAssigned: {
+      type: Boolean,
+      default: false,
+    },
+
+    closureType: {
+      type: String,
+      enum: ["cancelled", "rejected"],
+      default: null,
+    },
+
+    closureReason: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+
+    closedAt: {
+      type: Date,
+      default: null,
+    },
+
+    closedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
 
     photoUrl: {
