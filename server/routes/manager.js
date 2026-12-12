@@ -696,6 +696,7 @@ router.patch("/email-change-requests/:id", async (req, res) => {
 
           return {
             userId: repairer._id.toString(),
+            userName: repairer.name,
             newEmail: request.newEmail,
           };
         }
@@ -717,6 +718,7 @@ router.patch("/email-change-requests/:id", async (req, res) => {
 
         return {
           userId: repairer._id.toString(),
+          userName: repairer.name,
           newEmail: request.newEmail,
         };
       },
@@ -754,7 +756,7 @@ router.patch("/email-change-requests/:id", async (req, res) => {
           action: "repairer_email_verification_delivery_failed",
           targetType: "email_change_request",
           targetId: req.params.id,
-          targetName: "Repairer",
+          targetName: review.userName,
           changes: [
             {
               field: "requestStage",
