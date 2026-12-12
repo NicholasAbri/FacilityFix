@@ -16,6 +16,10 @@ function statusColors(status) {
       backgroundColor: "#ecfdf5",
       color: "#047857",
     },
+    Cancelled: {
+      backgroundColor: "#f1f5f9",
+      color: "#475569",
+    },
   };
 
   return (
@@ -58,7 +62,8 @@ function RepairerHistoryPage({ token }) {
             .filter(
               (ticket) =>
                 ticket.status === "Work Completed" ||
-                ticket.status === "Resolved",
+                ticket.status === "Resolved" ||
+                ticket.status === "Cancelled",
             )
             .sort(
               (a, b) =>
@@ -134,6 +139,10 @@ function RepairerHistoryPage({ token }) {
     (ticket) => ticket.status === "Resolved",
   ).length;
 
+  const cancelledCount = tickets.filter(
+    (ticket) => ticket.status === "Cancelled",
+  ).length;
+
   // Available history filters.
   const filters = [
     {
@@ -150,6 +159,11 @@ function RepairerHistoryPage({ token }) {
       value: "Resolved",
       label: "Resolved",
       count: resolvedCount,
+    },
+    {
+      value: "Cancelled",
+      label: "Cancelled",
+      count: cancelledCount,
     },
   ];
 
@@ -186,10 +200,9 @@ function RepairerHistoryPage({ token }) {
         <p className="empty-state">Loading work history...</p>
       ) : tickets.length === 0 ? (
         <section className="dashboard history-empty">
-          <h3>No completed jobs yet</h3>
+          <h3>No work history yet</h3>
           <p>
-            Jobs will appear here after their status changes to Work Completed
-            or Resolved.
+            Jobs appear here after Work Completed, Resolved or a Manager-stopped job.
           </p>
         </section>
       ) : (
@@ -358,6 +371,16 @@ function RepairerHistoryPage({ token }) {
                           View image
                         </span>
                       </button>
+                    </div>
+                  )}
+
+                  {ticket.status === "Cancelled" && ticket.closureReason && (
+                    <div className="ticket-closure-details">
+                      <strong>Why work was stopped</strong>
+                      <p>{ticket.closureReason}</p>
+                      {ticket.closedAt && (
+                        <small>Recorded: {new Date(ticket.closedAt).toLocaleString()}</small>
+                      )}
                     </div>
                   )}
 
