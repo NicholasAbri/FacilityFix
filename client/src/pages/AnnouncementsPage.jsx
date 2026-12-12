@@ -86,7 +86,7 @@ function AnnouncementsPage({ token }) {
   );
 
   useEffect(() => {
-    loadData({ showLoading: true });
+    void Promise.resolve().then(() => loadData({ showLoading: true }));
 
     const refreshIfVisible = () => {
       if (!document.hidden) {
