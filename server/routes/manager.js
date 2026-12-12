@@ -795,56 +795,98 @@ router.patch("/profile-photo-requests/:id", async (req, res) => {
       });
     }
 
-    const photoRequest = await ProfilePhotoRequest.findById(req.params.id);
+    const review = await withFacilityManagementAudit(
+      req.user,
+      {
+        action: decision === "approve"
+          ? "profile_photo_approved"
+          : "profile_photo_rejected",
+        targetType: "profile_photo_request",
+        targetId: req.params.id,
+        changes: [
+          {
+            field: "requestStatus",
+            before: "pending",
+            after: decision === "approve" ? "approved" : "rejected",
+          },
+          ...(decision === "approve"
+            ? [{
+                field: "activeProfilePhoto",
+                before: "previous approved photo or default avatar",
+                after: "requested photo",
+              }]
+            : []),
+        ],
+      },
+      async (session) => {
+        const photoRequest = await ProfilePhotoRequest.findOne({
+          _id: req.params.id,
+          status: "pending",
+        }).session(session);
 
-    if (!photoRequest || photoRequest.status !== "pending") {
-      return res.status(404).json({
-        message: "This pending profile photo request could not be found.",
-      });
-    }
+        if (!photoRequest) {
+          const error = new Error("This pending profile photo request could not be found.");
+          error.statusCode = 404;
+          throw error;
+        }
 
-    const account = await User.findById(photoRequest.user);
+        const account = await User.findById(photoRequest.user).session(session);
 
-    if (!account || !["reporter", "repairer"].includes(account.role)) {
-      return res.status(409).json({
-        message: "This profile photo request is no longer eligible for review.",
-      });
-    }
+        if (!account || !["reporter", "repairer"].includes(account.role)) {
+          const error = new Error("This profile photo request is no longer eligible for review.");
+          error.statusCode = 409;
+          throw error;
+        }
 
-    const previousPublicId = account.profilePhotoPublicId;
+        const previousPublicId = account.profilePhotoPublicId || "";
+        const requestedPublicId = photoRequest.photoPublicId;
 
+        if (decision === "approve") {
+          account.profilePhotoUrl = photoRequest.photoUrl;
+          account.profilePhotoPublicId = requestedPublicId;
+          await account.save({ session });
+          photoRequest.status = "approved";
+        } else {
+          photoRequest.status = "rejected";
+        }
+
+        photoRequest.reviewedBy = req.user._id;
+        photoRequest.reviewedAt = new Date();
+        await photoRequest.save({ session });
+
+        return {
+          userId: account._id.toString(),
+          userName: account.name,
+          previousPublicId,
+          requestedPublicId,
+        };
+      },
+    );
+
+    // Cloudinary cleanup is deliberately outside the database transaction.
+    // A storage-provider failure must not roll back an approved/rejected decision.
     if (decision === "approve") {
-      account.profilePhotoUrl = photoRequest.photoUrl;
-      account.profilePhotoPublicId = photoRequest.photoPublicId;
-      await account.save();
-
-      photoRequest.status = "approved";
-    } else {
-      photoRequest.status = "rejected";
-    }
-
-    photoRequest.reviewedBy = req.user._id;
-    photoRequest.reviewedAt = new Date();
-    await photoRequest.save();
-
-    if (decision === "approve") {
-      if (previousPublicId !== photoRequest.photoPublicId) {
-        await removeProfilePhoto(previousPublicId);
+      if (review.previousPublicId !== review.requestedPublicId) {
+        await removeProfilePhoto(review.previousPublicId);
       }
     } else {
-      await removeProfilePhoto(photoRequest.photoPublicId);
+      await removeProfilePhoto(review.requestedPublicId);
     }
 
-    await createNotifications([account._id], {
-      category: "profile",
-      title: decision === "approve"
-        ? "Profile photo approved"
-        : "Profile photo request not approved",
-      message: decision === "approve"
-        ? "The Facility Manager approved your new profile photo. It is now active on your FacilityFix account."
-        : "The Facility Manager did not approve your requested profile photo. Your existing profile photo remains active.",
-      targetPath: "/profile",
-    });
+    try {
+      await createNotifications([review.userId], {
+        category: "profile",
+        title: decision === "approve"
+          ? "Profile photo approved"
+          : "Profile photo request not approved",
+        message: decision === "approve"
+          ? "The Facility Manager approved your new profile photo. It is now active on your FacilityFix account."
+          : "The Facility Manager did not approve your requested profile photo. Your existing profile photo remains active.",
+        targetPath: "/profile",
+      });
+    } catch (notificationError) {
+      console.error("Profile photo decision notification failed:", notificationError.message);
+    }
 
     return res.json({
       message:
@@ -852,9 +894,19 @@ router.patch("/profile-photo-requests/:id", async (req, res) => {
           ? "The new profile photo has been approved."
           : "The profile photo request has been rejected.",
       decision,
-      userId: account._id.toString(),
+      userId: review.userId,
     });
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "This profile photo request is already being reviewed.",
+      });
+    }
+
     console.error("Reviewing profile photo request failed:", error.message);
 
     return res.status(500).json({
