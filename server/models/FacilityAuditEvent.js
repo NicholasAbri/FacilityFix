@@ -134,7 +134,6 @@ facilityAuditEventSchema.pre("save", function preventAuditOverwrite() {
 });
 
 for (const operation of [
-  "update",
   "updateOne",
   "updateMany",
   "findOneAndUpdate",
@@ -147,6 +146,10 @@ for (const operation of [
     throw new Error(IMMUTABLE_AUDIT_ERROR);
   });
 }
+
+facilityAuditEventSchema.pre("bulkWrite", function preventAuditBulkWrite() {
+  throw new Error(IMMUTABLE_AUDIT_ERROR);
+});
 
 facilityAuditEventSchema.pre(
   "deleteOne",
