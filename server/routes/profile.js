@@ -127,25 +127,26 @@ router.post("/verify-email", async (req, res) => {
         throw staleRequest;
       }
 
-      const [existingUser, reporterAuthorization, repairerAuthorization] =
-        await Promise.all([
-          User.findOne({
-            email: currentRequest.newEmail,
-            _id: { $ne: user._id },
-          })
-            .select("_id")
-            .session(session),
-          ReporterAuthorization.findOne({
-            email: currentRequest.newEmail,
-          })
-            .select("_id")
-            .session(session),
-          RepairerAuthorization.findOne({
-            email: currentRequest.newEmail,
-          })
-            .select("_id")
-            .session(session),
-        ]);
+      // Execute transaction-bound operations sequentially. Parallel operations
+      // on one MongoDB transaction session have undefined behaviour.
+      const existingUser = await User.findOne({
+        email: currentRequest.newEmail,
+        _id: { $ne: user._id },
+      })
+        .select("_id")
+        .session(session);
+
+      const reporterAuthorization = await ReporterAuthorization.findOne({
+        email: currentRequest.newEmail,
+      })
+        .select("_id")
+        .session(session);
+
+      const repairerAuthorization = await RepairerAuthorization.findOne({
+        email: currentRequest.newEmail,
+      })
+        .select("_id")
+        .session(session);
 
       if (existingUser || reporterAuthorization || repairerAuthorization) {
         const reservedEmail = new Error("EMAIL_ALREADY_RESERVED");
@@ -525,6 +526,8 @@ router.patch("/preferences", async (req, res) => {
 // ========================================
 
 router.patch("/", async (req, res) => {
+  let session;
+
   try {
     const body = req.body || {};
     const updates = {};
@@ -561,17 +564,6 @@ router.patch("/", async (req, res) => {
         });
       }
 
-      const existingUsername = await User.findOne({
-        username,
-        _id: { $ne: req.user._id },
-      }).select("_id");
-
-      if (existingUsername) {
-        return res.status(409).json({
-          message: "That username is already in use. Choose another one.",
-        });
-      }
-
       updates.username = username;
     }
 
@@ -581,27 +573,64 @@ router.patch("/", async (req, res) => {
       });
     }
 
-    Object.assign(req.user, updates);
-    await req.user.save();
+    session = await mongoose.startSession();
+    let updatedUser = null;
 
-    // Keep the manager's authorization lists in sync with a user's active name.
-    if (updates.name && req.user.role === "reporter") {
-      await ReporterAuthorization.updateOne(
-        { registeredUser: req.user._id },
-        { $set: { name: updates.name } },
-      );
-    }
+    await session.withTransaction(async () => {
+      const account = await User.findById(req.user._id).session(session);
 
-    if (updates.name && req.user.role === "repairer") {
-      await RepairerAuthorization.updateOne(
-        { registeredUser: req.user._id },
-        { $set: { name: updates.name } },
-      );
-    }
+      if (!account) {
+        const error = new Error("Your account could not be found.");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (updates.username) {
+        const existingUsername = await User.findOne({
+          username: updates.username,
+          _id: { $ne: account._id },
+        })
+          .select("_id")
+          .session(session);
+
+        if (existingUsername) {
+          const error = new Error("That username is already in use. Choose another one.");
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+
+      Object.assign(account, updates);
+      await account.save({ session });
+
+      // Keep the authorization record in sync in the same transaction as the
+      // account name, so either both writes commit or neither does.
+      if (updates.name && account.role === "reporter") {
+        const authorization = await ReporterAuthorization.findOne({
+          registeredUser: account._id,
+        }).session(session);
+
+        if (authorization) {
+          authorization.name = account.name;
+          await authorization.save({ session });
+        }
+      } else if (updates.name && account.role === "repairer") {
+        const authorization = await RepairerAuthorization.findOne({
+          registeredUser: account._id,
+        }).session(session);
+
+        if (authorization) {
+          authorization.name = account.name;
+          await authorization.save({ session });
+        }
+      }
+
+      updatedUser = publicUser(account);
+    });
 
     return res.json({
       message: "Your profile has been updated.",
-      user: publicUser(req.user),
+      user: updatedUser,
     });
   } catch (error) {
     if (error.code === 11000) {
@@ -610,11 +639,17 @@ router.patch("/", async (req, res) => {
       });
     }
 
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
+
     console.error("Updating profile failed:", error.message);
 
     return res.status(500).json({
       message: "Unable to update your profile.",
     });
+  } finally {
+    if (session) await session.endSession();
   }
 });
 
