@@ -154,4 +154,16 @@ test("prevents existing audit events from being updated or deleted", async () =>
   for (const buildMutation of queryMutations) {
     await assert.rejects(buildMutation().exec(), immutableMessage);
   }
+
+  await assert.rejects(
+    FacilityAuditEvent.bulkWrite([
+      {
+        updateOne: {
+          filter: {},
+          update: { $set: { targetName: "changed" } },
+        },
+      },
+    ]),
+    immutableMessage,
+  );
 });
