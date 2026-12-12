@@ -20,7 +20,6 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
   const [conversations, setConversations] = useState([]);
   const [selected, setSelected] = useState(null);
   const selectedRef = useRef(selected);
-  selectedRef.current = selected;
   const threadRequestVersionRef = useRef(0);
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -140,6 +139,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       }
     }
   }, [token, markOnOpen, refreshNotificationUnreadCount]);
+
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
 
   useEffect(() => {
     setLoadingList(true);
