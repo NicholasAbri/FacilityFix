@@ -771,7 +771,7 @@ router.patch("/:id/cancel", requireAuth, requireRole("reporter"), async (req, re
     });
 
     await notifyManagers({
-      category: "ticket_status",
+      category: "ticket_decision",
       title: `Reporter cancelled ticket: ${ticket.ticketNumber}`,
       message: `${req.user.name} cancelled this ticket. Reason: ${decision.reason}`,
       targetPath: "/manager/tickets",
@@ -829,7 +829,7 @@ router.patch("/:id/reject", requireAuth, requireRole("manager"), async (req, res
 
     if (ticket.reporter) {
       await createNotifications([ticket.reporter], {
-        category: "ticket_status",
+        category: "ticket_decision",
         title: `Ticket rejected: ${ticket.ticketNumber}`,
         message: `The Facility Manager rejected your maintenance ticket. Reason: ${decision.reason}`,
         targetPath: "/report/tickets",
@@ -901,7 +901,7 @@ router.patch("/:id/cancel-assignment", requireAuth, requireRole("manager"), asyn
         {
           recipient: previousRepairerId,
           relatedTicket: ticket._id,
-          category: "message",
+          category: { $in: ["message", "assignment"] },
         },
         { $set: { readAt: new Date(), targetPath: "" } },
       );
@@ -920,7 +920,7 @@ router.patch("/:id/cancel-assignment", requireAuth, requireRole("manager"), asyn
       }));
     }
     notices.push(createNotifications([previousRepairerId], {
-      category: "assignment",
+      category: "ticket_decision",
       title: `Assignment cancelled: ${ticket.ticketNumber}`,
       message: `The Manager cancelled this job assignment. Reason: ${decision.reason}`,
       targetPath: "/repairer/overview",
@@ -992,7 +992,7 @@ router.patch("/:id/stop-work", requireAuth, requireRole("manager"), async (req, 
     }
 
     stopWorkNotifications.push(createNotifications([repairerId], {
-      category: "ticket_status",
+      category: "ticket_decision",
       title: `Work stopped: ${ticket.ticketNumber}`,
       message: `The Facility Manager has stopped work on this assigned job. Reason: ${decision.reason}`,
       targetPath: "/repairer/history",
