@@ -115,7 +115,7 @@ test("prevents existing ticket history events from being updated or deleted", as
     () => TicketEvent.updateMany({}, { $set: { eventType: "status_changed" } }),
     () => TicketEvent.findOneAndUpdate({}, { $set: { eventType: "status_changed" } }),
     () => TicketEvent.replaceOne({}, makeEvent()),
-    () => TicketEvent.findOneAndReplace({}, validEvent()),
+    () => TicketEvent.findOneAndReplace({}, makeEvent()),
     () => TicketEvent.deleteOne({}),
     () => TicketEvent.deleteMany({}),
     () => TicketEvent.findOneAndDelete({}),
