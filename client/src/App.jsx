@@ -581,7 +581,6 @@ function App() {
   const [managerSetupRetry, setManagerSetupRetry] = useState(0);
   const { token, user } = session;
   const sessionRef = useRef(session);
-  sessionRef.current = session;
 
   const expireSessionLocally = useCallback((message) => {
     const activeSession = sessionRef.current;
@@ -719,7 +718,7 @@ function App() {
   }, [token, user?.role]);
 
   useEffect(() => {
-    refreshTicketCount();
+    void Promise.resolve().then(refreshTicketCount);
   }, [refreshTicketCount]);
 
   const refreshUnreadCount = useCallback(async () => {
