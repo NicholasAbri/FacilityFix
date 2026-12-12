@@ -24,6 +24,7 @@ const notificationSchema = new mongoose.Schema(
         "email",
         "access",
         "security",
+        "ticket_decision",
         "announcement",
         "message",
         "general",
