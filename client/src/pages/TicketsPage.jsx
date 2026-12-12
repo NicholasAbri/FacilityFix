@@ -1107,8 +1107,9 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         </>
       )}
 
-      <TicketReasonModal
-        open={Boolean(decisionTicket)}
+      {decisionTicket && (
+        <TicketReasonModal
+        open={true}
         ticketNumber={decisionTicket?.ticket?.ticketNumber || ""}
         title={
           decisionTicket?.action === "cancel" ? "Cancel this ticket?" :
@@ -1134,7 +1135,8 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         isLoading={Boolean(updatingTicketId)}
         onConfirm={handleTicketDecision}
         onCancel={() => setDecisionTicket(null)}
-      />
+        />
+      )}
 
       <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </section>
