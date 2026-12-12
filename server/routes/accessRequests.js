@@ -110,11 +110,15 @@ router.patch("/:id/approve", async (req, res) => {
       }
 
       const { name, email, passwordHash } = claimed;
-      const [existingUser, repairerRecord, reporterRecord] = await Promise.all([
-        User.findOne({ email }).session(session),
-        RepairerAuthorization.findOne({ email }).session(session),
-        ReporterAuthorization.findOne({ email }).session(session),
-      ]);
+
+      // Keep all operations on this transaction session sequential.
+      const existingUser = await User.findOne({ email }).session(session);
+      const repairerRecord = await RepairerAuthorization.findOne({
+        email,
+      }).session(session);
+      const reporterRecord = await ReporterAuthorization.findOne({
+        email,
+      }).session(session);
 
       if (existingUser || repairerRecord || reporterRecord || !passwordHash) {
         const error = new Error(
