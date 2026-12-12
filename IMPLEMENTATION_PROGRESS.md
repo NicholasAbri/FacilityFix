@@ -1081,3 +1081,24 @@ No production deployment, production data mutation, or `main` branch change was 
 6. Do not run mutating checks against production or switch the local database away from the established `test` database without explicit agreement.
 
 No production deployment, production data mutation or `main` branch change was performed.
+
+
+### Phase 10 — Manager profile-photo decision integrity and audit extension
+
+**Implemented on `facilityfix-development`; local verification is pending.**
+
+- Manager profile-photo approval and rejection now re-read the pending request and linked Reporter/Repairer inside a MongoDB transaction.
+- On approval, the user's active profile photo, the request's reviewed status and the Manager audit event commit together. On rejection, the request status and audit event commit together while the user's existing active photo remains unchanged.
+- The audit event records the Manager, the reviewed account's name, request ID, decision and relevant photo-state change. It does not store the image URL, Cloudinary public ID, email address or credentials.
+- Concurrent decisions cannot both successfully process the same pending request; the request is conditionally fetched by both its ID and pending status inside the transaction.
+- Cloudinary cleanup and the in-app notification run after the database commit. A cleanup or notification failure does not undo a completed decision or turn a committed decision into a misleading failed response.
+- Added model validation tests for profile-photo approval and rejection audit actions, and added labels to the Facility Information audit history.
+
+**Verification required after pulling:**
+1. Run `npm --prefix server test`.
+2. Run `node --check server/routes/manager.js` and `node --check server/models/FacilityAuditEvent.js`.
+3. Run `npm --prefix client run build`.
+4. Open Manager → Facility Information and confirm the expanded audit history displays the new profile-photo decision labels.
+5. Do not approve/reject existing users' pending requests just to test this change. A data-changing workflow check requires a dedicated disposable test account and explicit agreement.
+
+No production deployment, production data mutation or `main` branch change was performed.
