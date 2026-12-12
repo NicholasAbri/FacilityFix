@@ -268,7 +268,7 @@ function ReportsPage({ token, user }) {
                 Status
                 <select value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
                   <option value="">All statuses</option>
-                  {["Submitted", "In Progress", "Work Completed", "Resolved"].map((value) => <option key={value}>{value}</option>)}
+                  {["Submitted", "In Progress", "Work Completed", "Resolved", "Rejected", "Cancelled"].map((value) => <option key={value}>{value}</option>)}
                 </select>
               </label>
               <label>
