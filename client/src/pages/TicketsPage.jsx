@@ -40,6 +40,8 @@ function statusColors(status) {
     "In Progress": { background: "#fff7ed", color: "#c2410c" },
     "Work Completed": { background: "#f0fdf4", color: "#15803d" },
     Resolved: { background: "#ecfdf5", color: "#047857" },
+    Rejected: { background: "#fef2f2", color: "#b91c1c" },
+    Cancelled: { background: "#f1f5f9", color: "#475569" },
   };
 
   return styles[status] || { background: "#f1f5f9", color: "#475569" };
