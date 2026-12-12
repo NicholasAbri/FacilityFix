@@ -38,6 +38,13 @@ const TICKETS_API = API_URLS.tickets;
 const DEFAULT_PINNED = false;
 const SIDEBAR_KEY = "facilityfix_sidebar_pinned";
 const THEME_KEY = "facilityfix_theme";
+const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+const DEFAULT_SESSION_WARNING_BEFORE_MS = 2 * 60 * 1000;
+
+function readStoredDuration(key, fallback) {
+  const stored = Number(sessionStorage.getItem(key));
+  return Number.isFinite(stored) && stored > 0 ? stored : fallback;
+}
 
 function getSavedTheme() {
   try {
@@ -565,6 +572,12 @@ function App() {
   const [idleExpiresAt, setIdleExpiresAt] = useState(() => (
     sessionStorage.getItem("facilityfix_idle_expires_at") || ""
   ));
+  const [idleTimeoutMs, setIdleTimeoutMs] = useState(() => (
+    readStoredDuration("facilityfix_idle_timeout_ms", DEFAULT_SESSION_IDLE_TIMEOUT_MS)
+  ));
+  const [idleWarningBeforeMs, setIdleWarningBeforeMs] = useState(() => (
+    readStoredDuration("facilityfix_idle_warning_before_ms", DEFAULT_SESSION_WARNING_BEFORE_MS)
+  ));
   const [serverClockOffsetMs, setServerClockOffsetMs] = useState(() => {
     const storedOffset = Number(sessionStorage.getItem("facilityfix_server_clock_offset_ms"));
     return Number.isFinite(storedOffset) ? storedOffset : 0;
@@ -597,7 +610,11 @@ function App() {
     sessionStorage.removeItem("facilityfix_user");
     sessionStorage.removeItem("facilityfix_session_id");
     sessionStorage.removeItem("facilityfix_idle_expires_at");
+    sessionStorage.removeItem("facilityfix_idle_timeout_ms");
+    sessionStorage.removeItem("facilityfix_idle_warning_before_ms");
     sessionStorage.removeItem("facilityfix_server_clock_offset_ms");
+    setIdleTimeoutMs(DEFAULT_SESSION_IDLE_TIMEOUT_MS);
+    setIdleWarningBeforeMs(DEFAULT_SESSION_WARNING_BEFORE_MS);
     setServerClockOffsetMs(0);
 
     const signedOutSession = { token: null, user: null };
@@ -621,6 +638,7 @@ function App() {
     sessionId,
     idleExpiresAt,
     serverClockOffsetMs,
+    warningBeforeMs: idleWarningBeforeMs,
     onExpire: expireSessionLocally,
   });
 
@@ -772,6 +790,14 @@ function App() {
 
     const nextSessionId = loginSession?.id || "";
     const nextIdleExpiresAt = loginSession?.idleExpiresAt || "";
+    const nextIdleTimeoutMs =
+      Number.isFinite(loginSession?.idleTimeoutMs) && loginSession.idleTimeoutMs > 0
+        ? loginSession.idleTimeoutMs
+        : DEFAULT_SESSION_IDLE_TIMEOUT_MS;
+    const nextIdleWarningBeforeMs =
+      Number.isFinite(loginSession?.warningBeforeMs) && loginSession.warningBeforeMs > 0
+        ? loginSession.warningBeforeMs
+        : DEFAULT_SESSION_WARNING_BEFORE_MS;
     const loginServerTime = Date.parse(loginSession?.serverTime || "");
     const nextServerClockOffsetMs = Number.isFinite(loginServerTime)
       ? loginServerTime - Date.now()
@@ -784,12 +810,19 @@ function App() {
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
     sessionStorage.setItem("facilityfix_session_id", nextSessionId);
     sessionStorage.setItem("facilityfix_idle_expires_at", nextIdleExpiresAt);
+    sessionStorage.setItem("facilityfix_idle_timeout_ms", String(nextIdleTimeoutMs));
+    sessionStorage.setItem(
+      "facilityfix_idle_warning_before_ms",
+      String(nextIdleWarningBeforeMs),
+    );
     sessionStorage.setItem(
       "facilityfix_server_clock_offset_ms",
       String(nextServerClockOffsetMs),
     );
     setSessionId(nextSessionId);
     setIdleExpiresAt(nextIdleExpiresAt);
+    setIdleTimeoutMs(nextIdleTimeoutMs);
+    setIdleWarningBeforeMs(nextIdleWarningBeforeMs);
     setServerClockOffsetMs(nextServerClockOffsetMs);
     setLogoutWarning("");
     setSession(nextSession);
@@ -1200,7 +1233,8 @@ function App() {
             <p className="eyebrow">SESSION SECURITY</p>
             <h2 id="idle-session-title">Are you still using FacilityFix?</h2>
             <p className="idle-session-description">
-              For security, FacilityFix signs you out after 30 minutes without detected activity.
+              For security, FacilityFix signs you out after {Math.round(idleTimeoutMs / 60000)}{" "}
+              {Math.round(idleTimeoutMs / 60000) === 1 ? "minute" : "minutes"} without detected activity.
             </p>
             <p className="idle-session-timer" role="timer" aria-live="off" aria-atomic="true">
               Time remaining:{" "}
@@ -1218,7 +1252,7 @@ function App() {
               className="idle-session-continue"
               type="button"
               disabled={isSessionExtending}
-              onClick={() => { void staySignedIn(); }}
+              onClick={staySignedIn}
             >
               {isSessionExtending ? "Extending session…" : "Stay signed in"}
             </button>
