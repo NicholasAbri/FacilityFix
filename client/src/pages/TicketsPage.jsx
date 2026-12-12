@@ -2,6 +2,7 @@ import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
+import TicketReasonModal from "../components/TicketReasonModal";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
@@ -204,6 +205,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const [facility, setFacility] = useState(null);
   const [facilityLoading, setFacilityLoading] = useState(false);
   const [facilityError, setFacilityError] = useState("");
+  const [decisionTicket, setDecisionTicket] = useState(null);
 
   const isManagerView = title === "All Maintenance Tickets";
 
@@ -283,6 +285,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           if (
             !updatedTicket ||
             updatedTicket.assignedRepairer ||
+            updatedTicket.hasBeenAssigned ||
             updatedTicket.status !== "Submitted"
           ) {
             return null;
@@ -359,7 +362,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
   function handleStartEdit(ticket) {
     // Reporters can only edit unassigned Submitted tickets.
-    if (ticket.status !== "Submitted" || ticket.assignedRepairer) {
+    if (ticket.status !== "Submitted" || ticket.assignedRepairer || ticket.hasBeenAssigned) {
       setError(
         "This ticket can no longer be edited because it has been assigned or its status has changed.",
       );
@@ -449,6 +452,53 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     }
   }
 
+
+  async function handleTicketDecision(reason) {
+    if (!decisionTicket) return;
+
+    const { ticket, action } = decisionTicket;
+    const endpointByAction = {
+      cancel: "cancel",
+      reject: "reject",
+      cancelAssignment: "cancel-assignment",
+      stopWork: "stop-work",
+    };
+    const endpoint = endpointByAction[action];
+    if (!endpoint) return;
+
+    setUpdatingTicketId(ticket._id);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(`${API_URL}/${ticket._id}/${endpoint}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await response.json();
+
+      if (response.status === 401) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to complete this ticket action.");
+      }
+
+      setSuccess(data.message || "Ticket decision recorded.");
+      setDecisionTicket(null);
+      invalidateSessionCache(token, cacheKey);
+      await loadTickets({ showLoading: false, force: true });
+    } catch (decisionError) {
+      setError(decisionError.message || "Unable to complete this ticket action.");
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  }
+
   // Save reporter ticket edits.
   async function handleSaveEdit(event) {
     event.preventDefault();
@@ -458,6 +508,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     // Extra client-side protection.
     if (
       editingTicket.assignedRepairer ||
+      editingTicket.hasBeenAssigned ||
       editingTicket.status !== "Submitted"
     ) {
       setEditingTicket(null);
@@ -524,6 +575,14 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     (ticket) => ticket.status === "Resolved",
   ).length;
 
+  const rejectedCount = tickets.filter(
+    (ticket) => ticket.status === "Rejected",
+  ).length;
+
+  const cancelledCount = tickets.filter(
+    (ticket) => ticket.status === "Cancelled",
+  ).length;
+
   // Status filters work for both Manager and Reporter.
   const filters = [
     { value: "All", label: "All", count: tickets.length },
@@ -535,6 +594,8 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       count: completedCount,
     },
     { value: "Resolved", label: "Resolved", count: resolvedCount },
+    { value: "Rejected", label: "Rejected", count: rejectedCount },
+    { value: "Cancelled", label: "Cancelled", count: cancelledCount },
   ];
 
   const filteredTickets =
@@ -682,7 +743,30 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                 const canReporterEdit =
                   title === "My Tickets" &&
                   ticket.status === "Submitted" &&
-                  !ticket.assignedRepairer;
+                  !ticket.assignedRepairer &&
+                  !ticket.hasBeenAssigned;
+
+                const canReporterCancel =
+                  title === "My Tickets" &&
+                  ticket.status === "Submitted" &&
+                  !ticket.assignedRepairer &&
+                  !ticket.hasBeenAssigned;
+
+                const canManagerReject =
+                  isManagerView &&
+                  ticket.status === "Submitted" &&
+                  !ticket.assignedRepairer &&
+                  !ticket.hasBeenAssigned;
+
+                const canManagerCancelAssignment =
+                  isManagerView &&
+                  ticket.status === "Submitted" &&
+                  Boolean(ticket.assignedRepairer);
+
+                const canManagerStopWork =
+                  isManagerView &&
+                  ticket.status === "In Progress" &&
+                  Boolean(ticket.assignedRepairer);
 
                 return (
                   <article className="ticket-card" key={ticket._id}>
@@ -818,6 +902,19 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                       Created: {new Date(ticket.createdAt).toLocaleString()}
                     </small>
 
+                    {(ticket.status === "Rejected" || ticket.status === "Cancelled") &&
+                      ticket.closureReason && (
+                        <div className="ticket-closure-details">
+                          <strong>
+                            {ticket.status === "Rejected" ? "Rejection reason" : "Cancellation reason"}
+                          </strong>
+                          <p>{ticket.closureReason}</p>
+                          {ticket.closedAt && (
+                            <small>Recorded: {new Date(ticket.closedAt).toLocaleString()}</small>
+                          )}
+                        </div>
+                      )}
+
                     {/* MANAGER-ONLY ACTION */}
                     {isManagerView && (
                       <div
@@ -867,6 +964,10 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                           >
                             ✓ This ticket is resolved.
                           </p>
+                        ) : ["Cancelled", "Rejected"].includes(ticket.status) ? (
+                          <p className="section-description">
+                            This ticket is closed and remains in the facility records.
+                          </p>
                         ) : (
                           <p className="section-description">
                             {ticket.status === "Submitted"
@@ -874,11 +975,46 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                               : "Waiting for the assigned repairer to mark work completed."}
                           </p>
                         )}
+
+                        {(canManagerReject || canManagerCancelAssignment || canManagerStopWork) && (
+                          <div className="ticket-decision-actions">
+                            {canManagerReject && (
+                              <button
+                                type="button"
+                                className="ticket-decision-danger"
+                                onClick={() => setDecisionTicket({ ticket, action: "reject" })}
+                                disabled={updatingTicketId === ticket._id}
+                              >
+                                Reject Ticket
+                              </button>
+                            )}
+                            {canManagerCancelAssignment && (
+                              <button
+                                type="button"
+                                className="ticket-decision-secondary"
+                                onClick={() => setDecisionTicket({ ticket, action: "cancelAssignment" })}
+                                disabled={updatingTicketId === ticket._id}
+                              >
+                                Cancel Assignment
+                              </button>
+                            )}
+                            {canManagerStopWork && (
+                              <button
+                                type="button"
+                                className="ticket-decision-danger"
+                                onClick={() => setDecisionTicket({ ticket, action: "stopWork" })}
+                                disabled={updatingTicketId === ticket._id}
+                              >
+                                Stop Work &amp; Cancel Ticket
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
 
                     {/* REPORTER EDITING */}
-                    {canReporterEdit && editingTicket?._id !== ticket._id && (
+                    {(canReporterEdit || canReporterCancel) && editingTicket?._id !== ticket._id && (
                       <div className="ticket-actions">
                         <button
                           type="button"
@@ -887,6 +1023,16 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                         >
                           Edit Ticket
                         </button>
+                        {canReporterCancel && (
+                          <button
+                            type="button"
+                            className="ticket-decision-danger"
+                            onClick={() => setDecisionTicket({ ticket, action: "cancel" })}
+                            disabled={updatingTicketId === ticket._id}
+                          >
+                            Cancel Ticket
+                          </button>
+                        )}
                       </div>
                     )}
 
@@ -960,6 +1106,35 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           )}
         </>
       )}
+
+      <TicketReasonModal
+        open={Boolean(decisionTicket)}
+        ticketNumber={decisionTicket?.ticket?.ticketNumber || ""}
+        title={
+          decisionTicket?.action === "cancel" ? "Cancel this ticket?" :
+          decisionTicket?.action === "reject" ? "Reject this ticket?" :
+          decisionTicket?.action === "cancelAssignment" ? "Cancel this assignment?" :
+          "Stop work and cancel this ticket?"
+        }
+        description={
+          decisionTicket?.action === "cancel"
+            ? "You can cancel only before a Repairer has ever been assigned. This action is immediate and will remain in the ticket records."
+            : decisionTicket?.action === "reject"
+              ? "Reject only if this unassigned ticket should not proceed. The Reporter will be notified."
+              : decisionTicket?.action === "cancelAssignment"
+                ? "The ticket will return to the unassigned queue. The Reporter and former Repairer will be notified."
+                : "This is for exceptional circumstances only. The Reporter and assigned Repairer will be notified."
+        }
+        confirmLabel={
+          decisionTicket?.action === "cancel" ? "Cancel Ticket" :
+          decisionTicket?.action === "reject" ? "Reject Ticket" :
+          decisionTicket?.action === "cancelAssignment" ? "Cancel Assignment" :
+          "Stop Work"
+        }
+        isLoading={Boolean(updatingTicketId)}
+        onConfirm={handleTicketDecision}
+        onCancel={() => setDecisionTicket(null)}
+      />
 
       <ImagePreviewModal key={previewImage?.ticketNumber || "closed"} image={previewImage} onClose={handleCloseImage} />
     </section>
