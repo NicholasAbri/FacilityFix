@@ -3,7 +3,6 @@ import { API_URLS } from "../config/api";
 
 const WARNING_BEFORE_MS = 2 * 60 * 1000;
 const ACTIVITY_THROTTLE_MS = 20 * 1000;
-const NEAR_EXPIRY_FORCE_WINDOW_MS = 60 * 1000;
 
 function expiryStorageKey(sessionId) {
   return `facilityfix_idle_expiry_${sessionId}`;
@@ -217,8 +216,7 @@ export default function useIdleSession({
 
         if (
           !force &&
-          now - lastActivitySentAt < ACTIVITY_THROTTLE_MS &&
-          remaining > NEAR_EXPIRY_FORCE_WINDOW_MS
+          now - lastActivitySentAt < ACTIVITY_THROTTLE_MS
         ) {
           return false;
         }
