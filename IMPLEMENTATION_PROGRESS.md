@@ -1,5 +1,9 @@
 # FacilityFix Implementation Progress
 
+## Current post-demo UX sequence — 14 December 2026
+
+The current user-approved seven-phase post-demo UX roadmap is separate from the earlier technical-delivery phase history retained below. For the current redesign sequence, Phases 1–3 have been completed and the user has approved moving to Phase 4. **Phase 4 — Tickets and permissions is in progress** on `facilityfix-development`. Keep `main`, production data and deployed services untouched.
+
 ## Current position
 
 **Current active roadmap phase: Phase 10 — final security/data-integrity verification and the approved ticket-decision/Inbox feature slice.** Phase 2 setup was completed in the isolated `facilityfix_local_development` database. Phase 3 location integration was confirmed locally by the user. Phase 4 profile previews, role-based API access and email privacy rules are implemented; the user reported 50 server tests passing, a successful 49-module frontend build and successful backend syntax checks. Manual confirmation of the profile modal remains outstanding. Phase 5 messaging, separate internal discussions, reassignment access rules, unread handling and Inbox preferences are now implemented on `facilityfix-development`; fresh local tests, build and browser verification are pending.
@@ -1364,3 +1368,29 @@ The additional management-list search/filter implementation was moved to the sep
 - No ticket API, workflow permission, database, Reports page, `main` branch or production deployment was changed.
 
 **Verification after pulling:** run `npm run lint` and `npm run build` in `client`; inspect the Manager Overview with and without urgent/high-priority active tickets, confirm Resolved/Rejected/Cancelled records do not appear in the attention panel, and review desktop, mobile and dark-mode layouts.
+
+
+## Post-demo UX Phase 4 — Tickets and permissions (14 December 2026)
+
+### Implemented checkpoint — first batch
+
+- Added a Reporter-only, read-only facility-wide maintenance board at `GET /api/tickets/facility-board` and the Reporter workspace route `/report/board`.
+- Kept `My Tickets` personal and unchanged as the place where the Reporter can edit or cancel their own eligible Submitted tickets.
+- The facility board includes ticket reference, location, issue description, urgency, status, creation/update dates, and the reporting person's name. It identifies the signed-in Reporter's own reports.
+- The board API uses a server-side allowlist serializer. It does not return Reporter email, profile data, ticket photos, assignment details/notes, closure reasons, or conversation data. The endpoint is Reporter-role protected.
+- Existing ticket edit/cancel, assignment, status-transition, participant-profile and conversation permissions have not been broadened by the board.
+- Added unit tests for the Reporter board serializer's field allowlist, own-ticket marker, legacy/missing Reporter handling and name-only identity exposure.
+- Added search and urgency controls to Manager New & Unassigned Tickets, Manager All Tickets, Reporter My Tickets, Repairer Assigned Jobs and Repairer Work History. Existing status filters remain. The Reporter Facility Board has status, urgency and search filters as well.
+- Search fields are limited to information available to each role. The filters are local to the currently permitted ticket set; they do not broaden API access.
+
+### Verification required
+
+1. Run `npm --prefix server test` to execute the new Reporter-board privacy tests with the existing backend test suite.
+2. Run `npm --prefix client run lint` and `npm --prefix client run build`.
+3. Verify the Reporter Facility Board displays reports from multiple Reporter test accounts, showing only the Reporter name for other people's tickets.
+4. Confirm the board has no Edit, Cancel, assignment or conversation actions for another Reporter's ticket.
+5. Confirm My Tickets remains limited to the signed-in Reporter's own records and that existing edit/cancel eligibility remains unchanged.
+6. Test search and urgency/status filters on Manager, Reporter and Repairer ticket lists, including no-match and clear-search states.
+7. Repeat key checks on mobile and in Light/Dark appearance.
+
+The frontend Vercel preview build passed for commit `45bbe3e`; later commits in this batch include search-field wording and route-comment cleanup, with the latest commit awaiting its corresponding preview deployment check. Local backend tests and manual role-by-role browser verification have not yet been reported. No production data, `main` branch, or live deployment target was changed.
