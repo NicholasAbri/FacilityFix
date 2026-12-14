@@ -1,8 +1,8 @@
-import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { invalidateSessionCache } from "../utils/sessionCache";
+import { Camera, ImagePlus } from "lucide-react";
 import FacilityLocationSelector from "../components/FacilityLocationSelector";
 
 const API_URL = API_URLS.tickets;
@@ -32,6 +32,7 @@ function ReporterPage({ token, onTicketsChanged }) {
   const [submittedTicket, setSubmittedTicket] = useState(null);
 
   const photoInputRef = useRef(null);
+  const cameraInputRef = useRef(null);
 
   // Clean up the temporary image preview when it changes
   // or when this component is removed.
@@ -107,6 +108,9 @@ function ReporterPage({ token, onTicketsChanged }) {
 
     if (photoInputRef.current) {
       photoInputRef.current.value = "";
+    }
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = "";
     }
   }
 
@@ -189,78 +193,170 @@ function ReporterPage({ token, onTicketsChanged }) {
 
   return (
     <section className="form-section reporter-form-section">
-      <h2>Report a maintenance issue</h2>
-
-      <p className="section-description">
-        Tell us what needs fixing and where the issue occurred. You may also
-        attach a photo to help explain the problem.
-      </p>
-
-      <form onSubmit={handleSubmit}>
-        <FacilityLocationSelector
-          token={token}
-          value={locationSelection}
-          onChange={setLocationSelection}
-          disabled={submitting}
-        />
-
-        <label htmlFor="description">Issue description</label>
-
-        <textarea
-          id="description"
-          name="description"
-          value={form.description}
-          onChange={handleChange}
-          placeholder="Describe the maintenance issue..."
-          rows={4}
-          required
-        />
-
-        <label htmlFor="urgency">
-          How quickly does this issue need attention?
-        </label>
-
-        <FacilitySelect
-          id="urgency"
-          name="urgency"
-          value={form.urgency}
-          onChange={handleChange}
-        >
-          <option value="Not urgent">Not urgent</option>
-          <option value="Needs attention soon">Needs attention soon</option>
-          <option value="Urgent">Urgent</option>
-        </FacilitySelect>
-
-        {/* OPTIONAL PHOTO UPLOAD */}
-        <div className="photo-upload-field">
-          <label htmlFor="ticket-photo">Attach a photo (optional)</label>
-
-          <p className="field-help">
-            JPG, PNG or WebP. Maximum file size: 5 MB.
+      <div className="reporter-form-heading">
+        <div>
+          <p className="eyebrow">NEW MAINTENANCE REPORT</p>
+          <h2>Report a maintenance issue</h2>
+          <p className="section-description">
+            Tell us what needs attention, where it happened and how urgently it
+            needs to be handled.
           </p>
+        </div>
+      </div>
+
+      <form className="reporter-ticket-form" onSubmit={handleSubmit}>
+        <section className="reporter-form-block reporter-form-location-block">
+          <div className="reporter-form-block-heading">
+            <span className="reporter-form-step">01</span>
+            <div>
+              <h3>Issue location</h3>
+              <p>Choose the facility area where the issue occurred.</p>
+            </div>
+          </div>
+
+          <FacilityLocationSelector
+            token={token}
+            value={locationSelection}
+            onChange={setLocationSelection}
+            disabled={submitting}
+          />
+        </section>
+
+        <section className="reporter-form-block">
+          <div className="reporter-form-block-heading">
+            <span className="reporter-form-step">02</span>
+            <div>
+              <h3>Describe the issue</h3>
+              <p>Include the problem and any details that may help resolve it.</p>
+            </div>
+          </div>
+
+          <label htmlFor="description">Issue description</label>
+          <textarea
+            id="description"
+            name="description"
+            value={form.description}
+            onChange={handleChange}
+            placeholder="Describe what is wrong..."
+            rows={5}
+            required
+            disabled={submitting}
+          />
+        </section>
+
+        <section className="reporter-form-block">
+          <div className="reporter-form-block-heading">
+            <span className="reporter-form-step">03</span>
+            <div>
+              <h3>How urgent is it?</h3>
+              <p>Choose the level of attention this issue needs.</p>
+            </div>
+          </div>
+
+          <fieldset className="reporter-urgency-options" disabled={submitting}>
+            <legend className="visually-hidden">Issue urgency</legend>
+            {[
+              {
+                value: "Not urgent",
+                label: "Not urgent",
+                description: "Routine maintenance",
+              },
+              {
+                value: "Needs attention soon",
+                label: "Needs attention soon",
+                description: "Should be addressed soon",
+              },
+              {
+                value: "Urgent",
+                label: "Urgent",
+                description: "Requires prompt attention",
+              },
+            ].map((option) => (
+              <label
+                className={"reporter-urgency-option" + (form.urgency === option.value ? " is-selected" : "")}
+                key={option.value}
+              >
+                <input
+                  type="radio"
+                  name="urgency"
+                  value={option.value}
+                  checked={form.urgency === option.value}
+                  onChange={handleChange}
+                />
+                <span className="reporter-urgency-option-copy">
+                  <strong>{option.label}</strong>
+                  <small>{option.description}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        </section>
+
+        <section className="reporter-form-block reporter-photo-block">
+          <div className="reporter-form-block-heading">
+            <span className="reporter-form-step">04</span>
+            <div>
+              <h3>Supporting photo <span>(optional)</span></h3>
+              <p>Add an image to help explain the issue. You can choose an existing photo or take a new one.</p>
+            </div>
+          </div>
 
           <input
             ref={photoInputRef}
             id="ticket-photo"
+            className="reporter-hidden-file-input"
             name="photo"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={handlePhotoChange}
             disabled={submitting}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+          <input
+            ref={cameraInputRef}
+            id="ticket-camera"
+            className="reporter-hidden-file-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            onChange={handlePhotoChange}
+            disabled={submitting}
+            tabIndex={-1}
+            aria-hidden="true"
           />
 
-          {photoPreview && (
-            <div className="photo-preview">
+          {!photoPreview ? (
+            <div className="reporter-photo-actions">
+              <button
+                type="button"
+                className="reporter-photo-source-button"
+                onClick={() => photoInputRef.current?.click()}
+                disabled={submitting}
+              >
+                <ImagePlus size={17} aria-hidden="true" />
+                Choose from device
+              </button>
+              <button
+                type="button"
+                className="reporter-photo-source-button reporter-photo-camera-button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={submitting}
+              >
+                <Camera size={17} aria-hidden="true" />
+                Take a photo
+              </button>
+            </div>
+          ) : (
+            <div className="photo-preview reporter-photo-preview">
               <img
                 src={photoPreview}
                 alt="Preview of the selected maintenance issue"
               />
-
               <div className="photo-preview-details">
                 <span>{photo.name}</span>
-                <small>{(photo.size / (1024 * 1024)).toFixed(2)} MB</small>
+                <small>{(photo.size / (1024 * 1024)).toFixed(2)} MB · Maximum 5 MB</small>
               </div>
-
               <button
                 type="button"
                 className="remove-photo-button"
@@ -271,11 +367,15 @@ function ReporterPage({ token, onTicketsChanged }) {
               </button>
             </div>
           )}
-        </div>
+          <p className="reporter-photo-help">JPG, PNG or WebP · Maximum file size: 5 MB.</p>
+          <p className="reporter-photo-help">On supported phones, “Take a photo” opens your rear camera.</p>
+        </section>
 
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Submitting..." : "Submit ticket"}
-        </button>
+        <div className="reporter-form-submit">
+          <button type="submit" disabled={submitting}>
+            {submitting ? "Submitting..." : "Submit maintenance report"}
+          </button>
+        </div>
       </form>
 
       {error && (
