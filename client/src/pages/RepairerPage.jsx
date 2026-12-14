@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
+import TicketListControls from "../components/TicketListControls";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
@@ -25,6 +26,8 @@ function RepairerPage({ token }) {
   const [updatingTicketId, setUpdatingTicketId] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [urgencyFilter, setUrgencyFilter] = useState("");
 
   const [assignmentNotification, setAssignmentNotification] = useState(null);
   const [acknowledging, setAcknowledging] = useState(false);
@@ -290,11 +293,27 @@ function RepairerPage({ token }) {
     (ticket) => ticket.status === "Resolved",
   ).length;
 
-  // Filter active jobs according to the selected oval menu.
-  const filteredTickets =
-    statusFilter === "All"
-      ? activeTickets
-      : activeTickets.filter((ticket) => ticket.status === statusFilter);
+  // Apply the status, urgency and search filters to the permitted assigned jobs.
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
+  const filteredTickets = activeTickets.filter((ticket) => {
+    if (statusFilter !== "All" && ticket.status !== statusFilter) return false;
+
+    const urgency = displayUrgency(ticket.urgency);
+    if (urgencyFilter && urgency !== urgencyFilter) return false;
+    if (!normalizedSearch) return true;
+
+    return [
+      ticket.ticketNumber,
+      ticket.location,
+      ticket.description,
+      ticket.status,
+      urgency,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalizedSearch);
+  });
 
   const filters = [
     { value: "All", label: "All", count: activeTickets.length },
@@ -416,6 +435,16 @@ function RepairerPage({ token }) {
               </div>
             </div>
 
+            <TicketListControls
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              urgencyValue={urgencyFilter}
+              onUrgencyChange={setUrgencyFilter}
+              resultCount={filteredTickets.length}
+              totalCount={activeTickets.length}
+              searchPlaceholder="Ticket number, location or issue description"
+            />
+
             {/* OVAL STATUS FILTERS */}
             <div
               className="repairer-status-filters"
@@ -469,15 +498,15 @@ function RepairerPage({ token }) {
             {filteredTickets.length === 0 ? (
               <div className="repairer-empty-state">
                 <h3>
-                  {statusFilter === "All"
+                  {activeTickets.length === 0
                     ? "No active jobs"
-                    : `No ${statusFilter.toLowerCase()} jobs`}
+                    : "No jobs match your filters"}
                 </h3>
 
                 <p>
-                  {statusFilter === "All"
+                  {activeTickets.length === 0
                     ? "You have no submitted or in-progress jobs right now."
-                    : `You currently have no jobs with the status ${statusFilter}.`}{" "}
+                    : "Try changing your search, urgency or status filter."}{" "}
                   Completed jobs are available in your{" "}
                   <Link to="/repairer/history">Work History</Link>.
                 </p>
