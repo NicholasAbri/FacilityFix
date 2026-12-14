@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import FacilityLocationSelector from "../components/FacilityLocationSelector";
@@ -119,7 +120,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
               submitReview("add_to_catalogue");
             }}>
               <label htmlFor={`review-floor-${ticket._id}`}>Floor / level</label>
-              <select
+              <FacilitySelect
                 id={`review-floor-${ticket._id}`}
                 value={selectedFloorId}
                 onChange={(event) => setFloorId(event.target.value)}
@@ -129,10 +130,10 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
                 {activeFloors.map((floor) => (
                   <option key={floor.id} value={floor.id}>{floor.name}</option>
                 ))}
-              </select>
+              </FacilitySelect>
 
               <label htmlFor={`review-type-${ticket._id}`}>Space type</label>
-              <select
+              <FacilitySelect
                 id={`review-type-${ticket._id}`}
                 value={selectedSpaceTypeId}
                 onChange={(event) => setSpaceTypeId(event.target.value)}
@@ -142,7 +143,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
                 {activeSpaceTypes.map((type) => (
                   <option key={type.id} value={type.id}>{type.name}</option>
                 ))}
-              </select>
+              </FacilitySelect>
 
               <label htmlFor={`review-name-${ticket._id}`}>Catalogue space name</label>
               <input
@@ -1064,7 +1065,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                           How quickly does this issue need attention?
                         </label>
 
-                        <select
+                        <FacilitySelect
                           id={`edit-urgency-${ticket._id}`}
                           name="urgency"
                           value={editForm.urgency}
@@ -1075,7 +1076,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                             Needs attention soon
                           </option>
                           <option value="Urgent">Urgent</option>
-                        </select>
+                        </FacilitySelect>
 
                         <div className="ticket-edit-actions">
                           <button type="submit" disabled={savingEdit}>
