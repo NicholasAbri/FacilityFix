@@ -32,7 +32,8 @@ export function unlockNotificationAudio() {
     .catch(() => false);
 }
 
-// Uses the same short two-tone chime for live notifications and the Settings test.
+// Triple Notification Bell: three short, layered metallic strikes.
+// Shared by live notifications and the Settings sound test.
 export async function playNotificationChime() {
   const context = getAudioContext();
   if (!context) return false;
@@ -46,21 +47,32 @@ export async function playNotificationChime() {
 
   try {
     const now = context.currentTime;
-    [660, 880].forEach((frequency, index) => {
-      const startAt = now + index * 0.13;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
+    const strikes = [0, 0.24, 0.48];
+    const partials = [
+      { ratio: 1, level: 0.16 },
+      { ratio: 2.01, level: 0.075 },
+      { ratio: 2.4, level: 0.045 },
+      { ratio: 3.01, level: 0.025 },
+    ];
 
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(frequency, startAt);
-      gain.gain.setValueAtTime(0.0001, startAt);
-      gain.gain.exponentialRampToValueAtTime(0.2, startAt + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.28);
+    strikes.forEach((offset, strikeIndex) => {
+      const startAt = now + offset;
+      partials.forEach(({ ratio, level }) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const frequency = 880 * ratio;
 
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(startAt);
-      oscillator.stop(startAt + 0.29);
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(frequency, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.exponentialRampToValueAtTime(level, startAt + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.58);
+
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + 0.6);
+      });
     });
 
     return true;
