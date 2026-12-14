@@ -1275,3 +1275,15 @@ Implemented on `facilityfix-development`; local verification is pending.
 - Do not mark Phase 1 complete until the approved mobile logo asset is integrated and local/browser verification passes.
 
 No production deployment or change to `main` was made by this checkpoint.
+
+
+### Phase 1 brand asset follow-up — 14 December 2026
+
+**Correction to the preceding checkpoint:** the approved FacilityFix brand mark was located on the live site at `https://facilityfix-app.vercel.app/favicon.svg`. The exact 48×48 SVG (orange rounded-square tile with the house mark) has now been copied into `client/public/favicon.svg` on `facilityfix-development`. The mobile workspace header now renders this same asset at the far left, beside the page title; the user's avatar remains at the far right. The SVG's orange tile is part of the asset itself, so no separate white background is added.
+
+- Brand asset commit: `6f7d01d6eb2005283ef3d7944da4fa73de0fdafb`.
+- Mobile header markup commit: `977156250e9d6fb38e9b2a2c2e5db82a39fa27a9`.
+- Mobile header styling commit: `bae3d1211c0071c8502484267e1e968882af7614`.
+- Source: existing deployed main-site asset, read-only. No production source, deployment or configuration was modified.
+
+The asset and markup have been committed. Confirm the newest Vercel preview build and perform local mobile/desktop visual checks before signing off Phase 1.
