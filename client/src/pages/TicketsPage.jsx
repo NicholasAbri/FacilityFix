@@ -8,7 +8,7 @@ import TicketListControls from "../components/TicketListControls";
 import { Link } from "react-router-dom";
 import { Activity, ArrowRight, CalendarDays, Image as ImageIcon, MapPin, TriangleAlert, UserRound } from "lucide-react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const API_URL = API_URLS.tickets;
 
@@ -214,8 +214,20 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const [facilityLoading, setFacilityLoading] = useState(false);
   const [facilityError, setFacilityError] = useState("");
   const [decisionTicket, setDecisionTicket] = useState(null);
+  const [toast, setToast] = useState("");
+  const toastTimerRef = useRef(null);
 
   const isManagerView = title === "All Maintenance Tickets";
+
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
+
+  function showCancellationToast(message) {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(message);
+    toastTimerRef.current = setTimeout(() => setToast(""), 4000);
+  }
 
   useEffect(() => {
     if (!isManagerView) return undefined;
@@ -496,7 +508,19 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         throw new Error(data.message || "Unable to complete this ticket action.");
       }
 
-      setSuccess(data.message || "Ticket decision recorded.");
+      const cancelledTicket = action === "cancel" || action === "stopWork";
+
+      if (cancelledTicket) {
+        setSuccess("");
+        showCancellationToast(
+          isManagerView
+            ? `${ticket.ticketNumber} has been cancelled successfully.`
+            : `Your ticket ${ticket.ticketNumber} has been cancelled successfully.`,
+        );
+      } else {
+        setSuccess(data.message || "Ticket decision recorded.");
+      }
+
       setDecisionTicket(null);
       invalidateSessionCache(token, cacheKey);
       await loadTickets({ showLoading: false, force: true });
@@ -642,6 +666,20 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
   return (
     <section className="dashboard">
+      {toast && (
+        <div className="profile-toast success" role="status" aria-live="polite">
+          <span>{toast}</span>
+          <button
+            type="button"
+            className="profile-toast-close"
+            aria-label="Dismiss notification"
+            onClick={() => setToast("")}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* PAGE HEADING */}
       <div className="dashboard-heading">
         <div>
