@@ -1351,3 +1351,16 @@ The additional management-list search/filter implementation was moved to the sep
 - Kept the time-aware dashboard greeting separate; it continues to show “Good morning/afternoon/evening, [First Name]!”.
 - The welcome notice and greeting are implemented on `facilityfix-development`. Local lint and role-by-role browser verification remain required.
 - No authentication API, database, production deployment or `main` branch change was made.
+
+### Phase 3 — Manager dashboard checkpoint (14 December 2026)
+
+**First implementation checkpoint committed to `facilityfix-development`; local lint, build and desktop/mobile browser verification are pending.**
+
+- Reordered the Manager overview metrics around operational work: awaiting assignment, in progress, awaiting resolution, urgent active, total tickets and resolved tickets.
+- Kept Reporter/Repairer access statistics as a secondary row.
+- Added an Urgent and high-priority tickets panel. It includes only active workflow statuses (Submitted, In Progress and Work Completed), recognises the legacy urgent label, ranks urgency before priority and then older tickets, and shows no more than five records with a link to the Manager ticket list.
+- Preserved the separate unassigned queue and its View all destination; clarified that it contains new submissions waiting for a Repairer assignment.
+- Added responsive styling and dark-theme treatments for the new Manager-only overview elements.
+- No ticket API, workflow permission, database, Reports page, `main` branch or production deployment was changed.
+
+**Verification after pulling:** run `npm run lint` and `npm run build` in `client`; inspect the Manager Overview with and without urgent/high-priority active tickets, confirm Resolved/Rejected/Cancelled records do not appear in the attention panel, and review desktop, mobile and dark-mode layouts.
