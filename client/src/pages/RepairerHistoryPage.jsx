@@ -36,7 +36,7 @@ function statusColors(status) {
 function RepairerHistoryPage({ token }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [highlightedTicketId, setHighlightedTicketId] = useState("");
+  const [highlightedTicketId, setHighlightedTicketId] = useState(() => location.state?.highlightTicketId || "");
   const cacheKey = "tickets:repairer";
   const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
@@ -50,31 +50,28 @@ function RepairerHistoryPage({ token }) {
   const [searchTerm, setSearchTerm] = useState("");
   const [urgencyFilter, setUrgencyFilter] = useState("");
 
+  // Remove the one-time dashboard request from browser history.
   useEffect(() => {
-    const requestedHighlightId = location.state?.highlightTicketId;
-    if (!requestedHighlightId || loading) return;
-    if (!tickets.some((ticket) => ticket._id === requestedHighlightId)) return;
+    if (!location.state?.highlightTicketId) return;
 
-    setStatusFilter("All");
-    setSearchTerm("");
-    setUrgencyFilter("");
-    setHighlightedTicketId(requestedHighlightId);
+    const remainingState = { ...location.state };
+    delete remainingState.highlightTicketId;
+
     navigate(`${location.pathname}${location.search}${location.hash}`, {
       replace: true,
-      state: null,
+      state: Object.keys(remainingState).length ? remainingState : null,
     });
   }, [
     location.state,
     location.pathname,
     location.search,
     location.hash,
-    loading,
-    tickets,
     navigate,
   ]);
 
   useEffect(() => {
-    if (!highlightedTicketId) return undefined;
+    if (!highlightedTicketId || loading) return undefined;
+    if (!tickets.some((ticket) => ticket._id === highlightedTicketId)) return undefined;
 
     const frame = window.requestAnimationFrame(() => {
       document
@@ -87,7 +84,7 @@ function RepairerHistoryPage({ token }) {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timeout);
     };
-  }, [highlightedTicketId]);
+  }, [highlightedTicketId, tickets, loading]);
 
   useEffect(() => {
     let active = true;
