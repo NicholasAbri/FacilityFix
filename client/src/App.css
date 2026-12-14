@@ -864,7 +864,16 @@ footer {
 /* Reporter ticket editing */
 
 .ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
   margin-top: 18px;
+}
+
+.ticket-actions > button {
+  width: auto;
+  margin: 0;
 }
 
 .edit-ticket-button {
