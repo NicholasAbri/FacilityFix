@@ -8251,3 +8251,41 @@ footer {
     font-size: 1.65rem;
   }
 }
+
+/* One-time welcome notice shown only after a successful login */
+.login-welcome-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 24px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent, #ea580c);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 4px 15px rgb(28 25 23 / 6%);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.login-welcome-mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent, #ea580c) 12%, var(--surface));
+  color: var(--accent, #ea580c);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+@media (max-width: 700px) {
+  .login-welcome-notice {
+    margin: 0 15px 12px;
+    padding: 11px 13px;
+    font-size: 0.9rem;
+  }
+}
