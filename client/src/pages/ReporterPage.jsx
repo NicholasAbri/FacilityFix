@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -219,7 +220,7 @@ function ReporterPage({ token, onTicketsChanged }) {
           How quickly does this issue need attention?
         </label>
 
-        <select
+        <FacilitySelect
           id="urgency"
           name="urgency"
           value={form.urgency}
@@ -228,7 +229,7 @@ function ReporterPage({ token, onTicketsChanged }) {
           <option value="Not urgent">Not urgent</option>
           <option value="Needs attention soon">Needs attention soon</option>
           <option value="Urgent">Urgent</option>
-        </select>
+        </FacilitySelect>
 
         {/* OPTIONAL PHOTO UPLOAD */}
         <div className="photo-upload-field">
