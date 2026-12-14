@@ -112,6 +112,7 @@ function ReporterPage({ token, onTicketsChanged }) {
   const [photoPreviewUnavailable, setPhotoPreviewUnavailable] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState("");
   const [submittedTicket, setSubmittedTicket] = useState(null);
 
@@ -328,6 +329,7 @@ function ReporterPage({ token, onTicketsChanged }) {
 
     setError("");
     setSubmittedTicket(null);
+    setUploadProgress(0);
     setSubmitting(true);
 
     try {
@@ -343,15 +345,43 @@ function ReporterPage({ token, onTicketsChanged }) {
         formData.append("photo", photo);
       }
 
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: formData,
-      });
+      // XMLHttpRequest exposes real multipart upload progress in the browser.
+      const { response, data } = await new Promise((resolve, reject) => {
+        const request = new XMLHttpRequest();
+        request.open("POST", API_URL);
+        request.setRequestHeader("Authorization", `Bearer ${token}`);
 
-      const data = await response.json();
+        request.upload.addEventListener("progress", (progressEvent) => {
+          if (!progressEvent.lengthComputable) return;
+          // Reserve 100% for a successful server response.
+          const percentage = Math.min(
+            99,
+            Math.round((progressEvent.loaded / progressEvent.total) * 100),
+          );
+          setUploadProgress(percentage);
+        });
+
+        request.addEventListener("load", () => {
+          let responseData = {};
+          try {
+            responseData = request.responseText
+              ? JSON.parse(request.responseText)
+              : {};
+          } catch {
+            reject(new Error("The server returned an invalid response."));
+            return;
+          }
+          resolve({ response: request, data: responseData });
+        });
+
+        request.addEventListener("error", () => {
+          reject(new Error("Upload failed. Check your connection and try again."));
+        });
+        request.addEventListener("abort", () => {
+          reject(new Error("Photo upload was interrupted. Please try again."));
+        });
+        request.send(formData);
+      });
 
       if (response.status === 401) {
         throw new Error("Your session has expired. Please log in again.");
@@ -360,6 +390,8 @@ function ReporterPage({ token, onTicketsChanged }) {
       if (!response.ok) {
         throw new Error(data.message || "Ticket submission failed.");
       }
+
+      setUploadProgress(100);
 
       if (!data.ticket?.ticketNumber) {
         throw new Error(
@@ -394,6 +426,7 @@ function ReporterPage({ token, onTicketsChanged }) {
       }
     } catch (err) {
       setError(err.message || "Could not connect to FacilityFix.");
+      setUploadProgress(0);
     } finally {
       setSubmitting(false);
     }
@@ -584,6 +617,28 @@ function ReporterPage({ token, onTicketsChanged }) {
               >
                 Remove photo
               </button>
+            </div>
+          )}
+          {submitting && photo && (
+            <div className="reporter-upload-progress" role="status" aria-live="polite">
+              <div className="reporter-upload-progress-heading">
+                <span>Uploading photo</span>
+                <strong>{uploadProgress}%</strong>
+              </div>
+              <div
+                className="reporter-upload-progress-track"
+                role="progressbar"
+                aria-label="Photo upload progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={uploadProgress}
+              >
+                <div
+                  className="reporter-upload-progress-fill"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <small>{uploadProgress === 100 ? "Photo uploaded successfully." : "Please keep this page open while your photo uploads."}</small>
             </div>
           )}
           <p className="reporter-photo-help">JPG, PNG, WebP, HEIC or HEIF · Maximum file size: 5 MB.</p>
