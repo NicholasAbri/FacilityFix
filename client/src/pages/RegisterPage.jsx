@@ -49,10 +49,15 @@ function RegisterPage() {
         throw new Error(data.message || "Registration failed.");
       }
 
-      setMessage(data.message);
-
+      const firstName = name.trim().split(/\s+/)[0] || "there";
       const canLogInNow =
         registrationType === "repairer" || data.registeredImmediately === true;
+
+      setMessage(
+        canLogInNow
+          ? `Welcome to FacilityFix, ${firstName}. Your account is ready. You can now log in.`
+          : `Welcome, ${firstName}. Your Reporter access request has been submitted for Manager approval.`,
+      );
 
       setSuccessDestination(canLogInNow ? "/login" : "/request-status");
       setSuccessLinkLabel(
