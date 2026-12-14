@@ -7,7 +7,16 @@ import FacilityLocationSelector from "../components/FacilityLocationSelector";
 
 const API_URL = API_URLS.tickets;
 
-const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+
+const IMAGE_TYPE_BY_EXTENSION = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  heic: "image/heic",
+  heif: "image/heif",
+};
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
@@ -26,6 +35,7 @@ function ReporterPage({ token, onTicketsChanged }) {
 
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [photoPreviewUnavailable, setPhotoPreviewUnavailable] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -69,42 +79,60 @@ function ReporterPage({ token, onTicketsChanged }) {
     });
   }
 
-  // Handle photo selection and validation.
+  // Handle photo selection, including HEIC images returned by some phone cameras.
   function handlePhotoChange(event) {
-    const selectedFile = event.target.files?.[0];
+    const selectedFile = event.currentTarget.files?.[0];
 
     setError("");
 
-    if (!selectedFile) {
-      return;
-    }
+    if (!selectedFile) return;
 
-    if (!ALLOWED_IMAGE_TYPES.includes(selectedFile.type)) {
+    const extension = selectedFile.name.toLowerCase().split(".").pop();
+    const inferredType = IMAGE_TYPE_BY_EXTENSION[extension];
+    const declaredType = (selectedFile.type || "").toLowerCase();
+    const selectedType = ALLOWED_IMAGE_TYPES.includes(declaredType)
+      ? declaredType
+      : ["", "application/octet-stream"].includes(declaredType)
+        ? inferredType || ""
+        : declaredType;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(selectedType)) {
       setPhoto(null);
       setPhotoPreview("");
-      event.target.value = "";
-
-      setError("Please select a JPG, PNG, or WebP image.");
+      setPhotoPreviewUnavailable(false);
+      event.currentTarget.value = "";
+      setError("Please select a JPG, PNG, WebP, HEIC or HEIF image.");
       return;
     }
 
     if (selectedFile.size > MAX_FILE_SIZE) {
       setPhoto(null);
       setPhotoPreview("");
-      event.target.value = "";
-
+      setPhotoPreviewUnavailable(false);
+      event.currentTarget.value = "";
       setError("The photo must not exceed 5 MB.");
       return;
     }
 
-    setPhoto(selectedFile);
-    setPhotoPreview(URL.createObjectURL(selectedFile));
+    // Some mobile browsers return a valid image with an empty or generic MIME
+    // type. Normalize it from its filename so the upload receives a real type.
+    const uploadFile = selectedFile.type === selectedType
+      ? selectedFile
+      : new File([selectedFile], selectedFile.name, {
+          type: selectedType,
+          lastModified: selectedFile.lastModified,
+        });
+
+    setPhotoPreviewUnavailable(false);
+    setPhoto(uploadFile);
+    setPhotoPreview(URL.createObjectURL(uploadFile));
   }
 
   // Remove the selected photo.
   function removePhoto() {
     setPhoto(null);
     setPhotoPreview("");
+    setPhotoPreviewUnavailable(false);
 
     if (photoInputRef.current) {
       photoInputRef.current.value = "";
@@ -307,7 +335,7 @@ function ReporterPage({ token, onTicketsChanged }) {
             className="reporter-hidden-file-input"
             name="photo"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
             onChange={handlePhotoChange}
             disabled={submitting}
             tabIndex={-1}
@@ -318,7 +346,7 @@ function ReporterPage({ token, onTicketsChanged }) {
             id="ticket-camera"
             className="reporter-hidden-file-input"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             capture="environment"
             onChange={handlePhotoChange}
             disabled={submitting}
@@ -349,10 +377,17 @@ function ReporterPage({ token, onTicketsChanged }) {
             </div>
           ) : (
             <div className="photo-preview reporter-photo-preview">
-              <img
-                src={photoPreview}
-                alt="Preview of the selected maintenance issue"
-              />
+              {photoPreviewUnavailable ? (
+                <div className="reporter-photo-preview-fallback" role="status">
+                  Photo selected. This browser cannot display its preview, but the image will still be uploaded.
+                </div>
+              ) : (
+                <img
+                  src={photoPreview}
+                  alt="Preview of the selected maintenance issue"
+                  onError={() => setPhotoPreviewUnavailable(true)}
+                />
+              )}
               <div className="photo-preview-details">
                 <span>{photo.name}</span>
                 <small>{(photo.size / (1024 * 1024)).toFixed(2)} MB · Maximum 5 MB</small>
@@ -367,7 +402,7 @@ function ReporterPage({ token, onTicketsChanged }) {
               </button>
             </div>
           )}
-          <p className="reporter-photo-help">JPG, PNG or WebP · Maximum file size: 5 MB.</p>
+          <p className="reporter-photo-help">JPG, PNG, WebP, HEIC or HEIF · Maximum file size: 5 MB.</p>
           <p className="reporter-photo-help">On supported phones, “Take a photo” opens your rear camera.</p>
         </section>
 
