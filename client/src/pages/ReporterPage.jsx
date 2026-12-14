@@ -362,7 +362,7 @@ function ReporterPage({ token, onTicketsChanged }) {
         });
 
         request.addEventListener("load", () => {
-          let responseData = {};
+          let responseData;
           try {
             responseData = request.responseText
               ? JSON.parse(request.responseText)
