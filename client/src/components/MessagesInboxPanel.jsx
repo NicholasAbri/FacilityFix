@@ -13,12 +13,12 @@ function conversationKey(ticketId, type) {
   return `${ticketId}:${type}`;
 }
 
-function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
+function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversation = null, floating = false, onClose }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
   const [conversations, setConversations] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(initialConversation);
   const selectedRef = useRef(selected);
   const threadRequestVersionRef = useRef(0);
   const [ticket, setTicket] = useState(null);
@@ -213,7 +213,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
       loadConversations();
     }
 
-    navigate("/inbox?view=messages", { replace: true });
+    if (floating) {
+      onClose?.();
+    } else {
+      navigate("/inbox?view=messages", { replace: true });
+    }
     return true;
   }, [loadConversations, navigate]);
 
@@ -309,10 +313,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange }) {
     const next = { ticketId: item.ticketId, type: item.type };
     setSelected(next);
     setDraft("");
-    navigate(
-      `/inbox?view=messages&ticketId=${encodeURIComponent(item.ticketId)}&type=${item.type}`,
-      { replace: true },
-    );
+    if (!floating) {
+      navigate(
+        `/inbox?view=messages&ticketId=${encodeURIComponent(item.ticketId)}&type=${item.type}`,
+        { replace: true },
+      );
+    }
   }
 
   function closeConversation() {
