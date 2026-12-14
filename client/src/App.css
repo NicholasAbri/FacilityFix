@@ -7153,7 +7153,8 @@ footer {
 }
 
 .ticket-decision-danger,
-.ticket-decision-secondary {
+.ticket-decision-secondary,
+.ticket-actions .edit-ticket-button {
   min-height: 40px;
   padding: 10px 14px;
   border: 1px solid transparent;
