@@ -358,14 +358,7 @@ function RepairerPage({ token }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="refresh-button"
-          onClick={() => loadAssignedJobs({ force: true })}
-          disabled={loading}
-        >
-          {loading ? "Loading..." : "Refresh Jobs"}
-        </button>
+        
       </section>
 
       {error && (
