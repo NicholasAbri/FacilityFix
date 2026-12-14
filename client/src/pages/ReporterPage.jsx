@@ -43,16 +43,8 @@ function ReporterPage({ token, onTicketsChanged }) {
 
   const photoInputRef = useRef(null);
   const cameraInputRef = useRef(null);
-
-  // Clean up the temporary image preview when it changes
-  // or when this component is removed.
-  useEffect(() => {
-    return () => {
-      if (photoPreview) {
-        URL.revokeObjectURL(photoPreview);
-      }
-    };
-  }, [photoPreview]);
+  const previewReaderRef = useRef(null);
+  const photoPreviewRequestRef = useRef(0);
 
   // Close the confirmation popup using Escape.
   useEffect(() => {
@@ -123,13 +115,50 @@ function ReporterPage({ token, onTicketsChanged }) {
           lastModified: selectedFile.lastModified,
         });
 
-    setPhotoPreviewUnavailable(false);
+    // Keep the selected File as the source of truth. A data URL avoids
+    // temporary object-URL revocation issues when returning from mobile camera apps.
+    photoPreviewRequestRef.current += 1;
+    const currentRequest = photoPreviewRequestRef.current;
+
+    if (previewReaderRef.current?.readyState === FileReader.LOADING) {
+      previewReaderRef.current.abort();
+    }
+
     setPhoto(uploadFile);
-    setPhotoPreview(URL.createObjectURL(uploadFile));
+    setPhotoPreview("");
+    setPhotoPreviewUnavailable(false);
+
+    const reader = new FileReader();
+    previewReaderRef.current = reader;
+
+    reader.onload = () => {
+      if (photoPreviewRequestRef.current !== currentRequest) return;
+
+      if (typeof reader.result === "string") {
+        setPhotoPreview(reader.result);
+      } else {
+        setPhotoPreviewUnavailable(true);
+      }
+    };
+
+    reader.onerror = () => {
+      if (photoPreviewRequestRef.current === currentRequest) {
+        setPhotoPreviewUnavailable(true);
+      }
+    };
+
+    reader.readAsDataURL(uploadFile);
   }
 
   // Remove the selected photo.
   function removePhoto() {
+    photoPreviewRequestRef.current += 1;
+
+    if (previewReaderRef.current?.readyState === FileReader.LOADING) {
+      previewReaderRef.current.abort();
+    }
+
+    previewReaderRef.current = null;
     setPhoto(null);
     setPhotoPreview("");
     setPhotoPreviewUnavailable(false);
@@ -354,7 +383,7 @@ function ReporterPage({ token, onTicketsChanged }) {
             aria-hidden="true"
           />
 
-          {!photoPreview ? (
+          {!photo ? (
             <div className="reporter-photo-actions">
               <button
                 type="button"
@@ -381,12 +410,16 @@ function ReporterPage({ token, onTicketsChanged }) {
                 <div className="reporter-photo-preview-fallback" role="status">
                   Photo selected. This browser cannot display its preview, but the image will still be uploaded.
                 </div>
-              ) : (
+              ) : photoPreview ? (
                 <img
                   src={photoPreview}
                   alt="Preview of the selected maintenance issue"
                   onError={() => setPhotoPreviewUnavailable(true)}
                 />
+              ) : (
+                <div className="reporter-photo-preview-fallback" role="status">
+                  Preparing photo preview...
+                </div>
               )}
               <div className="photo-preview-details">
                 <span>{photo.name}</span>
