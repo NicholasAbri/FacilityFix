@@ -9871,3 +9871,377 @@ footer {
     margin-left: 0;
   }
 }
+
+/* ========================================
+   Unified ticket-card layout — all workspaces
+   Manager, Reporter and Repairer
+======================================== */
+
+.ticket-list,
+.new-ticket-list,
+.facility-board-ticket-list {
+  align-items: stretch;
+  gap: 18px;
+}
+
+.ticket-card,
+.new-ticket-card,
+.facility-board-ticket {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  flex-direction: column;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 3px 14px rgb(28 25 23 / 4%);
+  overflow-wrap: anywhere;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.ticket-card:hover,
+.new-ticket-card:hover,
+.facility-board-ticket:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 22px rgb(28 25 23 / 7%);
+  transform: translateY(-1px);
+}
+
+.ticket-heading,
+.facility-board-ticket-topline {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0 0 13px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ticket-heading > strong,
+.facility-board-ticket-topline > strong {
+  min-width: 0;
+  color: #9a3412;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  overflow-wrap: anywhere;
+}
+
+.ticket-card .status,
+.new-ticket-card .status,
+.facility-board-ticket .status {
+  flex: 0 0 auto;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+}
+
+.ticket-card > h3,
+.new-ticket-card > h3,
+.facility-board-ticket > h3 {
+  margin: 0 0 9px;
+  color: var(--text-primary);
+  font-size: 1.08rem;
+  font-weight: 750;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ticket-card > p,
+.new-ticket-card > p,
+.facility-board-description {
+  margin: 0 0 14px;
+  color: var(--text-secondary-strong);
+  font-size: 0.9rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.ticket-card > p:last-child,
+.new-ticket-card > p:last-child {
+  margin-bottom: 0;
+}
+
+.ticket-details {
+  display: grid;
+  gap: 0;
+  margin: 14px 0;
+  padding: 5px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.ticket-detail-row {
+  display: grid;
+  grid-template-columns: minmax(82px, 0.7fr) minmax(0, 1.3fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.ticket-detail-row + .ticket-detail-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ticket-detail-row strong {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.ticket-detail-row span {
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 650;
+  line-height: 1.45;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.ticket-profile-actions {
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0 12px;
+}
+
+.ticket-profile-actions:empty {
+  display: none;
+}
+
+.ticket-timestamp {
+  display: block;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 550;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ticket-card small:not(.ticket-timestamp),
+.new-ticket-card small:not(.ticket-timestamp) {
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.ticket-card-progress {
+  margin: 12px 0 16px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.ticket-card-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.ticket-photo,
+.ticket-photo-preview,
+.repairer-ticket-photo {
+  width: 100%;
+  margin: 12px 0 16px;
+}
+
+.ticket-photo > button,
+.ticket-photo-preview > button,
+.repairer-ticket-photo > button {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  border-radius: 12px !important;
+}
+
+.ticket-photo img,
+.ticket-photo-preview img,
+.repairer-ticket-photo img {
+  display: block;
+  width: 100%;
+  min-height: 0 !important;
+  max-height: 220px !important;
+  aspect-ratio: 16 / 9;
+  object-fit: contain !important;
+}
+
+.ticket-management-actions,
+.repairer-ticket-actions,
+.ticket-actions {
+  margin-top: auto;
+}
+
+.quick-assignment {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 9px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.quick-assignment label {
+  grid-column: auto;
+  margin: 3px 0 0;
+  color: var(--text-secondary-strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.quick-assignment select,
+.quick-assignment textarea,
+.quick-assignment button {
+  width: 100%;
+  min-width: 0;
+}
+
+.quick-assignment textarea {
+  min-height: 88px;
+}
+
+.quick-assignment button {
+  margin-top: 4px;
+}
+
+.facility-board-ticket-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 3px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.facility-board-ticket-meta > span:first-child {
+  font-weight: 750;
+}
+
+.facility-board-ticket-meta time {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.facility-board-track-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 15px;
+  color: #9a3412;
+  font-size: 0.84rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.facility-board-track-link:hover {
+  color: #7c2d12;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:root[data-theme="dark"] .ticket-card,
+:root[data-theme="dark"] .new-ticket-card,
+:root[data-theme="dark"] .facility-board-ticket {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: 0 3px 16px rgb(0 0 0 / 16%);
+}
+
+:root[data-theme="dark"] .ticket-card:hover,
+:root[data-theme="dark"] .new-ticket-card:hover,
+:root[data-theme="dark"] .facility-board-ticket:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 9px 24px rgb(0 0 0 / 24%);
+}
+
+:root[data-theme="dark"] .ticket-heading > strong,
+:root[data-theme="dark"] .facility-board-ticket-topline > strong,
+:root[data-theme="dark"] .facility-board-track-link {
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .facility-board-track-link:hover {
+  color: #fed7aa;
+}
+
+@media (max-width: 700px) {
+  .ticket-list,
+  .new-ticket-list,
+  .facility-board-ticket-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .ticket-card,
+  .new-ticket-card,
+  .facility-board-ticket {
+    padding: 18px;
+    border-radius: 14px;
+  }
+
+  .ticket-heading,
+  .facility-board-ticket-topline {
+    margin-bottom: 13px;
+    padding-bottom: 11px;
+  }
+
+  .ticket-card > h3,
+  .new-ticket-card > h3,
+  .facility-board-ticket > h3 {
+    font-size: 1.02rem;
+  }
+
+  .ticket-card-progress {
+    padding: 12px 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ticket-card,
+  .new-ticket-card,
+  .facility-board-ticket {
+    padding: 15px;
+  }
+
+  .ticket-detail-row {
+    grid-template-columns: minmax(72px, 0.65fr) minmax(0, 1.35fr);
+    gap: 8px;
+  }
+
+  .ticket-detail-row span {
+    font-size: 0.8rem;
+  }
+
+  .facility-board-ticket-meta time {
+    margin-left: 0;
+  }
+
+  .ticket-photo img,
+  .ticket-photo-preview img,
+  .repairer-ticket-photo img {
+    max-height: 190px !important;
+  }
+}
+
