@@ -1421,7 +1421,7 @@ function App() {
         path="/manager/overview"
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
-            <ManagerPage token={token} view="overview" />
+            <ManagerPage token={token} view="overview" user={user} />
           </RequireAuth>
         }
       />
@@ -1429,7 +1429,7 @@ function App() {
         path="/manager/new-tickets"
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
-            <ManagerPage token={token} view="new-tickets" />
+            <ManagerPage token={token} view="new-tickets" user={user} />
           </RequireAuth>
         }
       />
@@ -1437,7 +1437,7 @@ function App() {
         path="/manager/tickets"
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
-            <ManagerPage token={token} view="tickets" />
+            <ManagerPage token={token} view="tickets" user={user} />
           </RequireAuth>
         }
       />
@@ -1445,7 +1445,7 @@ function App() {
         path="/manager/reporters"
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
-            <ManagerPage token={token} view="reporters" />
+            <ManagerPage token={token} view="reporters" user={user} />
           </RequireAuth>
         }
       />
@@ -1453,7 +1453,7 @@ function App() {
         path="/manager/repairers"
         element={
           <RequireAuth user={user} allowedRoles={["manager"]}>
-            <ManagerPage token={token} view="repairers" />
+            <ManagerPage token={token} view="repairers" user={user} />
           </RequireAuth>
         }
       />
@@ -1565,7 +1565,7 @@ function App() {
         path="/report/overview"
         element={
           <RequireAuth user={user} allowedRoles={["reporter"]}>
-            <OverviewPage token={token} role="reporter" />
+            <OverviewPage token={token} role="reporter" user={user} />
           </RequireAuth>
         }
       />
@@ -1599,7 +1599,7 @@ function App() {
         path="/repairer/overview"
         element={
           <RequireAuth user={user} allowedRoles={["repairer"]}>
-            <OverviewPage token={token} role="repairer" />
+            <OverviewPage token={token} role="repairer" user={user} />
           </RequireAuth>
         }
       />
