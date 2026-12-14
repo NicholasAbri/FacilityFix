@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
@@ -752,7 +753,7 @@ function ManagerPage({ token, view = "overview" }) {
                     Assign to repairer
                   </label>
 
-                  <select
+                  <FacilitySelect
                     id={`quick-repairer-${ticket._id}`}
                     value={assignmentSelections[ticket._id] || ""}
                     onChange={(event) =>
@@ -769,7 +770,7 @@ function ManagerPage({ token, view = "overview" }) {
                         {repairer.name}
                       </option>
                     ))}
-                  </select>
+                  </FacilitySelect>
 
                   <label htmlFor={`quick-notes-${ticket._id}`}>
                     Instructions for repairer (optional)
@@ -858,7 +859,7 @@ function ManagerPage({ token, view = "overview" }) {
           <form onSubmit={handleAssign}>
             <label htmlFor="assignment-ticket">Select maintenance ticket</label>
 
-            <select
+            <FacilitySelect
               id="assignment-ticket"
               value={ticketId}
               onChange={(event) =>
@@ -876,11 +877,11 @@ function ManagerPage({ token, view = "overview" }) {
                     : " (Unassigned)"}
                 </option>
               ))}
-            </select>
+            </FacilitySelect>
 
             <label htmlFor="assignment-repairer">Assign to repairer</label>
 
-            <select
+            <FacilitySelect
               id="assignment-repairer"
               value={repairerId}
               onChange={(event) => setRepairerId(event.target.value)}
@@ -893,7 +894,7 @@ function ManagerPage({ token, view = "overview" }) {
                   {repairer.name}
                 </option>
               ))}
-            </select>
+            </FacilitySelect>
 
             <label htmlFor="assignment-notes">
               Instructions for repairer (optional)
