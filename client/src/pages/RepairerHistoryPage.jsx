@@ -4,6 +4,7 @@ import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import TicketListControls from "../components/TicketListControls";
 import { useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
+import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin, TriangleAlert, UserRound } from "lucide-react";
 
 const API = API_URLS.tickets;
 
@@ -318,9 +319,12 @@ function RepairerHistoryPage({ token }) {
                     </span>
                   </div>
 
-                  <h3>{ticket.location}</h3>
+                  <div className="ticket-card-title">
+                    <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
+                    <h3>{ticket.location}</h3>
+                  </div>
 
-                  <p>{ticket.description}</p>
+                  <p className="ticket-card-description">{ticket.description}</p>
 
                   <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
                     {ticket.reporter && (
@@ -335,75 +339,30 @@ function RepairerHistoryPage({ token }) {
 
                   <div className="ticket-details">
                     <div className="ticket-detail-row">
-                      <strong>Urgency</strong>
+                      <strong><TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" /> Urgency</strong>
                       <span>{ticket.urgency || "Not specified"}</span>
                     </div>
                     <div className="ticket-detail-row">
-                      <strong>Assigned to</strong>
+                      <strong><UserRound size={14} strokeWidth={1.9} aria-hidden="true" /> Assigned to</strong>
                       <span>You</span>
                     </div>
                   </div>
 
                   {/* PHOTO WITH VISIBLE VIEW IMAGE OVERLAY */}
                   {ticket.photoUrl && (
-                    <div className="repairer-ticket-photo">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenImage(ticket)}
-                        aria-label={`View image for ${ticket.ticketNumber}`}
-                        title="View full image"
-                        style={{
-                          display: "block",
-                          position: "relative",
-                          width: "100%",
-                          maxWidth: "360px",
-                          padding: 0,
-                          marginTop: "12px",
-                          border: "none",
-                          borderRadius: "12px",
-                          overflow: "hidden",
-                          background: "#111827",
-                          cursor: "zoom-in",
-                        }}
-                      >
-                        <img
-                          src={ticket.photoUrl}
-                          alt={`Maintenance issue at ${ticket.location}`}
-                          loading="lazy"
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            minHeight: "150px",
-                            maxHeight: "240px",
-                            objectFit: "cover",
-                          }}
-                        />
-
-                        <span
-                          style={{
-                            position: "absolute",
-                            left: "50%",
-                            bottom: "14px",
-                            transform: "translateX(-50%)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: "8px",
-                            padding: "10px 18px",
-                            borderRadius: "999px",
-                            backgroundColor: "rgba(17, 24, 39, 0.92)",
-                            color: "#ffffff",
-                            fontSize: "14px",
-                            fontWeight: 700,
-                            whiteSpace: "nowrap",
-                            boxShadow: "0 3px 12px rgba(0,0,0,0.3)",
-                            pointerEvents: "none",
-                          }}
-                        >
-                          View image
-                        </span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="ticket-photo-attached"
+                      onClick={() => handleOpenImage(ticket)}
+                      aria-label={`View attached photo for ${ticket.ticketNumber}`}
+                    >
+                      <span className="ticket-photo-attached-copy">
+                        <ImageIcon size={16} strokeWidth={1.9} aria-hidden="true" />
+                        <strong>Photo attached</strong>
+                        <span>View photo</span>
+                      </span>
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </button>
                   )}
 
                   {ticket.status === "Cancelled" && ticket.closureReason && (
@@ -417,6 +376,7 @@ function RepairerHistoryPage({ token }) {
                   )}
 
                   <small className="ticket-timestamp">
+                    <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
                     Last updated:{" "}
                     {new Date(
                       ticket.updatedAt || ticket.createdAt,
