@@ -1,3 +1,4 @@
+import FacilitySelect from "./FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useEffect, useMemo, useState } from "react";
 
@@ -89,7 +90,7 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
       </div>
 
       <label htmlFor="ticket-location-method">Location method</label>
-      <select
+      <FacilitySelect
         id="ticket-location-method"
         value={selection.locationType}
         onChange={changeLocationType}
@@ -97,7 +98,7 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
       >
         <option value="registered">Choose a registered location</option>
         <option value="unlisted">Location not listed</option>
-      </select>
+      </FacilitySelect>
 
       {selection.locationType === "registered" ? (
         <>
@@ -111,7 +112,7 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
             <div className="facility-location-grid">
               <div>
                 <label htmlFor="ticket-location-floor">Floor / level</label>
-                <select
+                <FacilitySelect
                   id="ticket-location-floor"
                   value={selection.floorId}
                   onChange={(event) => {
@@ -125,12 +126,12 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
                   {activeFloors.map((floor) => (
                     <option key={floor.id} value={floor.id}>{floor.name}</option>
                   ))}
-                </select>
+                </FacilitySelect>
               </div>
 
               <div>
                 <label htmlFor="ticket-location-type">Space type</label>
-                <select
+                <FacilitySelect
                   id="ticket-location-type"
                   value={selection.spaceTypeId}
                   onChange={(event) => updateSelection({ spaceTypeId: event.target.value, spaceId: "" })}
@@ -141,7 +142,7 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
                   {activeSpaceTypes.map((type) => (
                     <option key={type.id} value={type.id}>{type.name}</option>
                   ))}
-                </select>
+                </FacilitySelect>
               </div>
 
               <div className="facility-location-space-field">
@@ -155,7 +156,7 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
                   disabled={disabled || !selection.floorId || !selection.spaceTypeId}
                 />
                 <label htmlFor="ticket-location-space">Specific space</label>
-                <select
+                <FacilitySelect
                   id="ticket-location-space"
                   value={selection.spaceId}
                   onChange={(event) => updateSelection({ spaceId: event.target.value })}
@@ -166,7 +167,7 @@ function FacilityLocationSelector({ token, value, onChange, disabled = false }) 
                   {matchingSpaces.map((space) => (
                     <option key={space.id} value={space.id}>{space.name}</option>
                   ))}
-                </select>
+                </FacilitySelect>
                 {selection.floorId && selection.spaceTypeId && matchingSpaces.length === 0 && (
                   <p className="facility-location-message">No matching active spaces. Try another search or report the location as not listed.</p>
                 )}
