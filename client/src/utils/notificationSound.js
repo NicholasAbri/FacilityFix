@@ -55,7 +55,7 @@ export async function playNotificationChime() {
       { ratio: 3.01, level: 0.025 },
     ];
 
-    strikes.forEach((offset, strikeIndex) => {
+    strikes.forEach((offset) => {
       const startAt = now + offset;
       partials.forEach(({ ratio, level }) => {
         const oscillator = context.createOscillator();
