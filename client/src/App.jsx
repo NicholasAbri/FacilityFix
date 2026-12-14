@@ -19,6 +19,7 @@ import RegisterPage from "./pages/RegisterPage";
 import RequestStatusPage from "./pages/RequestStatusPage";
 import ReporterPage from "./pages/ReporterPage";
 import TicketsPage from "./pages/TicketsPage";
+import ReporterTicketProgressPage from "./pages/ReporterTicketProgressPage";
 import FacilityBoardPage from "./pages/FacilityBoardPage";
 import ManagerPage from "./pages/ManagerPage";
 import RepairerPage from "./pages/RepairerPage";
@@ -114,6 +115,7 @@ function accountSubtitle(user) {
 }
 
 function pageTitle(pathname) {
+  if (pathname.startsWith("/report/tickets/")) return "Track Ticket";
   const titles = {
     "/facility-setup": "Facility Setup",
     "/facility": "Facility Information",
@@ -1602,6 +1604,14 @@ function App() {
         element={
           <RequireAuth user={user} allowedRoles={["reporter"]}>
             <ReporterPage token={token} onTicketsChanged={refreshTicketCount} />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/report/tickets/:ticketId"
+        element={
+          <RequireAuth user={user} allowedRoles={["reporter"]}>
+            <ReporterTicketProgressPage token={token} />
           </RequireAuth>
         }
       />
