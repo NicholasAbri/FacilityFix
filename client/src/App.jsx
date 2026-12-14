@@ -317,6 +317,12 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
   const [incomingMessageToast, setIncomingMessageToast] = useState(null);
   const [floatingConversation, setFloatingConversation] = useState(null);
+
+  useEffect(() => {
+    if (!incomingMessageToast) return undefined;
+    const timeout = setTimeout(() => setIncomingMessageToast(null), 7000);
+    return () => clearTimeout(timeout);
+  }, [incomingMessageToast]);
   const [inboxReminderSeen, setInboxReminderSeen] = useState(() => {
     try {
       return sessionStorage.getItem(INBOX_REMINDER_SEEN_KEY) === "true";
