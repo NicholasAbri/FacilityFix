@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, setSessionCache } from "../utils/sessionCache";
@@ -205,7 +206,7 @@ function AnnouncementsPage({ token }) {
 
           <label>
             Recipients
-            <select
+            <FacilitySelect
               value={audience}
               onChange={(event) => {
                 setAudience(event.target.value);
@@ -215,13 +216,13 @@ function AnnouncementsPage({ token }) {
               {AUDIENCES.map((item) => (
                 <option key={item.value} value={item.value}>{item.label}</option>
               ))}
-            </select>
+            </FacilitySelect>
           </label>
 
           {audience === "individual" && (
             <label>
               Select individual user
-              <select
+              <FacilitySelect
                 value={targetUserId}
                 onChange={(event) => setTargetUserId(event.target.value)}
                 required
@@ -232,7 +233,7 @@ function AnnouncementsPage({ token }) {
                     {person.name} — {person.role} ({person.email})
                   </option>
                 ))}
-              </select>
+              </FacilitySelect>
               {eligibleRecipients.length === 0 && (
                 <small>There are no other active FacilityFix accounts.</small>
               )}
