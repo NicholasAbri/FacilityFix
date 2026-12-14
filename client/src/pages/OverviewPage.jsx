@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import DashboardGreeting from "../components/DashboardGreeting";
+import DashboardStatusBreakdown from "../components/DashboardStatusBreakdown";
 import { useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
@@ -55,31 +56,52 @@ function OverviewPage({ token, role, user }) {
     };
   }, [token, role, cacheKey]);
 
-  const submitted = tickets.filter(
-    (ticket) => ticket.status === "Submitted",
-  ).length;
-  const inProgress = tickets.filter(
-    (ticket) => ticket.status === "In Progress",
-  ).length;
-  const completed = tickets.filter(
-    (ticket) => ticket.status === "Work Completed",
-  ).length;
-  const resolved = tickets.filter(
-    (ticket) => ticket.status === "Resolved",
-  ).length;
-
   const isReporter = role === "reporter";
+  const submitted = tickets.filter((ticket) => ticket.status === "Submitted").length;
+  const inProgress = tickets.filter((ticket) => ticket.status === "In Progress").length;
+  const completed = tickets.filter((ticket) => ticket.status === "Work Completed").length;
+  const resolved = tickets.filter((ticket) => ticket.status === "Resolved").length;
+
   const recentTickets = [...tickets]
-    .sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    )
+    .sort((a, b) => {
+      const aDate = new Date(isReporter ? a.createdAt || 0 : a.updatedAt || a.createdAt || 0).getTime();
+      const bDate = new Date(isReporter ? b.createdAt || 0 : b.updatedAt || b.createdAt || 0).getTime();
+      return bDate - aDate;
+    })
     .slice(0, 5);
 
-  const actionLink = isReporter ? "/report/new" : "/repairer/jobs";
-  const actionLabel = isReporter ? "Report an issue" : "View assigned jobs";
-  const listLink = isReporter ? "/report/tickets" : "/repairer/history";
-  const listLabel = isReporter ? "View my tickets" : "View work history";
+  const statusItems = [
+    { label: "Submitted", value: submitted, tone: "submitted" },
+    { label: "In progress", value: inProgress, tone: "in-progress" },
+    { label: "Work completed", value: completed, tone: "completed" },
+    { label: "Resolved", value: resolved, tone: "resolved" },
+  ];
+
+  const metrics = isReporter
+    ? [
+        { label: "My reports", value: tickets.length, description: "Reports you have submitted" },
+        { label: "Submitted", value: submitted, description: "Waiting for work to begin" },
+        { label: "In progress", value: inProgress, description: "Currently being handled" },
+        { label: "Resolved", value: resolved, description: "Successfully closed" },
+      ]
+    : [
+        { label: "Assigned jobs", value: tickets.length, description: "Jobs assigned to you" },
+        { label: "New assignments", value: submitted, description: "Ready for you to start" },
+        { label: "In progress", value: inProgress, description: "Jobs you are handling" },
+        { label: "Awaiting review", value: completed, description: "Work completed; Manager review needed" },
+      ];
+
+  const firstAction = isReporter
+    ? { to: "/report/new", label: "Report an issue", description: "Submit a new maintenance report." }
+    : { to: "/repairer/jobs", label: "View assigned jobs", description: "Open your current maintenance assignments." };
+  const secondAction = isReporter
+    ? { to: "/report/tickets", label: "My tickets", description: "Track the reports you have submitted." }
+    : { to: "/repairer/history", label: "Work history", description: "Review your completed and resolved work." };
+
+  const recentTitle = isReporter ? "Recently submitted reports" : "Recently updated jobs";
+  const recentDescription = isReporter
+    ? "Your latest maintenance reports."
+    : "Your latest assigned jobs and their current progress.";
   const recentLink = isReporter ? "/report/tickets" : "/repairer/jobs";
 
   return (
@@ -93,8 +115,8 @@ function OverviewPage({ token, role, user }) {
             name={user?.name}
             description={
               isReporter
-                ? "Keep track of the maintenance issues you have reported."
-                : "Keep track of the maintenance jobs assigned to you."
+                ? "Here is an overview of the maintenance issues you have reported."
+                : "Here is an overview of the maintenance jobs assigned to you."
             }
           />
         </div>
@@ -107,68 +129,58 @@ function OverviewPage({ token, role, user }) {
       )}
 
       {loading ? (
-        <p className="empty-state">Loading your overview...</p>
+        <p className="empty-state">Loading your dashboard...</p>
       ) : (
         <>
-          <div className="overview-stat-grid">
-            <article className="overview-stat-card">
-              <span>{isReporter ? "My tickets" : "Assigned jobs"}</span>
-              <strong>{tickets.length}</strong>
-              <small>All your maintenance records</small>
-            </article>
-            <article className="overview-stat-card">
-              <span>Submitted</span>
-              <strong>{submitted}</strong>
-              <small>Awaiting work to begin</small>
-            </article>
-            <article className="overview-stat-card">
-              <span>In progress</span>
-              <strong>{inProgress}</strong>
-              <small>Currently being handled</small>
-            </article>
-            <article className="overview-stat-card">
-              <span>Work completed</span>
-              <strong>{completed}</strong>
-              <small>Awaiting final resolution</small>
-            </article>
-            <article className="overview-stat-card">
-              <span>Resolved</span>
-              <strong>{resolved}</strong>
-              <small>Successfully closed</small>
-            </article>
+          <div className="overview-stat-grid role-overview-metrics">
+            {metrics.map((metric) => (
+              <article className="overview-stat-card" key={metric.label}>
+                <span>{metric.label}</span>
+                <strong>{metric.value}</strong>
+                <small>{metric.description}</small>
+              </article>
+            ))}
           </div>
 
-          <div className="overview-shortcuts">
-            <Link to={actionLink} className="shortcut-card">
-              <span className="shortcut-icon">{isReporter ? "+" : "⚒"}</span>
-              <strong>{actionLabel}</strong>
-              <span>
-                {isReporter
-                  ? "Submit a new maintenance issue."
-                  : "Open the jobs assigned to you."}
-              </span>
-            </Link>
+          <div className="role-dashboard-grid">
+            <DashboardStatusBreakdown
+              title={isReporter ? "My report status" : "My job status"}
+              description={
+                isReporter
+                  ? "See where your submitted maintenance reports stand."
+                  : "See the current progress of your assigned jobs."
+              }
+              total={tickets.length}
+              items={statusItems}
+            />
 
-            <Link to={listLink} className="shortcut-card">
-              <span className="shortcut-icon">▤</span>
-              <strong>{listLabel}</strong>
-              <span>
-                {isReporter
-                  ? "Review your submitted maintenance reports."
-                  : "Review completed and resolved work."}
-              </span>
-            </Link>
+            <section className="dashboard role-quick-actions">
+              <div className="dashboard-heading">
+                <div>
+                  <h3>Quick actions</h3>
+                  <p className="section-description">
+                    {isReporter ? "Common reporting tasks." : "Common job tasks."}
+                  </p>
+                </div>
+              </div>
+              <div className="dashboard-action-list">
+                <Link className="dashboard-action-link dashboard-action-link--primary" to={firstAction.to}>
+                  <strong>{firstAction.label}</strong>
+                  <span>{firstAction.description}</span>
+                </Link>
+                <Link className="dashboard-action-link" to={secondAction.to}>
+                  <strong>{secondAction.label}</strong>
+                  <span>{secondAction.description}</span>
+                </Link>
+              </div>
+            </section>
           </div>
 
-          <section className="dashboard overview-panel">
+          <section className="dashboard overview-panel role-recent-panel">
             <div className="dashboard-heading">
               <div>
-                <h3>
-                  {isReporter ? "Recent tickets" : "Recent assigned jobs"}
-                </h3>
-                <p className="section-description">
-                  Your five most recent maintenance records.
-                </p>
+                <h3>{recentTitle}</h3>
+                <p className="section-description">{recentDescription}</p>
               </div>
               <Link className="text-link" to={recentLink}>
                 View all
@@ -182,16 +194,29 @@ function OverviewPage({ token, role, user }) {
                   : "You don't have any assigned jobs yet."}
               </p>
             ) : (
-              <div className="recent-ticket-list">
-                {recentTickets.map((ticket) => (
-                  <article className="recent-ticket-row" key={ticket._id}>
-                    <div>
-                      <strong>{ticket.ticketNumber}</strong>
-                      <span>{ticket.location}</span>
-                    </div>
-                    <span className="status">{ticket.status}</span>
-                  </article>
-                ))}
+              <div className="dashboard-recent-list">
+                {recentTickets.map((ticket) => {
+                  const updateDate = new Date(
+                    isReporter ? ticket.createdAt || "" : ticket.updatedAt || ticket.createdAt || "",
+                  );
+                  const dateLabel = Number.isNaN(updateDate.getTime())
+                    ? "Date unavailable"
+                    : updateDate.toLocaleDateString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                      });
+
+                  return (
+                    <Link className="dashboard-recent-row" key={ticket._id} to={recentLink}>
+                      <span className="dashboard-recent-copy">
+                        <strong>{ticket.ticketNumber}</strong>
+                        <span>{ticket.location}</span>
+                        <small>{isReporter ? "Submitted" : "Updated"} {dateLabel}</small>
+                      </span>
+                      <span className="status">{ticket.status}</span>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </section>
