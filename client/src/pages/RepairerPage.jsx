@@ -1,11 +1,10 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
-import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import TicketListControls from "../components/TicketListControls";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
-import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
 
 const API_URL = API_URLS.tickets;
 
@@ -544,7 +543,6 @@ function RepairerPage({ token }) {
                     </div>
 
                     <div className="ticket-card-title">
-                      <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
                       <h3>{ticket.location}</h3>
                     </div>
 
@@ -552,40 +550,9 @@ function RepairerPage({ token }) {
 
                     {/* MANAGER'S ASSIGNMENT INSTRUCTIONS */}
                     {ticket.assignmentNotes?.trim() && (
-                      <div
-                        className="assignment-instructions"
-                        style={{
-                          marginTop: "16px",
-                          padding: "16px",
-                          backgroundColor: "#fff7ed",
-                          border: "1px solid #fed7aa",
-                          borderLeft: "4px solid #ea580c",
-                          borderRadius: "10px",
-                        }}
-                      >
-                        <strong
-                          style={{
-                            display: "block",
-                            color: "#9a3412",
-                            fontSize: "14px",
-                            marginBottom: "8px",
-                          }}
-                        >
-                          Manager's Instructions
-                        </strong>
-
-                        <p
-                          style={{
-                            margin: 0,
-                            color: "#7c2d12",
-                            fontSize: "14px",
-                            lineHeight: 1.6,
-                            whiteSpace: "pre-wrap",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {ticket.assignmentNotes}
-                        </p>
+                      <div className="assignment-instructions">
+                        <strong>Manager's Instructions</strong>
+                        <p>{ticket.assignmentNotes}</p>
                       </div>
                     )}
 
@@ -606,32 +573,20 @@ function RepairerPage({ token }) {
                       </button>
                     )}
 
-                    <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
-                      {ticket.reporter && (
-                        <TicketParticipantProfile
-                          token={token}
-                          ticketId={ticket._id}
-                          participantId={ticket.reporter}
-                          label="Reporter"
-                        />
-                      )}
-                    </div>
-
-                    {/* TICKET DETAILS */}
-                    <div className="ticket-details">
-                      <div className="ticket-detail-row">
-                        <strong><TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" /> Urgency</strong>
-                        <span>{displayUrgency(ticket.urgency)}</span>
+                    <div className="ticket-card-meta">
+                      <div className="ticket-card-meta-item">
+                        <span className="ticket-card-meta-label">Urgency</span>
+                        <strong>{displayUrgency(ticket.urgency)}</strong>
                       </div>
-                      <div className="ticket-detail-row">
-                        <strong><UserRound size={14} strokeWidth={1.9} aria-hidden="true" /> Assigned to</strong>
-                        <span>You</span>
+                      <div className="ticket-card-meta-item">
+                        <span className="ticket-card-meta-label">Assigned to</span>
+                        <strong>You</strong>
                       </div>
                     </div>
 
                     <small className="ticket-timestamp">
                       <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
-                      Reported: {new Date(ticket.createdAt).toLocaleString()}
+                      <span>Reported: {new Date(ticket.createdAt).toLocaleString()}</span>
                     </small>
 
                     <div className="repairer-ticket-actions">
