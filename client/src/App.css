@@ -8448,3 +8448,306 @@ footer {
     gap: 10px;
   }
 }
+
+
+/* ========================================
+   FacilityFix role dashboards
+======================================== */
+
+.manager-overview-metrics,
+.role-overview-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.manager-dashboard-top-grid,
+.manager-dashboard-work-grid,
+.role-dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: 18px;
+  margin: 20px 0;
+}
+
+.manager-dashboard-work-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.manager-dashboard-top-grid > .dashboard,
+.manager-dashboard-work-grid > .dashboard,
+.role-dashboard-grid > .dashboard {
+  min-width: 0;
+  margin: 0;
+}
+
+.manager-access-panel,
+.dashboard-status-panel,
+.role-quick-actions {
+  height: 100%;
+}
+
+.manager-access-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.manager-access-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+.manager-access-stat strong {
+  font-size: 2rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.manager-access-stat span {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.manager-access-stat a {
+  color: #9a3412;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.manager-access-stat a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dashboard-status-list {
+  display: grid;
+  gap: 17px;
+}
+
+.dashboard-status-item {
+  display: grid;
+  gap: 7px;
+}
+
+.dashboard-status-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboard-status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dashboard-status-heading > strong {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-status-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+}
+
+.dashboard-status-dot--submitted,
+.dashboard-status-fill--submitted {
+  background: #d97706;
+}
+
+.dashboard-status-dot--in-progress,
+.dashboard-status-fill--in-progress {
+  background: #2563eb;
+}
+
+.dashboard-status-dot--completed,
+.dashboard-status-fill--completed {
+  background: #7c3aed;
+}
+
+.dashboard-status-dot--resolved,
+.dashboard-status-fill--resolved {
+  background: #16a34a;
+}
+
+.dashboard-status-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+
+.dashboard-status-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.25s ease;
+}
+
+.dashboard-status-item > small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.manager-dashboard-actions {
+  margin-top: 22px;
+}
+
+.manager-dashboard-actions .dashboard-heading {
+  margin-bottom: 12px;
+}
+
+.manager-dashboard-actions .overview-shortcuts {
+  margin: 0;
+}
+
+.manager-dashboard-actions .shortcut-card {
+  padding: 17px;
+}
+
+.manager-attention-summary {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.dashboard-recent-list {
+  display: grid;
+}
+
+.dashboard-recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  text-decoration: none;
+}
+
+.dashboard-recent-row:first-child {
+  padding-top: 0;
+}
+
+.dashboard-recent-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.dashboard-recent-row:hover .dashboard-recent-copy > strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dashboard-recent-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dashboard-recent-copy > strong {
+  color: #9a3412;
+  font-size: 0.88rem;
+}
+
+.dashboard-recent-copy > span {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-recent-copy > small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.dashboard-action-list {
+  display: grid;
+  gap: 12px;
+}
+
+.dashboard-action-link {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.dashboard-action-link:hover {
+  transform: translateY(-1px);
+  border-color: #fdba74;
+}
+
+.dashboard-action-link strong {
+  font-size: 0.92rem;
+}
+
+.dashboard-action-link span {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.dashboard-action-link--primary {
+  border-color: #f97316;
+  background: #fff7ed;
+}
+
+.dashboard-action-link--primary strong {
+  color: #9a3412;
+}
+
+.role-recent-panel {
+  margin-top: 20px;
+}
+
+@media (max-width: 1100px) {
+  .manager-overview-metrics,
+  .role-overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .manager-dashboard-top-grid,
+  .manager-dashboard-work-grid,
+  .role-dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 500px) {
+  .manager-access-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-recent-row {
+    align-items: flex-start;
+  }
+}
