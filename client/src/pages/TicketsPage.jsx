@@ -721,8 +721,13 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           ) : filteredTickets.length === 0 ? (
             <div className="empty-state">
               <p>No tickets found under "{statusFilter}".</p>
-
-              
+              <button
+                type="button"
+                className="refresh-button"
+                onClick={() => setStatusFilter("All")}
+              >
+                View all tickets
+              </button>
             </div>
           ) : (
             <div className="ticket-list">
