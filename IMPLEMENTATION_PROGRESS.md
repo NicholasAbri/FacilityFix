@@ -1337,3 +1337,28 @@ No `main` branch, production data or production deployment was changed.
 6. Confirm no existing approval/rejection, access-change or other request actions were affected.
 
 No `main` branch change, production data mutation or production deployment was made.
+
+
+### Phase 1 — User sign-off (14 December 2026)
+
+**Phase 1 accepted as working by the developer.** The developer confirmed that the current app-shell/navigation experience is working, including the mobile/desktop navigation, approved brand mark, removal of manual Refresh controls and shared sign-out flow. This confirmation supersedes the earlier pending-browser-verification notes in the initial Phase 1 checkpoint. Continue to preserve the no-manual-refresh rule and existing automatic data updates.
+
+### Phase 2 — Authentication and onboarding greeting implementation (14 December 2026)
+
+**First implementation checkpoint committed to `facilityfix-development`; local lint and browser verification are pending.**
+
+- Added a shared `DashboardGreeting` component for Manager, Reporter and Repairer dashboard overviews.
+- The greeting uses the signed-in user's first name and local browser time: Good morning (05:00–11:59), Good afternoon (12:00–16:59), and Good evening (17:00–04:59).
+- The greeting rechecks periodically and when the browser tab regains focus or visibility, so it does not remain stuck in an earlier time period.
+- Passed the authenticated user profile to the relevant dashboard components; no additional API request or database change is required.
+- Registration success messages now address the applicant by first name. Immediately registered accounts are welcomed to FacilityFix; pending Reporter requests are clearly described as awaiting Manager approval.
+- The shared sign-out confirmation and current-device session revocation already existed and were confirmed working by the developer; they were not rebuilt.
+
+**Verification required after pulling:**
+1. Run `npm run lint` from `client`.
+2. Sign in as Manager, Reporter and Repairer; confirm each dashboard displays the correct first name and time-of-day greeting.
+3. Check the time boundaries: 05:00, 12:00 and 17:00 local browser time. Confirm the greeting updates after the tab regains focus.
+4. Use a disposable test identity to verify the personalized Repairer registration message and Reporter pending-request message. Do not create or consume registrations for existing real users just to test copy.
+5. Confirm the shared sign-out confirmation still works for all roles; do not change the existing session-revocation implementation.
+
+No `main` branch change, production data mutation or production deployment was made.
