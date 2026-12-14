@@ -1,5 +1,4 @@
 import { API_URLS } from "../config/api";
-import ManagementListControls from "../components/ManagementListControls";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 
@@ -10,7 +9,6 @@ function EmailChangeRequestsPage({ token }) {
   const [requests, setRequests] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [workingId, setWorkingId] = useState("");
-  const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -92,17 +90,6 @@ function EmailChangeRequestsPage({ token }) {
     }
   }
 
-  const searchTerm = search.trim().toLocaleLowerCase();
-  const filteredRequests = requests.filter((request) =>
-    !searchTerm ||
-    [
-      request.user?.name,
-      request.user?.username,
-      request.currentEmail,
-      request.newEmail,
-    ].some((value) => String(value || "").toLocaleLowerCase().includes(searchTerm)),
-  );
-
   return (
     <div className="profile-requests-page">
       <section className="screen-intro">
@@ -120,14 +107,6 @@ function EmailChangeRequestsPage({ token }) {
       {error && <p className="error-message" role="alert">{error}</p>}
       {message && <p className="success-message" role="status">{message}</p>}
 
-      {!loading && requests.length > 0 && (
-        <ManagementListControls
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search by name, username or email"
-        />
-      )}
-
       {loading ? (
         <p className="empty-state">Loading email change requests...</p>
       ) : requests.length === 0 ? (
@@ -135,14 +114,9 @@ function EmailChangeRequestsPage({ token }) {
           <h3>No pending Repairer email requests</h3>
           <p>Repairer email changes waiting for approval will appear here.</p>
         </div>
-      ) : filteredRequests.length === 0 ? (
-        <div className="profile-empty-state">
-          <h3>No matching email requests</h3>
-          <p>Try another name, username or email address.</p>
-        </div>
       ) : (
         <div className="profile-request-list">
-          {filteredRequests.map((request) => (
+          {requests.map((request) => (
             <article className="profile-request-card" key={request.id}>
               <div className="profile-request-heading">
                 <div>
