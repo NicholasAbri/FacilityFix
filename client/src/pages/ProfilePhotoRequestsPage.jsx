@@ -1,5 +1,4 @@
 import { API_URLS } from "../config/api";
-import ManagementListControls from "../components/ManagementListControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 
@@ -19,8 +18,6 @@ function ProfilePhotoRequestsPage({ token }) {
   const [requests, setRequests] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
   const [workingId, setWorkingId] = useState("");
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
   const [error, setError] = useState("");
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -114,17 +111,6 @@ function ProfilePhotoRequestsPage({ token }) {
     }
   }
 
-  const searchTerm = search.trim().toLocaleLowerCase();
-  const filteredRequests = requests.filter((request) => {
-    const account = request.user || {};
-    const matchesSearch = !searchTerm ||
-      [account.name, account.username, account.email].some((value) =>
-        String(value || "").toLocaleLowerCase().includes(searchTerm),
-      );
-    const matchesRole = roleFilter === "all" || account.role === roleFilter;
-    return matchesSearch && matchesRole;
-  });
-
   return (
     <div className="profile-requests-page">
       <section className="screen-intro">
@@ -158,28 +144,6 @@ function ProfilePhotoRequestsPage({ token }) {
         </div>
       )}
 
-      {!loading && requests.length > 0 && (
-        <ManagementListControls
-          searchValue={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search by name, username or email"
-          filters={[{
-            key: "role",
-            label: "Account role",
-            value: roleFilter,
-            defaultValue: "all",
-            options: [
-              { value: "all", label: "All roles" },
-              { value: "reporter", label: "Reporters" },
-              { value: "repairer", label: "Repairers" },
-            ],
-          }]}
-          onFilterChange={(key, value) => {
-            if (key === "role") setRoleFilter(value);
-          }}
-        />
-      )}
-
       {loading ? (
         <p className="empty-state">Loading profile photo requests...</p>
       ) : requests.length === 0 ? (
@@ -187,14 +151,9 @@ function ProfilePhotoRequestsPage({ token }) {
           <h3>No pending photo requests</h3>
           <p>New Reporter and Repairer photo requests will appear here.</p>
         </div>
-      ) : filteredRequests.length === 0 ? (
-        <div className="profile-empty-state">
-          <h3>No matching photo requests</h3>
-          <p>Try another name, username, email or account role.</p>
-        </div>
       ) : (
         <div className="profile-request-list">
-          {filteredRequests.map((request) => {
+          {requests.map((request) => {
             const account = request.user || {};
 
             return (
