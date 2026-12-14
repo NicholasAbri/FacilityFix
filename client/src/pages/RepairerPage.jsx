@@ -3,7 +3,7 @@ import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketListControls from "../components/TicketListControls";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
 
 const API_URL = API_URLS.tickets;
@@ -18,6 +18,8 @@ function displayUrgency(urgency) {
 }
 
 function RepairerPage({ token }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const cacheKey = "tickets:repairer";
   const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
@@ -112,7 +114,34 @@ function RepairerPage({ token }) {
     };
   }, [loadAssignedJobs]);
 
-  // Automatically scroll to and highlight an acknowledged job.
+  // Open the exact job selected from the overview.
+  useEffect(() => {
+    const requestedHighlightId = location.state?.highlightTicketId;
+    if (!requestedHighlightId || loading) return;
+    if (!tickets.some((ticket) => ticket._id === requestedHighlightId)) return;
+
+    setStatusFilter("All");
+    setSearchTerm("");
+    setUrgencyFilter("");
+    setHighlightRequest((previous) => ({
+      ticketId: requestedHighlightId,
+      version: previous.version + 1,
+    }));
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: null,
+    });
+  }, [
+    location.state,
+    location.pathname,
+    location.search,
+    location.hash,
+    loading,
+    tickets,
+    navigate,
+  ]);
+
+  // Automatically scroll to and highlight an acknowledged or selected job.
   useEffect(() => {
     if (!highlightRequest.ticketId) return;
 
