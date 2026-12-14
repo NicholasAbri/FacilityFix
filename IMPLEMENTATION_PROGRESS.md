@@ -1382,6 +1382,18 @@ The additional management-list search/filter implementation was moved to the sep
 - Added unit tests for the Reporter board serializer's field allowlist, own-ticket marker, legacy/missing Reporter handling and name-only identity exposure.
 - Added search and urgency controls to Manager New & Unassigned Tickets, Manager All Tickets, Reporter My Tickets, Repairer Assigned Jobs and Repairer Work History. Existing status filters remain. The Reporter Facility Board has status, urgency and search filters as well.
 - Search fields are limited to information available to each role. The filters are local to the currently permitted ticket set; they do not broaden API access.
+- Added a responsive 12px gap between the Reporter's Edit Ticket and Cancel Ticket card actions.
+
+### Approved next slice — Reporter ticket progress tracking (planned, not implemented)
+
+- Add a compact horizontal progress tracker to each Reporter's own ticket card in **My Tickets**. It should show the completed stages, current stage and upcoming stages at a glance.
+- Selecting the Reporter's own ticket opens a dedicated ticket-details view with a full vertical timeline. The timeline uses checkmarks for completed milestones, a clear highlighted current milestone, muted upcoming milestones, concise explanations and real timestamps.
+- Keep the card tracker and detailed timeline driven by the same status/history data so they cannot disagree.
+- Planned successful workflow milestones: Submitted → Repairer assigned → In Progress → Work Completed → Resolved. Preserve the distinction between the Repairer's Work Completed action and the Manager's final Resolved confirmation.
+- Before displaying assignment or transition timestamps, inspect the ticket schema and existing update flow. Do not invent dates; add durable ticket-history events if the current data does not record the required milestones.
+- Rejected and Cancelled tickets need their own clear terminal outcome presentation, rather than being shown as if they are still progressing toward resolution.
+- Keep this full tracker limited to the signed-in Reporter's own tickets. Other Reporters' tickets on the Facility Board remain read-only with the already-approved limited information.
+- Design direction: lively but restrained use of the app's orange accent for the active step, green checkmarks for completed steps, and neutral muted styling for upcoming steps. The horizontal card version must remain usable on mobile.
 
 ### Verification required
 
