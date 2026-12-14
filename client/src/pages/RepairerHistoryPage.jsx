@@ -1,6 +1,7 @@
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
+import TicketListControls from "../components/TicketListControls";
 import { useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 
@@ -41,6 +42,8 @@ function RepairerHistoryPage({ token }) {
 
   // Stores the selected history filter.
   const [statusFilter, setStatusFilter] = useState("All");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [urgencyFilter, setUrgencyFilter] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -167,11 +170,31 @@ function RepairerHistoryPage({ token }) {
     },
   ];
 
-  // Display jobs according to the selected filter.
-  const filteredTickets =
-    statusFilter === "All"
-      ? tickets
-      : tickets.filter((ticket) => ticket.status === statusFilter);
+  // Apply status, urgency and search filters to this Repairer's own history.
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
+  const filteredTickets = tickets.filter((ticket) => {
+    if (statusFilter !== "All" && ticket.status !== statusFilter) return false;
+
+    const urgency = ticket.urgency === "Routine"
+      ? "Not urgent"
+      : ticket.urgency === "Urgent or safety concern"
+        ? "Urgent"
+        : ticket.urgency || "";
+    if (urgencyFilter && urgency !== urgencyFilter) return false;
+    if (!normalizedSearch) return true;
+
+    return [
+      ticket.ticketNumber,
+      ticket.location,
+      ticket.description,
+      ticket.status,
+      urgency,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalizedSearch);
+  });
 
   return (
     <div className="manager-screen">
@@ -207,6 +230,16 @@ function RepairerHistoryPage({ token }) {
         </section>
       ) : (
         <>
+          <TicketListControls
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            urgencyValue={urgencyFilter}
+            onUrgencyChange={setUrgencyFilter}
+            resultCount={filteredTickets.length}
+            totalCount={tickets.length}
+            searchPlaceholder="Ticket number, location or issue description"
+          />
+
           {/* OVAL HISTORY FILTERS */}
           <div
             className="repairer-history-filters"
@@ -260,10 +293,9 @@ function RepairerHistoryPage({ token }) {
           {/* FILTERED WORK HISTORY */}
           {filteredTickets.length === 0 ? (
             <section className="dashboard history-empty">
-              <h3>No {statusFilter.toLowerCase()} jobs</h3>
+              <h3>No matching work history</h3>
               <p>
-                There are currently no jobs with this status in your work
-                history.
+                Try changing your search, urgency or status filter.
               </p>
             </section>
           ) : (
