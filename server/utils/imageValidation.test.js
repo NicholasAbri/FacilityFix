@@ -33,7 +33,6 @@ test("rejects unsupported types and non-buffer input", () => {
 
 
 function makeHeifFixture(majorBrand, compatibleBrands = []) {
-  const brands = [majorBrand, ...compatibleBrands];
   const boxSize = 16 + compatibleBrands.length * 4;
   const header = Buffer.alloc(16);
   header.writeUInt32BE(boxSize, 0);
