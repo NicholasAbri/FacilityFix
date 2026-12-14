@@ -162,14 +162,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="refresh-button"
-          onClick={() => loadRequests({ force: true })}
-          disabled={loading}
-        >
-          {loading ? "Loading..." : "Refresh"}
-        </button>
+        
       </div>
 
       <div style={{ display: "flex", gap: "8px", marginBottom: "14px" }}>
