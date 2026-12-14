@@ -112,7 +112,9 @@ function ReporterPage({ token, onTicketsChanged }) {
   const [photoPreviewUnavailable, setPhotoPreviewUnavailable] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
+  const [photoUploadActive, setPhotoUploadActive] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadProgressDeterminate, setUploadProgressDeterminate] = useState(true);
   const [error, setError] = useState("");
   const [submittedTicket, setSubmittedTicket] = useState(null);
 
@@ -330,6 +332,8 @@ function ReporterPage({ token, onTicketsChanged }) {
     setError("");
     setSubmittedTicket(null);
     setUploadProgress(0);
+    setUploadProgressDeterminate(true);
+    setPhotoUploadActive(Boolean(photo));
     setSubmitting(true);
 
     try {
@@ -352,7 +356,12 @@ function ReporterPage({ token, onTicketsChanged }) {
         request.setRequestHeader("Authorization", `Bearer ${token}`);
 
         request.upload.addEventListener("progress", (progressEvent) => {
-          if (!progressEvent.lengthComputable) return;
+          if (!progressEvent.lengthComputable || progressEvent.total <= 0) {
+            setUploadProgressDeterminate(false);
+            return;
+          }
+
+          setUploadProgressDeterminate(true);
           // Reserve 100% for a successful server response.
           const percentage = Math.min(
             99,
@@ -429,6 +438,7 @@ function ReporterPage({ token, onTicketsChanged }) {
       setUploadProgress(0);
     } finally {
       setSubmitting(false);
+      setPhotoUploadActive(false);
     }
   }
 
@@ -619,11 +629,11 @@ function ReporterPage({ token, onTicketsChanged }) {
               </button>
             </div>
           )}
-          {submitting && photo && (
+          {photoUploadActive && (
             <div className="reporter-upload-progress" role="status" aria-live="polite">
               <div className="reporter-upload-progress-heading">
                 <span>Uploading photo</span>
-                <strong>{uploadProgress}%</strong>
+                <strong>{uploadProgressDeterminate ? `${uploadProgress}%` : "Uploading…"}</strong>
               </div>
               <div
                 className="reporter-upload-progress-track"
@@ -631,14 +641,22 @@ function ReporterPage({ token, onTicketsChanged }) {
                 aria-label="Photo upload progress"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={uploadProgress}
+                aria-valuenow={uploadProgressDeterminate ? uploadProgress : undefined}
+                aria-valuetext={uploadProgressDeterminate ? `${uploadProgress}% uploaded` : "Upload in progress"}
               >
                 <div
-                  className="reporter-upload-progress-fill"
-                  style={{ width: `${uploadProgress}%` }}
+                  className={
+                    "reporter-upload-progress-fill" +
+                    (uploadProgressDeterminate ? "" : " reporter-upload-progress-fill--indeterminate")
+                  }
+                  style={uploadProgressDeterminate ? { width: `${uploadProgress}%` } : undefined}
                 />
               </div>
-              <small>{uploadProgress === 100 ? "Photo uploaded successfully." : "Please keep this page open while your photo uploads."}</small>
+              <small>
+                {uploadProgress === 100
+                  ? "Photo uploaded successfully."
+                  : "Please keep this page open while your photo uploads."}
+              </small>
             </div>
           )}
           <p className="reporter-photo-help">JPG, PNG, WebP, HEIC or HEIF · Maximum file size: 5 MB.</p>
