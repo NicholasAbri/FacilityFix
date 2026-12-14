@@ -586,6 +586,15 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     (ticket) => ticket.status === "Cancelled",
   ).length;
 
+  const statusDistribution = [
+    { label: "Submitted", count: submittedCount, tone: "submitted" },
+    { label: "In progress", count: inProgressCount, tone: "progress" },
+    { label: "Work completed", count: completedCount, tone: "completed" },
+    { label: "Resolved", count: resolvedCount, tone: "resolved" },
+    { label: "Rejected", count: rejectedCount, tone: "rejected" },
+    { label: "Cancelled", count: cancelledCount, tone: "cancelled" },
+  ];
+
   // Status filters work for both Manager and Reporter.
   const filters = [
     { value: "All", label: "All", count: tickets.length },
@@ -653,6 +662,28 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
               <div className="ticket-statistics-total">
                 <strong>{tickets.length}</strong>
                 <span>Total tickets</span>
+              </div>
+            </div>
+
+            <div className="ticket-status-distribution" aria-label="Ticket status distribution">
+              <div className="ticket-status-distribution-heading">
+                <span>Status distribution</span>
+                <span>{tickets.length} total</span>
+              </div>
+              <div
+                className="ticket-status-distribution-track"
+                role="img"
+                aria-label={statusDistribution.map((item) => `${item.label}: ${item.count}`).join(", ")}
+              >
+                {tickets.length > 0 ? statusDistribution.filter((item) => item.count > 0).map((item) => (
+                  <span
+                    key={item.label}
+                    className={`ticket-status-segment ticket-status-segment--${item.tone}`}
+                    style={{ width: `${(item.count / tickets.length) * 100}%` }}
+                  />
+                )) : (
+                  <span className="ticket-status-segment ticket-status-segment--empty" />
+                )}
               </div>
             </div>
 
