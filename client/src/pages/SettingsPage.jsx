@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -283,7 +284,7 @@ function SettingsPage({
           <label className="settings-select-label" htmlFor="settings-inbox-default-view">
             Default Inbox view
           </label>
-          <select
+          <FacilitySelect
             id="settings-inbox-default-view"
             value={inboxPreferences.defaultView}
             onChange={(event) =>
@@ -293,7 +294,7 @@ function SettingsPage({
           >
             <option value="messages">Messages</option>
             <option value="notifications">Notifications</option>
-          </select>
+          </FacilitySelect>
 
           <div className="settings-inbox-options">
             <label className="settings-inbox-toggle">
@@ -409,7 +410,7 @@ function SettingsPage({
           <label className="settings-select-label" htmlFor="settings-default-workspace">
             Open FacilityFix to
           </label>
-          <select
+          <FacilitySelect
             id="settings-default-workspace"
             value={selectedWorkspace}
             onChange={handleWorkspaceChange}
@@ -420,7 +421,7 @@ function SettingsPage({
                 {option.label}
               </option>
             ))}
-          </select>
+          </FacilitySelect>
           <p className="settings-note">
             {savingWorkspace
               ? "Saving your start page…"
