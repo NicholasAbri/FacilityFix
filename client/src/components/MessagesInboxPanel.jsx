@@ -219,7 +219,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       navigate("/inbox?view=messages", { replace: true });
     }
     return true;
-  }, [loadConversations, navigate]);
+  }, [loadConversations, navigate, floating, onClose]);
 
   const refreshOpenThread = useCallback(async (selection) => {
     if (!selection?.ticketId || !selection?.type || document.hidden) return;
