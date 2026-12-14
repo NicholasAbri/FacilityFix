@@ -1313,3 +1313,27 @@ The asset and markup have been committed. Confirm the newest Vercel preview buil
 - Do not mark this feature complete until local lint and the interaction checks pass.
 
 No `main` branch, production data or production deployment was changed.
+
+
+### Phase 5 — Management list search and filters (14 December 2026)
+
+**First implementation slice committed to `facilityfix-development`; local lint and browser verification are pending.**
+
+- Added a reusable `ManagementListControls` component with search, custom dropdown filters, active-filter count, reset action and accessible keyboard dismissal.
+- Manager → Manage Reporters and Manage Repairers now support case-insensitive name/email search and Active/Revoked access filtering.
+- Reporter access request tabs now support applicant name/email search within Pending, Approved and Rejected queues.
+- Profile Photo Requests now support name/username/email search and Reporter/Repairer role filtering.
+- Repairer Email Requests now support name/username/current-email/requested-email search.
+- Desktop filters stay beside their list search. On mobile, search remains full-width and filters open in a FacilityFix-styled bottom sheet. The controls use the existing `FacilitySelect`; no package was added.
+- Vercel development preview build completed successfully for this checkpoint (56 modules). The existing bundle-size warning remains; Vercel's build does not run ESLint.
+- Facility Information floor, space-type and space-list search/filter controls are still outstanding in Phase 5.
+
+**Verification required after pulling:**
+1. Run `npm run lint` from `client`.
+2. Test search by name/email and Active/Revoked filters on Manager → Manage Reporters and Manage Repairers.
+3. Test applicant search in each Reporter access-request tab.
+4. Test profile-photo search and role filtering, and Repairer email-request search.
+5. Test the mobile filter sheet, Reset, Show results, backdrop dismissal and Escape in both light and dark themes.
+6. Confirm no existing approval/rejection, access-change or other request actions were affected.
+
+No `main` branch change, production data mutation or production deployment was made.
