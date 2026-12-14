@@ -139,7 +139,7 @@ router.patch("/:id/read", async (req, res) => {
         readAt: null,
       },
       { $set: { readAt: new Date() } },
-      { new: true },
+      { returnDocument: "after" },
     ).populate("sender", "name");
 
     if (!notification) {
