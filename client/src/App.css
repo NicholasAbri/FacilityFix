@@ -10759,3 +10759,58 @@ footer {
   border: 0;
   background: transparent;
 }
+
+
+/* Refined photo action focus: avoid the browser's mouse/tap focus flash while
+   keeping a clear, restrained keyboard-only focus indicator. */
+.ticket-photo-attached {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ticket-photo-attached:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.ticket-photo-attached:focus-visible {
+  outline: 2px solid #c2410c;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+:root[data-theme="dark"] .ticket-photo-attached:focus-visible {
+  outline-color: #fdba74;
+}
+
+/* Briefly draw attention to a ticket opened from a dashboard recent-activity row. */
+.ticket-card--highlighted,
+.assignment-ticket-highlight {
+  scroll-margin-block: 120px;
+  animation: ticket-card-arrival-highlight 3.2s ease-out both;
+}
+
+@keyframes ticket-card-arrival-highlight {
+  0%,
+  22% {
+    border-color: #ea580c;
+    background: color-mix(in srgb, #f97316 9%, var(--surface));
+    box-shadow:
+      0 0 0 3px rgb(234 88 12 / 15%),
+      0 10px 24px rgb(28 25 23 / 8%);
+  }
+
+  100% {
+    border-color: var(--border);
+    background: var(--surface);
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket-card--highlighted,
+  .assignment-ticket-highlight {
+    animation: none;
+    border-color: #ea580c;
+    box-shadow: 0 0 0 2px rgb(234 88 12 / 14%);
+  }
+}
