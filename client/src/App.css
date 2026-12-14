@@ -8237,3 +8237,121 @@ footer {
     transition: none;
   }
 }
+
+/* ========================================
+   FacilityFix typography system
+   Inter + a modest readability increase
+======================================== */
+
+:root {
+  font-family: "Inter", "Segoe UI", Arial, sans-serif;
+  font-size: 17px;
+  font-optical-sizing: auto;
+}
+
+body {
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+h1 {
+  font-size: clamp(2rem, 4vw, 2.125rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+h2 {
+  font-size: 1.4rem;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+h3 {
+  font-size: 1.15rem;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+button {
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+.nav-link {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.ticket-heading strong,
+.ticket-detail-row strong,
+.ticket-detail-row span {
+  font-size: 0.9rem;
+}
+
+.status,
+.reporter-status,
+.new-ticket-count {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ticket-card > p,
+.new-ticket-card > p,
+.section-description,
+.subtitle {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.ticket-timestamp,
+.ticket-card small,
+.reporter-meta,
+.auto-refresh-note,
+.field-help {
+  font-size: 0.8rem;
+}
+
+.workspace-content {
+  font-size: 1rem;
+}
+
+.mobile-nav-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.mobile-more-link {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .workspace-content {
+    font-size: 1rem;
+  }
+
+  .dashboard-layout.collapsible .workspace-topbar h2 {
+    font-size: 1.15rem;
+  }
+
+  .mobile-nav-label {
+    font-size: 0.68rem;
+  }
+}
