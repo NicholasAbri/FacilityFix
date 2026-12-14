@@ -1,5 +1,6 @@
 import FacilitySelect from "../components/FacilitySelect";
 import DashboardGreeting from "../components/DashboardGreeting";
+import DashboardStatusBreakdown from "../components/DashboardStatusBreakdown";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
@@ -535,6 +536,14 @@ function ManagerPage({ token, view = "overview", user }) {
       );
     });
 
+  const recentlyUpdatedTickets = [...tickets]
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt || b.createdAt || 0).getTime() -
+        new Date(a.updatedAt || a.createdAt || 0).getTime(),
+    )
+    .slice(0, 5);
+
   const overviewScreen = (
     <div className="manager-screen">
       <div className="screen-intro">
@@ -542,11 +551,9 @@ function ManagerPage({ token, view = "overview", user }) {
           <p className="eyebrow">MANAGER WORKSPACE</p>
           <DashboardGreeting
             name={user?.name}
-            description="Here's an overview of maintenance activity and facility access."
+            description="Here's a clear picture of maintenance across your facility."
           />
         </div>
-
-        
       </div>
 
       {loading ? (
@@ -554,6 +561,11 @@ function ManagerPage({ token, view = "overview", user }) {
       ) : (
         <>
           <div className="overview-stat-grid manager-overview-metrics">
+            <SummaryCard
+              label="Total tickets"
+              value={tickets.length}
+              description="All maintenance records"
+            />
             <SummaryCard
               label="Awaiting assignment"
               value={newUnassignedTickets.length}
@@ -567,147 +579,181 @@ function ManagerPage({ token, view = "overview", user }) {
             <SummaryCard
               label="Awaiting resolution"
               value={completedTickets.length}
-              description="Work completed; Manager review needed"
-            />
-            <SummaryCard
-              label="Urgent active"
-              value={urgentActiveTickets.length}
-              description="Urgent and not yet closed"
-              tone="urgent"
-            />
-            <SummaryCard
-              label="Total tickets"
-              value={tickets.length}
-              description="All maintenance records"
-            />
-            <SummaryCard
-              label="Resolved"
-              value={resolvedTickets.length}
-              description="Successfully closed"
+              description="Work completed; your review is needed"
             />
           </div>
 
-          <div className="overview-stat-grid overview-access-grid manager-access-metrics">
-            <SummaryCard
-              label="Authorized reporters"
-              value={reporters.filter((item) => item.isActive).length}
-              description="Active reporter authorizations"
+          <div className="manager-dashboard-top-grid">
+            <DashboardStatusBreakdown
+              title="Ticket status"
+              description="A live breakdown of all maintenance tickets."
+              total={tickets.length}
+              items={[
+                { label: "Submitted", value: submittedTickets.length, tone: "submitted" },
+                { label: "In progress", value: inProgressTickets.length, tone: "in-progress" },
+                { label: "Work completed", value: completedTickets.length, tone: "completed" },
+                { label: "Resolved", value: resolvedTickets.length, tone: "resolved" },
+              ]}
             />
-            <SummaryCard
-              label="Registered repairers"
-              value={activeRepairers.length}
-              description="Active and registered repairers"
-            />
-          </div>
 
-          <section className="dashboard overview-panel manager-attention-panel">
-            <div className="dashboard-heading">
-              <div>
-                <h3>Urgent and high-priority tickets</h3>
-                <p className="section-description">
-                  Active tickets that need closer attention, ranked by urgency and priority.
-                </p>
+            <section className="dashboard manager-access-panel">
+              <div className="dashboard-heading">
+                <div>
+                  <h3>Facility access</h3>
+                  <p className="section-description">
+                    People currently authorized and registered.
+                  </p>
+                </div>
               </div>
-              <Link className="text-link" to="/manager/tickets">
-                Review tickets
-              </Link>
-            </div>
+              <div className="manager-access-stats">
+                <div className="manager-access-stat">
+                  <strong>{reporters.filter((item) => item.isActive).length}</strong>
+                  <span>Active Reporter authorizations</span>
+                  <Link to="/manager/reporters">Manage Reporters</Link>
+                </div>
+                <div className="manager-access-stat">
+                  <strong>{activeRepairers.length}</strong>
+                  <span>Registered active Repairers</span>
+                  <Link to="/manager/repairers">Manage Repairers</Link>
+                </div>
+              </div>
+            </section>
+          </div>
 
-            {attentionTickets.length === 0 ? (
-              <p className="empty-state">
-                No urgent or high-priority active tickets need attention.
-              </p>
-            ) : (
-              <div className="manager-attention-list">
-                {attentionTickets.slice(0, 5).map((ticket) => {
-                  const assignedRepairer =
-                    ticket.assignedRepairer && typeof ticket.assignedRepairer === "object"
-                      ? ticket.assignedRepairer.name
-                      : "";
+          <div className="manager-dashboard-work-grid">
+            <section className="dashboard overview-panel manager-attention-panel">
+              <div className="dashboard-heading">
+                <div>
+                  <h3>Needs your attention</h3>
+                  <p className="section-description">
+                    Urgent and high-priority tickets that are still active.
+                  </p>
+                </div>
+                <Link className="text-link" to="/manager/tickets">
+                  View tickets
+                </Link>
+              </div>
 
-                  return (
-                    <article className="manager-attention-row" key={ticket._id}>
-                      <div className="manager-attention-copy">
-                        <div className="manager-attention-topline">
-                          <strong>{ticket.ticketNumber}</strong>
-                          {["Urgent", "Urgent or safety concern"].includes(ticket.urgency) && (
-                            <span className="manager-attention-tag urgent">Urgent</span>
-                          )}
-                          {ticket.priority === "High" && (
-                            <span className="manager-attention-tag high-priority">High priority</span>
-                          )}
+              {attentionTickets.length === 0 ? (
+                <p className="empty-state">
+                  No urgent or high-priority active tickets need attention.
+                </p>
+              ) : (
+                <div className="manager-attention-list">
+                  {attentionTickets.slice(0, 4).map((ticket) => {
+                    const assignedRepairer =
+                      ticket.assignedRepairer && typeof ticket.assignedRepairer === "object"
+                        ? ticket.assignedRepairer.name
+                        : "";
+
+                    return (
+                      <article className="manager-attention-row" key={ticket._id}>
+                        <div className="manager-attention-copy">
+                          <div className="manager-attention-topline">
+                            <strong>{ticket.ticketNumber}</strong>
+                            {["Urgent", "Urgent or safety concern"].includes(ticket.urgency) && (
+                              <span className="manager-attention-tag urgent">Urgent</span>
+                            )}
+                            {ticket.priority === "High" && (
+                              <span className="manager-attention-tag high-priority">High priority</span>
+                            )}
+                          </div>
+                          <p>{ticket.location}</p>
+                          <small>
+                            {ticket.status} · {assignedRepairer || "Awaiting assignment"}
+                          </small>
                         </div>
-                        <p>{ticket.location}</p>
-                        <small>
-                          {ticket.status} · {assignedRepairer || "Awaiting assignment"}
-                        </small>
-                      </div>
-                      <Link
-                        className="manager-attention-link"
-                        to="/manager/tickets"
-                        aria-label={`Review ${ticket.ticketNumber}`}
-                      >
-                        Review
-                      </Link>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                        <Link
+                          className="manager-attention-link"
+                          to="/manager/tickets"
+                          aria-label={`Review ${ticket.ticketNumber}`}
+                        >
+                          Review
+                        </Link>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+              <p className="manager-attention-summary">
+                {urgentActiveTickets.length} urgent active{" "}
+                {urgentActiveTickets.length === 1 ? "ticket" : "tickets"}.
+              </p>
+            </section>
 
-          <section className="dashboard overview-panel">
+            <section className="dashboard overview-panel manager-recent-panel">
+              <div className="dashboard-heading">
+                <div>
+                  <h3>Recently updated</h3>
+                  <p className="section-description">
+                    The latest changes to maintenance records.
+                  </p>
+                </div>
+                <Link className="text-link" to="/manager/tickets">
+                  View all
+                </Link>
+              </div>
+
+              {recentlyUpdatedTickets.length === 0 ? (
+                <p className="empty-state">No maintenance tickets have been submitted yet.</p>
+              ) : (
+                <div className="dashboard-recent-list">
+                  {recentlyUpdatedTickets.map((ticket) => {
+                    const updatedAt = new Date(ticket.updatedAt || ticket.createdAt || "");
+                    const updatedLabel = Number.isNaN(updatedAt.getTime())
+                      ? "Recently updated"
+                      : updatedAt.toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                        });
+
+                    return (
+                      <Link
+                        className="dashboard-recent-row"
+                        key={ticket._id}
+                        to="/manager/tickets"
+                      >
+                        <span className="dashboard-recent-copy">
+                          <strong>{ticket.ticketNumber}</strong>
+                          <span>{ticket.location}</span>
+                          <small>Updated {updatedLabel}</small>
+                        </span>
+                        <span className="status">{ticket.status}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <section className="manager-dashboard-actions">
             <div className="dashboard-heading">
               <div>
-                <h3>Unassigned tickets</h3>
+                <h3>Quick actions</h3>
                 <p className="section-description">
-                  New submissions waiting for a Repairer assignment.
+                  Jump straight to common Manager tasks.
                 </p>
               </div>
-
-              <Link className="text-link" to="/manager/new-tickets">
-                View all
+            </div>
+            <div className="overview-shortcuts">
+              <Link to="/manager/new-tickets" className="shortcut-card">
+                <span className="shortcut-icon">⌁</span>
+                <strong>Assign a ticket</strong>
+                <span>Review new reports and assign a Repairer.</span>
+              </Link>
+              <Link to="/manager/tickets" className="shortcut-card">
+                <span className="shortcut-icon">▤</span>
+                <strong>Manage tickets</strong>
+                <span>Review assignments and maintenance progress.</span>
+              </Link>
+              <Link to="/reports" className="shortcut-card">
+                <span className="shortcut-icon">▥</span>
+                <strong>View reports</strong>
+                <span>Explore maintenance records and reports.</span>
               </Link>
             </div>
-
-            {newUnassignedTickets.length === 0 ? (
-              <p className="empty-state">
-                There are no unassigned tickets right now.
-              </p>
-            ) : (
-              <div className="recent-ticket-list">
-                {newUnassignedTickets.slice(0, 5).map((ticket) => (
-                  <article className="recent-ticket-row" key={ticket._id}>
-                    <div>
-                      <strong>{ticket.ticketNumber}</strong>
-                      <span>{ticket.location}</span>
-                    </div>
-                    <span className="status">{ticket.status}</span>
-                  </article>
-                ))}
-              </div>
-            )}
           </section>
-
-          <div className="overview-shortcuts">
-            <Link to="/manager/tickets" className="shortcut-card">
-              <span className="shortcut-icon">▤</span>
-              <strong>Manage all tickets</strong>
-              <span>Review, assign and track maintenance reports.</span>
-            </Link>
-
-            <Link to="/manager/reporters" className="shortcut-card">
-              <span className="shortcut-icon">♙</span>
-              <strong>Manage reporters</strong>
-              <span>Control who is authorized to submit reports.</span>
-            </Link>
-
-            <Link to="/manager/repairers" className="shortcut-card">
-              <span className="shortcut-icon">⚒</span>
-              <strong>Manage repairers</strong>
-              <span>Authorize repairers and manage their access.</span>
-            </Link>
-          </div>
         </>
       )}
     </div>
