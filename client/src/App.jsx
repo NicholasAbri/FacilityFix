@@ -43,7 +43,6 @@ const TICKETS_API = API_URLS.tickets;
 // Set to true if you want the menu kept open the first time someone visits.
 const DEFAULT_PINNED = false;
 const SIDEBAR_KEY = "facilityfix_sidebar_pinned";
-const INBOX_REMINDER_SEEN_KEY = "facilityfix_inbox_reminder_seen";
 const THEME_KEY = "facilityfix_theme";
 const DEFAULT_SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const DEFAULT_SESSION_WARNING_BEFORE_MS = 2 * 60 * 1000;
@@ -346,19 +345,13 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
   const [incomingMessageToast, setIncomingMessageToast] = useState(null);
   const [floatingConversation, setFloatingConversation] = useState(null);
+  const closeFloatingConversation = useCallback(() => setFloatingConversation(null), []);
 
   useEffect(() => {
     if (!incomingMessageToast) return undefined;
     const timeout = setTimeout(() => setIncomingMessageToast(null), 7000);
     return () => clearTimeout(timeout);
   }, [incomingMessageToast]);
-  const [inboxReminderSeen, setInboxReminderSeen] = useState(() => {
-    try {
-      return sessionStorage.getItem(INBOX_REMINDER_SEEN_KEY) === "true";
-    } catch {
-      return false;
-    }
-  });
   const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const mobileNavigation = getMobilePrimaryNavigation(user.role);
   const mobilePrimaryPaths = new Set(
@@ -372,75 +365,11 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   // Unread activity is represented by the sidebar badge only.
   // Do not interrupt users with a repeated login callout or pulsing menu.
 
-  // Visiting Inbox dismisses the reminder for the rest of this sign-in session.
-  useEffect(() => {
-    if (location.pathname !== "/inbox") return;
-
-    setInboxReminderSeen(true);
-    try {
-      sessionStorage.setItem(INBOX_REMINDER_SEEN_KEY, "true");
-    } catch {
-      // The reminder still stays dismissed for the current mounted session.
-    }
-  }, [location.pathname]);
   const soundEnabled = user?.preferences?.inbox?.soundEnabled !== false;
   const seenNotificationIdsRef = useRef(null);
-  const inboxLinkRef = useRef(null);
-  const [inboxReminderPosition, setInboxReminderPosition] = useState(null);
 
   const mobileViewport = isMobileScreen();
   const isOpen = mobileViewport ? mobileOpen : pinned || hovering;
-  // Keep the old Inbox reminder and pulse disabled; unread activity uses the badge.
-  const showInboxReminder = false;
-
-  // Keep the reminder anchored to the Inbox item on both desktop and mobile.
-  useEffect(() => {
-    if (!showInboxReminder || !isOpen) {
-      setInboxReminderPosition(null);
-      return undefined;
-    }
-
-    function updateReminderPosition() {
-      const link = inboxLinkRef.current;
-      if (!link) return;
-
-      const isMobile = window.innerWidth <= 700;
-      if (isMobile && !mobileOpen) {
-        setInboxReminderPosition(null);
-        return;
-      }
-
-      const rect = link.getBoundingClientRect();
-      const bubbleWidth = 224;
-      const center = rect.left + rect.width / 2;
-      const left = isMobile
-        ? Math.max(12, Math.min(center - bubbleWidth / 2, window.innerWidth - bubbleWidth - 12))
-        : Math.min(rect.right + 12, window.innerWidth - bubbleWidth - 12);
-      const nextPosition = {
-        top: isMobile ? rect.bottom + 10 : rect.top + rect.height / 2,
-        left,
-        arrowLeft: isMobile ? Math.max(12, Math.min(center - left - 8, bubbleWidth - 28)) : null,
-      };
-
-      setInboxReminderPosition((current) => (
-        current &&
-        Math.abs(current.top - nextPosition.top) < 1 &&
-        Math.abs(current.left - nextPosition.left) < 1
-          ? current
-          : nextPosition
-      ));
-    }
-
-    updateReminderPosition();
-    window.addEventListener("resize", updateReminderPosition);
-    window.addEventListener("scroll", updateReminderPosition, true);
-
-    return () => {
-      window.removeEventListener("resize", updateReminderPosition);
-      window.removeEventListener("scroll", updateReminderPosition, true);
-    };
-  }, [showInboxReminder, location.pathname, sidebarUnreadCount, mobileOpen, isOpen]);
-
   // Unlock Web Audio after a real interaction, then use the shared chime
   // implementation for notifications and the Settings sound test.
   useEffect(() => {
@@ -691,7 +620,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     >
       <button
         type="button"
-        className={`sidebar-toggle ${showInboxReminder && !isOpen ? "inbox-reminder-pulse" : ""}`}
+        className="sidebar-toggle"
         onClick={togglePinned}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
@@ -743,20 +672,9 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               key={item.to}
               to={item.to}
               end
-              ref={item.to === "/inbox" ? inboxLinkRef : undefined}
-              onClick={() => {
-                if (item.to === "/inbox") {
-                  setInboxReminderSeen(true);
-                  try {
-                    sessionStorage.setItem(INBOX_REMINDER_SEEN_KEY, "true");
-                  } catch {
-                    // The current session state still prevents the reminder reappearing.
-                  }
-                }
-                handleNavigate();
-              }}
+              onClick={handleNavigate}
               className={({ isActive }) =>
-                `sidebar-link ${isActive ? "active" : ""} ${item.to === "/inbox" && showInboxReminder ? "inbox-reminder-active" : ""}`
+                `sidebar-link ${isActive ? "active" : ""}`
               }
             >
               <span className="sidebar-link-icon" aria-hidden="true">
@@ -782,24 +700,6 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           </button>
         </div>
       </aside>
-
-      {showInboxReminder && inboxReminderPosition && (
-        <div
-          className="inbox-reminder-callout"
-          role="status"
-          style={{
-            top: `${inboxReminderPosition.top}px`,
-            left: `${inboxReminderPosition.left}px`,
-            "--arrow-left": inboxReminderPosition.arrowLeft === null
-              ? undefined
-              : `${inboxReminderPosition.arrowLeft}px`,
-          }}
-        >
-          <span className="inbox-reminder-kicker">NEW ACTIVITY</span>
-          <strong>Check your Inbox</strong>
-          <span className="inbox-reminder-copy">You have unread messages or updates.</span>
-        </div>
-      )}
 
       {incomingMessageToast && (
         <aside className="message-notification-toast" role="status" aria-live="polite">
@@ -842,7 +742,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               user={user}
               initialConversation={floatingConversation}
               floating
-              onClose={() => setFloatingConversation(null)}
+              onClose={closeFloatingConversation}
               onUnreadCountChange={onUnreadCountChange}
             />
           </section>
@@ -1095,8 +995,7 @@ function App() {
 
     sessionStorage.removeItem("facilityfix_token");
     sessionStorage.removeItem("facilityfix_user");
-    sessionStorage.removeItem(INBOX_REMINDER_SEEN_KEY);
-    sessionStorage.removeItem("facilityfix_session_id");
+        sessionStorage.removeItem("facilityfix_session_id");
     sessionStorage.removeItem("facilityfix_idle_expires_at");
     sessionStorage.removeItem("facilityfix_idle_timeout_ms");
     sessionStorage.removeItem("facilityfix_idle_warning_before_ms");
@@ -1292,8 +1191,7 @@ function App() {
       : 0;
 
     const nextSession = { token: newToken, user: newUser };
-    sessionStorage.removeItem(INBOX_REMINDER_SEEN_KEY);
-    if (newUser?.role !== "reporter") setTicketCount(null);
+        if (newUser?.role !== "reporter") setTicketCount(null);
     sessionRef.current = nextSession;
     sessionStorage.setItem("facilityfix_token", newToken);
     sessionStorage.setItem("facilityfix_user", JSON.stringify(newUser));
@@ -1648,7 +1546,7 @@ function App() {
               onInboxPreferencesChange={(inbox) =>
                 handleUserUpdated({ preferences: { inbox } })
               }
-              onLogout={handleLogout}
+              onLogout={requestLogout}
             />
           </RequireAuth>
         }
@@ -1787,7 +1685,7 @@ function App() {
           user={user}
           ticketCount={ticketCount}
           onUnreadCountChange={setUnreadCount}
-          onLogout={handleLogout}
+          onLogout={requestLogout}
         >
           {user.role === "manager" ? (
             <ManagerFacilityGate
