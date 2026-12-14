@@ -19,6 +19,7 @@ import RegisterPage from "./pages/RegisterPage";
 import RequestStatusPage from "./pages/RequestStatusPage";
 import ReporterPage from "./pages/ReporterPage";
 import TicketsPage from "./pages/TicketsPage";
+import FacilityBoardPage from "./pages/FacilityBoardPage";
 import ManagerPage from "./pages/ManagerPage";
 import RepairerPage from "./pages/RepairerPage";
 import OverviewPage from "./pages/OverviewPage";
@@ -132,6 +133,7 @@ function pageTitle(pathname) {
     "/report/overview": "Overview",
     "/report/new": "Report an Issue",
     "/report/tickets": "My Tickets",
+    "/report/board": "Facility Maintenance Board",
     "/repairer/overview": "Overview",
     "/repairer/jobs": "Assigned Jobs",
     "/repairer/history": "Work History",
@@ -174,6 +176,7 @@ function getNavigation(role, ticketCount, unreadCount) {
         icon: "▤",
         count: ticketCount,
       },
+      { label: "Facility Board", to: "/report/board", icon: "▦" },
       { label: "Reports", to: "/reports", icon: "▥" },
       {
         label: "Inbox",
@@ -1607,6 +1610,14 @@ function App() {
         element={
           <RequireAuth user={user} allowedRoles={["reporter"]}>
             <TicketsPage token={token} title="My Tickets" />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/report/board"
+        element={
+          <RequireAuth user={user} allowedRoles={["reporter"]}>
+            <FacilityBoardPage token={token} />
           </RequireAuth>
         }
       />
