@@ -101,14 +101,7 @@ function EmailChangeRequestsPage({ token }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="refresh-button"
-          onClick={() => loadRequests({ force: true })}
-          disabled={loading || Boolean(workingId)}
-        >
-          {loading ? "Loading..." : "Refresh"}
-        </button>
+        
       </section>
 
       {error && <p className="error-message" role="alert">{error}</p>}
