@@ -4,6 +4,7 @@ import DashboardStatusBreakdown from "../components/DashboardStatusBreakdown";
 import { useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
+import { CircleCheck, ClipboardCheck, ClipboardList, Clock, Wrench } from "lucide-react";
 
 const API = API_URLS.tickets;
 
@@ -79,16 +80,16 @@ function OverviewPage({ token, role, user }) {
 
   const metrics = isReporter
     ? [
-        { label: "My reports", value: tickets.length, description: "Reports you have submitted" },
-        { label: "Submitted", value: submitted, description: "Waiting for work to begin" },
-        { label: "In progress", value: inProgress, description: "Currently being handled" },
-        { label: "Resolved", value: resolved, description: "Successfully closed" },
+        { label: "My reports", value: tickets.length, description: "Reports you have submitted", icon: ClipboardList },
+        { label: "Submitted", value: submitted, description: "Waiting for work to begin", icon: Clock },
+        { label: "In progress", value: inProgress, description: "Currently being handled", icon: Wrench },
+        { label: "Resolved", value: resolved, description: "Successfully closed", icon: CircleCheck },
       ]
     : [
-        { label: "Assigned jobs", value: tickets.length, description: "Jobs assigned to you" },
-        { label: "New assignments", value: submitted, description: "Ready for you to start" },
-        { label: "In progress", value: inProgress, description: "Jobs you are handling" },
-        { label: "Awaiting review", value: completed, description: "Work completed; Manager review needed" },
+        { label: "Assigned jobs", value: tickets.length, description: "Jobs assigned to you", icon: ClipboardList },
+        { label: "New assignments", value: submitted, description: "Ready for you to start", icon: Clock },
+        { label: "In progress", value: inProgress, description: "Jobs you are handling", icon: Wrench },
+        { label: "Awaiting review", value: completed, description: "Work completed; Manager review needed", icon: ClipboardCheck },
       ];
 
   const firstAction = isReporter
@@ -135,7 +136,10 @@ function OverviewPage({ token, role, user }) {
           <div className="overview-stat-grid role-overview-metrics">
             {metrics.map((metric) => (
               <article className="overview-stat-card" key={metric.label}>
-                <span>{metric.label}</span>
+                <div className="overview-stat-card-topline">
+                  <span>{metric.label}</span>
+                  <metric.icon className="overview-stat-icon" size={19} strokeWidth={1.8} aria-hidden="true" />
+                </div>
                 <strong>{metric.value}</strong>
                 <small>{metric.description}</small>
               </article>
