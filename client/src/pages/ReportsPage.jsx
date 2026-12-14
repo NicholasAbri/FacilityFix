@@ -326,7 +326,17 @@ function ReportsPage({ token, user }) {
         </div>
         <div className="reports-filter-actions">
           <button type="submit" disabled={loading}>{loading ? "Applying..." : "Apply filters"}</button>
-          
+          <button
+            className="refresh-button"
+            type="button"
+            onClick={() => {
+              setFilters(initialFilters);
+              loadReport(initialFilters);
+            }}
+            disabled={loading}
+          >
+            Clear filters
+          </button>
         </div>
       </form>
 
