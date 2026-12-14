@@ -1290,3 +1290,26 @@ The asset and markup have been committed. Confirm the newest Vercel preview buil
 
 
 - Follow-up brand consistency update: the same live `/favicon.svg` house mark now replaces the old “F” monogram in the desktop sidebar, Facility Setup header and public header as well as the mobile workspace header. Commit: `7084e4fa6242dcd5b9b309cf39f8f562d37c2d61`. Vercel preview build for this code commit completed successfully (READY); the bundle-size warning remains.
+
+
+## Phase 5 — Universal FacilityFix dropdown replacement (14 December 2026)
+
+**Implemented on `facilityfix-development`; local interaction verification is pending.**
+
+- Added reusable `client/src/components/FacilitySelect.jsx`.
+- Replaced all **29** audited browser-native `<select>` controls across Tickets, Manager, Reporter, Reports, Settings, Announcements, Facility Information, Facility Setup and the shared Facility Location Selector.
+- A repository-wide scan of all 29 frontend JSX/TSX files found **zero remaining native `<select>` elements**.
+- The custom control keeps the existing controlled `value` / `onChange` shape and supplies `event.target.value` and `event.target.name` for existing handlers. Named fields are still included in form submissions.
+- Preserved required-field validation through an off-screen validation input that focuses the custom control and opens its options when validation fails.
+- Added FacilityFix theme-aware styling, selected-option indicators, outside-click closing, Escape, arrow-key navigation, Home/End, Enter/Space selection, type-ahead, and closing when keyboard focus moves away.
+- No third-party dependency was added.
+
+### Verification
+
+- Vercel development preview for commit `dc3f8085632427b1bcac8f21599fc5acad9f1715` completed with state **READY**. Vite transformed 55 modules and completed the production build successfully. The existing bundle-size warning remains.
+- The subsequent keyboard-focus-close refinement is committed separately; verify the latest preview build before sign-off.
+- Vercel's build runs `vite build`, not the separate ESLint script. The local `npm run lint` and browser interaction checks have not yet been run.
+- After pulling, test all select-bearing forms and filters with mouse, touch and keyboard; verify required validation, option values in form submissions, dark mode, disabled states and long option lists.
+- Do not mark this feature complete until local lint and the interaction checks pass.
+
+No `main` branch, production data or production deployment was changed.
