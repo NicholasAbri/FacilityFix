@@ -1250,3 +1250,28 @@ No production deployment, production data mutation or `main` branch change was p
 6. Keep tests isolated. Do not mutate existing real Reporter/Repairer authorisations, live ticket records or production data merely to test these new flows.
 
 Do not mark the feature slice or Phase 10 locally verified until the new server tests, lint, build, syntax checks and the described browser checks have actually passed.
+
+## Post-demo UX redesign — 14 December 2026
+
+The seven-phase redesign sequence is recorded in `IMPLEMENTATION_PLAN.md`. This work remains on `facilityfix-development`; no `main` change, production data mutation or production deployment has been made.
+
+### Phase 1 implementation checkpoint
+
+Implemented on `facilityfix-development`; local verification is pending.
+
+- The responsive role-specific mobile bottom navigation and More sheet were added earlier in commit `1c7e0203b25d689d059e097b2b875af194886519`.
+- Added a shared animated sign-out confirmation using the existing `ConfirmationModal`. Desktop sidebar, mobile More menu and Settings now route through the same confirmation flow. The confirm action shows a pending state, revokes the current device session through the existing logout endpoint, clears the local session, and displays a success notice when revocation is confirmed. If the server cannot confirm revocation, the existing warning remains visible.
+- Removed the manual page Refresh controls from Tickets, Manager overview/Reporter management/Repairer management, Repairer jobs, Reports, Announcements, Facility Information audit history, profile-photo requests, email-change requests and Reporter access requests.
+- Preserved distinct actions that are not page refreshes: ticket “View all”, report “Clear filters”, Inbox pagination, request-status recheck and retry actions shown after load failures.
+- The current repository audit found 29 native `<select>` fields across the ticket, Manager, Reporter, Reports, Settings, Announcements, Facility Information, Facility Setup and facility-location selector screens. No replacement component has been committed yet; universal replacement is scheduled in Phase 5.
+- The exact Saturday-approved FacilityFix logo asset was not found in the development branch's image assets or the searched Library files. Do not substitute the Vite favicon or a generic “F” monogram. The mobile header logo insertion remains blocked until the approved asset is supplied or added to the repository.
+
+### Verification still required
+
+- Pull the latest `facilityfix-development` branch locally, run the frontend lint/build and backend tests, then inspect the sign-out dialog and all role-specific navigation on desktop and mobile.
+- Confirm the manual Refresh controls are absent while pagination, clear/reset, view-all and error-recovery actions still work.
+- Verify that logout revokes only the current device session and that the success/warning messages are correct.
+- Automatic background revalidation is not yet complete. Existing page-entry/action-triggered loading is retained; implement and verify the agreed resource-specific background refresh policy before Phase 1 is signed off.
+- Do not mark Phase 1 complete until the approved mobile logo asset is integrated and local/browser verification passes.
+
+No production deployment or change to `main` was made by this checkpoint.
