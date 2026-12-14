@@ -104,6 +104,12 @@ function OverviewPage({ token, role, user }) {
     ? "Your latest maintenance reports."
     : "Your latest assigned jobs and their current progress.";
   const recentLink = isReporter ? "/report/tickets" : "/repairer/jobs";
+  const recentTicketPath = (ticket) => {
+    if (isReporter) return recentLink;
+    return ["Work Completed", "Resolved", "Cancelled"].includes(ticket.status)
+      ? "/repairer/history"
+      : "/repairer/jobs";
+  };
 
   return (
     <div className="role-overview">
@@ -211,7 +217,12 @@ function OverviewPage({ token, role, user }) {
                       });
 
                   return (
-                    <Link className="dashboard-recent-row" key={ticket._id} to={recentLink}>
+                    <Link
+                      className="dashboard-recent-row"
+                      key={ticket._id}
+                      to={recentTicketPath(ticket)}
+                      state={{ highlightTicketId: ticket._id }}
+                    >
                       <span className="dashboard-recent-copy">
                         <strong>{ticket.ticketNumber}</strong>
                         <span>{ticket.location}</span>
