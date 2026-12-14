@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
 import ReporterAccessRequests from "./ReporterAccessRequests";
-import { CalendarDays, CircleCheck, Clock, ClipboardList, Image as ImageIcon, MapPin, TriangleAlert, Wrench, ArrowRight } from "lucide-react";
+import { CalendarDays, CircleCheck, Clock, ClipboardList, Image as ImageIcon, Wrench, ArrowRight } from "lucide-react";
 
 const API = API_URLS.base;
 
@@ -844,7 +844,6 @@ function ManagerPage({ token, view = "overview", user }) {
               </div>
 
               <div className="ticket-card-title">
-                <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
                 <h3>{ticket.location}</h3>
               </div>
               <p className="ticket-card-description">{ticket.description}</p>
@@ -865,31 +864,20 @@ function ManagerPage({ token, view = "overview", user }) {
                 </button>
               )}
 
-              <div className="ticket-details">
-                <div className="ticket-detail-row">
-                  <strong><TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" /> Urgency</strong>
-                  <span>{displayUrgency(ticket.urgency)}</span>
+              <div className="ticket-card-meta">
+                <div className="ticket-card-meta-item">
+                  <span className="ticket-card-meta-label">Urgency</span>
+                  <strong>{displayUrgency(ticket.urgency)}</strong>
                 </div>
-                <div className="ticket-detail-row">
-                  <strong><Clock size={14} strokeWidth={1.9} aria-hidden="true" /> Priority</strong>
-                  <span>{ticket.priority || "Not assigned"}</span>
+                <div className="ticket-card-meta-item">
+                  <span className="ticket-card-meta-label">Priority</span>
+                  <strong>{ticket.priority || "Not assigned"}</strong>
                 </div>
-              </div>
-
-              <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
-                {ticket.reporter && (
-                  <TicketParticipantProfile
-                    token={token}
-                    ticketId={ticket._id}
-                    participantId={ticket.reporter}
-                    label="Reporter"
-                  />
-                )}
               </div>
 
               <small className="ticket-timestamp">
                 <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
-                Submitted: {new Date(ticket.createdAt).toLocaleString()}
+                <span>Submitted: {new Date(ticket.createdAt).toLocaleString()}</span>
               </small>
 
               {activeRepairers.length > 0 ? (
