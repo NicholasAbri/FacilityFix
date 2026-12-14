@@ -24,6 +24,38 @@ const allowedOrigins = new Set([
     .filter(Boolean),
 ]);
 
+// Allow the Vite development server from a private LAN IPv4 address.
+// This lets a phone open the local frontend and call the backend on the same PC
+// without hard-coding the developer's changing Wi-Fi address in CORS settings.
+function isPrivateLanDevelopmentOrigin(origin) {
+  try {
+    const url = new URL(origin);
+
+    if (url.protocol !== "http:" || !/^5(1[7-9][0-9]|200)$/.test(url.port)) {
+      return false;
+    }
+
+    const octets = url.hostname.split(".").map(Number);
+
+    if (
+      octets.length !== 4 ||
+      octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+    ) {
+      return false;
+    }
+
+    const [first, second] = octets;
+
+    return (
+      first === 10 ||
+      (first === 172 && second >= 16 && second <= 31) ||
+      (first === 192 && second === 168)
+    );
+  } catch {
+    return false;
+  }
+}
+
 // CORS configuration
 const corsMiddleware = cors({
   origin(origin, callback) {
@@ -34,7 +66,10 @@ const corsMiddleware = cors({
 
     const normalizedOrigin = normalizeOrigin(origin);
 
-    if (allowedOrigins.has(normalizedOrigin)) {
+    if (
+      allowedOrigins.has(normalizedOrigin) ||
+      isPrivateLanDevelopmentOrigin(normalizedOrigin)
+    ) {
       return callback(null, true);
     }
 
