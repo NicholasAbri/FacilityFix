@@ -32,6 +32,8 @@ const {
 
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { serializeReporterBoardTicket } = require("../utils/reporterBoard");
+const TicketEvent = require("../models/TicketEvent");
+const { serializeReporterTicketProgress } = require("../utils/reporterTicketProgress");
 const uploadTicketPhoto = require("../middleware/upload");
 
 const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
@@ -1721,6 +1723,41 @@ router.get(
       console.error("Fetching Reporter facility board failed:", error.message);
       return res.status(500).json({
         message: "Unable to retrieve the facility maintenance board.",
+      });
+    }
+  },
+);
+
+// REPORTER: VIEW THE PROGRESS HISTORY OF THEIR OWN TICKET
+router.get(
+  "/:id/progress",
+  requireAuth,
+  requireRole("reporter"),
+  async (req, res) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        return res.status(400).json({ message: "Invalid ticket ID." });
+      }
+
+      const ticket = await Ticket.findOne({
+        _id: req.params.id,
+        reporter: req.user._id,
+      }).select("ticketNumber location description urgency status createdAt hasBeenAssigned resolvedAt closedAt");
+
+      if (!ticket) {
+        return res.status(404).json({ message: "Ticket not found." });
+      }
+
+      const events = await TicketEvent.find({ ticket: ticket._id })
+        .select("eventType previousValue newValue occurredAt")
+        .sort({ occurredAt: 1, _id: 1 })
+        .lean();
+
+      return res.json(serializeReporterTicketProgress(ticket, events));
+    } catch (error) {
+      console.error("Fetching Reporter ticket progress failed:", error.message);
+      return res.status(500).json({
+        message: "Unable to retrieve this ticket's progress history.",
       });
     }
   },
