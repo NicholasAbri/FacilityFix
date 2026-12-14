@@ -64,6 +64,48 @@ function ReportTable({ columns, rows, emptyText }) {
   );
 }
 
+function ReportBarList({ title, description, items, emptyText, limit = 8 }) {
+  const visibleItems = items.slice(0, limit);
+  const maximum = Math.max(1, ...visibleItems.map((item) => Number(item.value) || 0));
+
+  return (
+    <section className="dashboard reports-chart-panel">
+      <div className="dashboard-heading">
+        <div>
+          <h3>{title}</h3>
+          <p className="section-description">{description}</p>
+        </div>
+      </div>
+
+      {visibleItems.length === 0 ? (
+        <p className="empty-state">{emptyText}</p>
+      ) : (
+        <div className="reports-bar-list">
+          {visibleItems.map((item) => {
+            const value = Number(item.value) || 0;
+            const percentage = Math.round((value / maximum) * 100);
+
+            return (
+              <div className="reports-bar-item" key={item.label}>
+                <div className="reports-bar-heading">
+                  <span>{item.label}</span>
+                  <strong>{value.toLocaleString()}</strong>
+                </div>
+                <div className="reports-bar-track" aria-hidden="true">
+                  <span
+                    className={`reports-bar-fill reports-bar-fill--${item.tone || "default"}`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ReportsPage({ token, user }) {
   const isManager = user?.role === "manager";
   const [filters, setFilters] = useState(initialFilters);
@@ -199,6 +241,22 @@ function ReportsPage({ token, user }) {
   const category = report?.category || filters.category;
   const tickets = report?.tickets || [];
 
+  const historyStatusItems = [
+    { label: "Submitted", value: tickets.filter((ticket) => ticket.status === "Submitted").length, tone: "submitted" },
+    { label: "In progress", value: tickets.filter((ticket) => ticket.status === "In Progress").length, tone: "progress" },
+    { label: "Work completed", value: tickets.filter((ticket) => ticket.status === "Work Completed").length, tone: "completed" },
+    { label: "Resolved", value: tickets.filter((ticket) => ticket.status === "Resolved").length, tone: "resolved" },
+    { label: "Rejected", value: tickets.filter((ticket) => ticket.status === "Rejected").length, tone: "rejected" },
+    { label: "Cancelled", value: tickets.filter((ticket) => ticket.status === "Cancelled").length, tone: "cancelled" },
+  ];
+
+  const historyUrgencyItems = [
+    { label: "Not urgent", value: tickets.filter((ticket) => ticket.urgency === "Not urgent").length, tone: "default" },
+    { label: "Needs attention soon", value: tickets.filter((ticket) => ticket.urgency === "Needs attention soon").length, tone: "progress" },
+    { label: "Urgent", value: tickets.filter((ticket) => ticket.urgency === "Urgent").length, tone: "rejected" },
+  ];
+
+  const trendData = report?.data || {};
   const ticketColumns = [
     { key: "ticketNumber", label: "Ticket" },
     { key: "createdAt", label: "Date created", render: (row) => formatDate(row.createdAt) },
@@ -225,7 +283,7 @@ function ReportsPage({ token, user }) {
       <div className="screen-intro">
         <div>
           <p className="eyebrow">{isManager ? "FACILITY MANAGEMENT" : user?.role === "repairer" ? "REPAIRER WORKSPACE" : "REPORTER WORKSPACE"}</p>
-          <h2>Reports</h2>
+          <h2>Reports &amp; Analytics</h2>
           <p className="section-description">
             {isManager
               ? "Review maintenance activity, repairer workload and facility locations."
@@ -374,7 +432,24 @@ function ReportsPage({ token, user }) {
           </section>
 
           {category === "ticket-history" && (
-            <section className="dashboard reports-panel">
+            <>
+              <div className="reports-chart-grid">
+                <ReportBarList
+                  title="Tickets by status"
+                  description={report.truncated
+                    ? "Status distribution across the records included in this report."
+                    : "How the matching tickets are progressing."}
+                  items={historyStatusItems}
+                  emptyText="No matching ticket records."
+                />
+                <ReportBarList
+                  title="Tickets by urgency"
+                  description="Urgency levels across the matching ticket records."
+                  items={historyUrgencyItems}
+                  emptyText="No matching ticket records."
+                />
+              </div>
+              <section className="dashboard reports-panel">
               <div className="dashboard-heading">
                 <div>
                   <h3>Ticket history</h3>
@@ -403,12 +478,50 @@ function ReportsPage({ token, user }) {
                   ))}
                 </div>
               )}
-            </section>
+              </section>
+            </>
           )}
 
           {category === "maintenance-trends" && (
-            <section className="dashboard reports-panel">
-              <h3>Monthly ticket submissions</h3>
+            <>
+              <ReportBarList
+                title="Monthly ticket submissions"
+                description="Ticket reports created in each month of the selected period."
+                items={(trendData.monthly || []).map((row) => ({
+                  label: row.month,
+                  value: row.count,
+                }))}
+                emptyText="No monthly maintenance activity in this period."
+                limit={12}
+              />
+              <div className="reports-chart-grid reports-chart-grid--compact">
+                <ReportBarList
+                  title="Tickets by status"
+                  description="Current status of the matching records."
+                  items={(trendData.byStatus || []).map((row) => ({
+                    label: row.status,
+                    value: row.count,
+                    tone: row.status === "Resolved" ? "resolved"
+                      : row.status === "Rejected" ? "rejected"
+                        : row.status === "In Progress" ? "progress"
+                          : row.status === "Work Completed" ? "completed" : "default",
+                  }))}
+                  emptyText="No status totals."
+                />
+                <ReportBarList
+                  title="Tickets by urgency"
+                  description="Recorded urgency levels."
+                  items={(trendData.byUrgency || []).map((row) => ({
+                    label: row.urgency,
+                    value: row.count,
+                    tone: row.urgency === "Urgent" ? "rejected"
+                      : row.urgency === "Needs attention soon" ? "progress" : "default",
+                  }))}
+                  emptyText="No urgency totals."
+                />
+              </div>
+              <section className="dashboard reports-panel">
+                <h3>Detailed maintenance trends</h3>
               <ReportTable
                 columns={[
                   { key: "month", label: "Month" },
@@ -427,12 +540,23 @@ function ReportsPage({ token, user }) {
                   <ReportTable columns={[{ key: "urgency", label: "Urgency" }, { key: "count", label: "Tickets" }]} rows={report.data?.byUrgency || []} emptyText="No urgency totals." />
                 </div>
               </div>
-            </section>
+              </section>
+            </>
           )}
 
           {category === "repairer-workload" && (
-            <section className="dashboard reports-panel">
-              <h3>Repairer workload</h3>
+            <>
+              <ReportBarList
+                title="Tickets assigned by Repairer"
+                description="Top Repairers by total recorded assignments in this period."
+                items={(report.data || []).map((row) => ({
+                  label: row.repairerName,
+                  value: row.ticketsAssigned,
+                }))}
+                emptyText="No repairer assignment history is available for this period."
+              />
+              <section className="dashboard reports-panel">
+                <h3>Detailed repairer workload</h3>
               <ReportTable
                 columns={[
                   { key: "repairerName", label: "Repairer" },
@@ -445,12 +569,23 @@ function ReportsPage({ token, user }) {
                 rows={report.data || []}
                 emptyText="No repairer assignment history is available for this period."
               />
-            </section>
+              </section>
+            </>
           )}
 
           {category === "location-reports" && (
-            <section className="dashboard reports-panel">
-              <h3>Maintenance by location</h3>
+            <>
+              <ReportBarList
+                title="Locations with the most tickets"
+                description="Locations ranked by the number of matching maintenance records."
+                items={(report.data || []).map((row) => ({
+                  label: row.location,
+                  value: row.tickets,
+                }))}
+                emptyText="No location records are available for this period."
+              />
+              <section className="dashboard reports-panel">
+                <h3>Detailed maintenance by location</h3>
               <ReportTable
                 columns={[
                   { key: "location", label: "Location" },
@@ -463,7 +598,8 @@ function ReportsPage({ token, user }) {
                 rows={report.data || []}
                 emptyText="No location records are available for this period."
               />
-            </section>
+              </section>
+            </>
           )}
         </>
       ) : null}
