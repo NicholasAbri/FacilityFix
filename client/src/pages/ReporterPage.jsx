@@ -46,6 +46,13 @@ function ReporterPage({ token, onTicketsChanged }) {
   const previewReaderRef = useRef(null);
   const photoPreviewRequestRef = useRef(0);
 
+  useEffect(() => () => {
+    photoPreviewRequestRef.current += 1;
+    if (previewReaderRef.current?.readyState === FileReader.LOADING) {
+      previewReaderRef.current.abort();
+    }
+  }, []);
+
   // Close the confirmation popup using Escape.
   useEffect(() => {
     if (!submittedTicket) return;
