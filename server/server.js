@@ -66,8 +66,8 @@ mongoose
   .then(() => {
     console.log(`MongoDB connected successfully to database: ${mongoose.connection.name}`);
 
-    app.listen(PORT, () => {
-      console.log(`FacilityFix server running on port ${PORT}`);
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`FacilityFix server running on port ${PORT} (all network interfaces)`);
     });
   })
   .catch((error) => {
