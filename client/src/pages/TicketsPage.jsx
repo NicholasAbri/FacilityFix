@@ -639,33 +639,50 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
         <p>Loading tickets...</p>
       ) : (
         <>
-          {/* TICKET SUMMARY */}
-          <div className="ticket-summary-grid">
-            <article className="summary-card total-summary">
-              <span>Total tickets</span>
-              <strong>{tickets.length}</strong>
-            </article>
+          {/* TICKET STATISTICS */}
+          <section className="ticket-statistics" aria-labelledby="ticket-statistics-title">
+            <div className="ticket-statistics-heading">
+              <div>
+                <h3 id="ticket-statistics-title">Ticket statistics</h3>
+                <p className="section-description">
+                  {title === "My Tickets"
+                    ? "A breakdown of your reports by their current status."
+                    : "A breakdown of facility tickets by their current status."}
+                </p>
+              </div>
+              <div className="ticket-statistics-total">
+                <strong>{tickets.length}</strong>
+                <span>Total tickets</span>
+              </div>
+            </div>
 
-            <article className="summary-card">
-              <span>Submitted</span>
-              <strong>{submittedCount}</strong>
-            </article>
-
-            <article className="summary-card">
-              <span>In progress</span>
-              <strong>{inProgressCount}</strong>
-            </article>
-
-            <article className="summary-card">
-              <span>Work completed</span>
-              <strong>{completedCount}</strong>
-            </article>
-
-            <article className="summary-card">
-              <span>Resolved</span>
-              <strong>{resolvedCount}</strong>
-            </article>
-          </div>
+            <div className="ticket-summary-grid">
+              <article className="summary-card summary-card--submitted">
+                <span>Submitted</span>
+                <strong>{submittedCount}</strong>
+              </article>
+              <article className="summary-card summary-card--progress">
+                <span>In progress</span>
+                <strong>{inProgressCount}</strong>
+              </article>
+              <article className="summary-card summary-card--completed">
+                <span>Work completed</span>
+                <strong>{completedCount}</strong>
+              </article>
+              <article className="summary-card summary-card--resolved">
+                <span>Resolved</span>
+                <strong>{resolvedCount}</strong>
+              </article>
+              <article className="summary-card summary-card--rejected">
+                <span>Rejected</span>
+                <strong>{rejectedCount}</strong>
+              </article>
+              <article className="summary-card summary-card--cancelled">
+                <span>Cancelled</span>
+                <strong>{cancelledCount}</strong>
+              </article>
+            </div>
+          </section>
 
           {/* OVAL STATUS FILTERS */}
           <div
