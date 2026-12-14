@@ -5,8 +5,8 @@ import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import TicketReasonModal from "../components/TicketReasonModal";
 import TicketListControls from "../components/TicketListControls";
-import { TicketProgressBar } from "../components/TicketProgress";
 import { Link } from "react-router-dom";
+import { Activity, ArrowRight, CalendarDays, Image as ImageIcon, MapPin, TriangleAlert, UserRound } from "lucide-react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
@@ -869,7 +869,10 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                       </span>
                     </div>
 
-                    <h3>{ticket.location}</h3>
+                    <div className="ticket-card-title">
+                      <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
+                      <h3>{ticket.location}</h3>
+                    </div>
 
                     {ticket.locationType === "unlisted" && ticket.locationReviewStatus === "completed" && (
                       <p className="ticket-location-reviewed">Location review completed</p>
@@ -886,77 +889,33 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                       />
                     )}
 
-                    <p>{ticket.description}</p>
+                    <p className="ticket-card-description">{ticket.description}</p>
 
                     {!isManagerView && (
-                      <div className="ticket-card-progress">
-                        <div className="ticket-card-progress-heading">
-                          <strong>Progress</strong>
-                          <Link to={`/report/tickets/${ticket._id}`}>View tracking <span aria-hidden="true">→</span></Link>
-                        </div>
-                        <TicketProgressBar
-                          status={ticket.status}
-                          hasBeenAssigned={Boolean(ticket.hasBeenAssigned || ticket.assignedRepairer)}
-                        />
-                      </div>
+                      <Link className="ticket-view-progress" to={`/report/tickets/${ticket._id}`}>
+                        <span>
+                          <Activity size={16} strokeWidth={1.9} aria-hidden="true" />
+                          View Progress
+                        </span>
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </Link>
                     )}
 
                     {/* TICKET PHOTO */}
                     {ticket.photoUrl && (
-                      <div className="ticket-photo-preview">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenImage(ticket)}
-                          aria-label={`View image for ${ticket.ticketNumber}`}
-                          title="View full image"
-                          style={{
-                            display: "block",
-                            position: "relative",
-                            padding: 0,
-                            border: "none",
-                            background: "#111827",
-                            cursor: "zoom-in",
-                            maxWidth: "360px",
-                            width: "100%",
-                            marginTop: "14px",
-                            borderRadius: "12px",
-                            overflow: "hidden",
-                            textAlign: "left",
-                          }}
-                        >
-                          <img
-                            src={ticket.photoUrl}
-                            alt={`Maintenance issue for ${ticket.ticketNumber}`}
-                            loading="lazy"
-                            style={{
-                              display: "block",
-                              width: "100%",
-                              minHeight: "150px",
-                              maxHeight: "240px",
-                              objectFit: "cover",
-                            }}
-                          />
-
-                          <span
-                            style={{
-                              position: "absolute",
-                              left: "50%",
-                              bottom: "14px",
-                              transform: "translateX(-50%)",
-                              padding: "10px 18px",
-                              borderRadius: "999px",
-                              background: "rgba(17, 24, 39, 0.92)",
-                              color: "#ffffff",
-                              fontSize: "14px",
-                              fontWeight: 700,
-                              whiteSpace: "nowrap",
-                              pointerEvents: "none",
-                            }}
-                          >
-                            View image
-                          </span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        className="ticket-photo-attached"
+                        onClick={() => handleOpenImage(ticket)}
+                        aria-label={`View attached photo for ${ticket.ticketNumber}`}
+                      >
+                        <span className="ticket-photo-attached-copy">
+                          <ImageIcon size={16} strokeWidth={1.9} aria-hidden="true" />
+                          <strong>Photo attached</strong>
+                          <span>View photo</span>
+                        </span>
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </button>
                     )}
 
                     <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
@@ -981,12 +940,12 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                     {/* TICKET DETAILS */}
                     <div className="ticket-details">
                       <div className="ticket-detail-row">
-                        <strong>Urgency</strong>
+                        <strong><TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" /> Urgency</strong>
                         <span>{displayUrgency(ticket.urgency)}</span>
                       </div>
 
                       <div className="ticket-detail-row assigned-repairer">
-                        <strong>Assigned to</strong>
+                        <strong><UserRound size={14} strokeWidth={1.9} aria-hidden="true" /> Assigned to</strong>
                         <span>
                           {ticket.assignedRepairer?.name || "Awaiting assignment"}
                         </span>
@@ -994,6 +953,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                     </div>
 
                     <small className="ticket-timestamp">
+                      <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
                       Created: {new Date(ticket.createdAt).toLocaleString()}
                     </small>
 
