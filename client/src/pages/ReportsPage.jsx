@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useEffect, useMemo, useState } from "react";
 
@@ -248,9 +249,9 @@ function ReportsPage({ token, user }) {
         <div className="reports-filter-grid">
           <label>
             Report
-            <select value={filters.category} onChange={(event) => updateCategory(event.target.value)}>
+            <FacilitySelect value={filters.category} onChange={(event) => updateCategory(event.target.value)}>
               {categoryOptions.map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-            </select>
+            </FacilitySelect>
           </label>
           <label>
             From
@@ -264,33 +265,33 @@ function ReportsPage({ token, user }) {
             <>
               <label>
                 Status
-                <select value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
+                <FacilitySelect value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}>
                   <option value="">All statuses</option>
                   {["Submitted", "In Progress", "Work Completed", "Resolved", "Rejected", "Cancelled"].map((value) => <option key={value}>{value}</option>)}
-                </select>
+                </FacilitySelect>
               </label>
               <label>
                 Urgency
-                <select value={filters.urgency} onChange={(event) => updateFilter("urgency", event.target.value)}>
+                <FacilitySelect value={filters.urgency} onChange={(event) => updateFilter("urgency", event.target.value)}>
                   <option value="">All urgency levels</option>
                   {["Not urgent", "Needs attention soon", "Urgent"].map((value) => <option key={value}>{value}</option>)}
-                </select>
+                </FacilitySelect>
               </label>
               {isManager && (
                 <>
                   <label>
                     Reporter
-                    <select value={filters.reporterId} onChange={(event) => updateFilter("reporterId", event.target.value)}>
+                    <FacilitySelect value={filters.reporterId} onChange={(event) => updateFilter("reporterId", event.target.value)}>
                       <option value="">All reporters</option>
                       {reporters.filter((reporter) => reporter.registered && reporter.registeredUser).map((reporter) => <option value={reporter.registeredUser} key={reporter.id}>{reporter.name}</option>)}
-                    </select>
+                    </FacilitySelect>
                   </label>
                   <label>
                     Repairer
-                    <select value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
+                    <FacilitySelect value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
                       <option value="">All repairers</option>
                       {repairers.filter((repairer) => repairer.registered && repairer.registeredUser).map((repairer) => <option value={repairer.registeredUser} key={repairer.id}>{repairer.name}</option>)}
-                    </select>
+                    </FacilitySelect>
                   </label>
                 </>
               )}
@@ -299,27 +300,27 @@ function ReportsPage({ token, user }) {
           {filters.category === "repairer-workload" && isManager && (
             <label>
               Repairer
-              <select value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
+              <FacilitySelect value={filters.repairerId} onChange={(event) => updateFilter("repairerId", event.target.value)}>
                 <option value="">All repairers</option>
                 {repairers.filter((repairer) => repairer.registered && repairer.registeredUser).map((repairer) => <option value={repairer.registeredUser} key={repairer.id}>{repairer.name}</option>)}
-              </select>
+              </FacilitySelect>
             </label>
           )}
           {filters.category === "location-reports" && (
             <>
               <label>
                 Floor
-                <select value={filters.floorId} onChange={(event) => updateFilter("floorId", event.target.value)}>
+                <FacilitySelect value={filters.floorId} onChange={(event) => updateFilter("floorId", event.target.value)}>
                   <option value="">All floors</option>
                   {(facility?.floors || []).map((floor) => <option value={floor.id} key={floor.id}>{floor.name}</option>)}
-                </select>
+                </FacilitySelect>
               </label>
               <label>
                 Space
-                <select value={filters.spaceId} onChange={(event) => updateFilter("spaceId", event.target.value)}>
+                <FacilitySelect value={filters.spaceId} onChange={(event) => updateFilter("spaceId", event.target.value)}>
                   <option value="">All spaces</option>
                   {spaces.map((space) => <option value={space.id} key={space.id}>{space.floorName} · {space.name}</option>)}
-                </select>
+                </FacilitySelect>
               </label>
             </>
           )}
