@@ -310,6 +310,11 @@ function FacilitySelect({
           else openMenu();
         }}
         onKeyDown={handleKeyDown}
+        onBlur={(event) => {
+          if (!wrapperRef.current?.contains(event.relatedTarget)) {
+            closeMenu();
+          }
+        }}
       >
         <span className={selectedOption ? "facility-select-value" : "facility-select-placeholder"}>
           {displayLabel}
