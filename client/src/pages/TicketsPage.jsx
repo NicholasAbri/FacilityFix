@@ -5,7 +5,7 @@ import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import TicketReasonModal from "../components/TicketReasonModal";
 import TicketListControls from "../components/TicketListControls";
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 
