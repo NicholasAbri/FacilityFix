@@ -35,7 +35,10 @@ function ReporterTicketProgressPage({ token }) {
   }, [ticketId, token]);
 
   useEffect(() => {
-    void loadProgress({ showLoading: true });
+    let isActive = true;
+    Promise.resolve().then(() => {
+      if (isActive) void loadProgress({ showLoading: true });
+    });
 
     const refreshIfVisible = () => {
       if (!document.hidden) void loadProgress();
@@ -45,6 +48,7 @@ function ReporterTicketProgressPage({ token }) {
     window.addEventListener("focus", refreshIfVisible);
 
     return () => {
+      isActive = false;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshIfVisible);
       window.removeEventListener("focus", refreshIfVisible);
