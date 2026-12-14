@@ -218,7 +218,7 @@ async function findOrCreateConversation(ticketId, type) {
           readStates: [],
         },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
     );
   } catch (error) {
     // A concurrent first message may win the unique ticket/type insert.
