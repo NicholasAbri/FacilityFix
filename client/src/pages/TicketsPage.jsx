@@ -619,14 +619,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="refresh-button"
-          onClick={() => loadTickets({ force: true })}
-          disabled={loading}
-        >
-          {loading ? "Loading..." : "Refresh"}
-        </button>
+        
       </div>
 
       {error && (
@@ -729,13 +722,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
             <div className="empty-state">
               <p>No tickets found under "{statusFilter}".</p>
 
-              <button
-                type="button"
-                className="refresh-button"
-                onClick={() => setStatusFilter("All")}
-              >
-                View all tickets
-              </button>
+              
             </div>
           ) : (
             <div className="ticket-list">
