@@ -186,7 +186,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
 function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [highlightedTicketId, setHighlightedTicketId] = useState("");
+  const [highlightedTicketId, setHighlightedTicketId] = useState(() => location.state?.highlightTicketId || "");
   const cacheKey = title === "All Maintenance Tickets" ? "tickets:manager" : "tickets:reporter";
   const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
@@ -220,32 +220,29 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const toastTimerRef = useRef(null);
 
   const isManagerView = title === "All Maintenance Tickets";
-  const requestedHighlightId = location.state?.highlightTicketId;
-
+  // Remove the one-time highlight request from browser history without
+  // scheduling React state updates from inside an effect.
   useEffect(() => {
-    if (!requestedHighlightId || loading) return;
-    if (!tickets.some((ticket) => ticket._id === requestedHighlightId)) return;
+    if (!location.state?.highlightTicketId) return;
 
-    setStatusFilter("All");
-    setSearchTerm("");
-    setUrgencyFilter("");
-    setHighlightedTicketId(requestedHighlightId);
+    const remainingState = { ...location.state };
+    delete remainingState.highlightTicketId;
+
     navigate(`${location.pathname}${location.search}${location.hash}`, {
       replace: true,
-      state: null,
+      state: Object.keys(remainingState).length ? remainingState : null,
     });
   }, [
-    requestedHighlightId,
-    loading,
-    tickets,
-    navigate,
+    location.state,
     location.pathname,
     location.search,
     location.hash,
+    navigate,
   ]);
 
   useEffect(() => {
-    if (!highlightedTicketId) return undefined;
+    if (!highlightedTicketId || loading) return undefined;
+    if (!tickets.some((ticket) => ticket._id === highlightedTicketId)) return undefined;
 
     const frame = window.requestAnimationFrame(() => {
       document
@@ -258,7 +255,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timeout);
     };
-  }, [highlightedTicketId]);
+  }, [highlightedTicketId, tickets, loading]);
 
   useEffect(() => () => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
