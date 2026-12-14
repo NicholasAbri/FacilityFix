@@ -4,7 +4,6 @@ import DashboardStatusBreakdown from "../components/DashboardStatusBreakdown";
 import TicketListControls from "../components/TicketListControls";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
-import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import ConfirmationModal from "../components/ConfirmationModal";
 import TicketReasonModal from "../components/TicketReasonModal";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
