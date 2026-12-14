@@ -24,6 +24,8 @@ function ManagementListControls({
     document.body.style.overflow = "hidden";
 
     function handleKeyDown(event) {
+      if (event.key === "Escape" && event.defaultPrevented) return;
+
       if (event.key === "Escape") {
         event.preventDefault();
         setFiltersOpen(false);
