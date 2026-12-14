@@ -100,7 +100,7 @@ router.patch("/:id/approve", async (req, res) => {
             reviewedAt: new Date(),
           },
         },
-        { new: true, session },
+        { returnDocument: "after", session },
       ).select("+passwordHash");
 
       if (!claimed) {
@@ -221,7 +221,7 @@ router.patch("/:id/reject", async (req, res) => {
             reviewedAt: new Date(),
           },
         },
-        { new: true, session },
+        { returnDocument: "after", session },
       );
 
       if (!rejected) {
