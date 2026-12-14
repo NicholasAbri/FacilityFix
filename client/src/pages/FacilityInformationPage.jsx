@@ -662,14 +662,7 @@ function FacilityInformationPage({ token, user }) {
                 Important building, location-catalogue and account-access changes, with the Manager account and time recorded.
               </p>
             </div>
-            <button
-              type="button"
-              className="refresh-button"
-              onClick={() => loadAudit()}
-              disabled={auditLoading}
-            >
-              {auditLoading ? "Refreshing..." : "Refresh history"}
-            </button>
+            
           </div>
 
           {auditError && <p className="error-message" role="alert">{auditError}</p>}
