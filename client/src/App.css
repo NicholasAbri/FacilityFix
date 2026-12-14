@@ -10735,3 +10735,27 @@ footer {
 :root[data-theme="dark"] .assignment-instructions p {
   color: var(--text-primary) !important;
 }
+
+
+/* Keep the compact card links and photo indicators consistent in dark mode. */
+:root[data-theme="dark"] .ticket-photo-attached {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary-strong);
+}
+
+:root[data-theme="dark"] .ticket-photo-attached:hover {
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .ticket-view-progress {
+  border: 0;
+  background: transparent;
+}
+
+:root[data-theme="dark"] .ticket-view-progress:hover {
+  border: 0;
+  background: transparent;
+}
