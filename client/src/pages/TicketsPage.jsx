@@ -5,6 +5,8 @@ import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import TicketReasonModal from "../components/TicketReasonModal";
 import TicketListControls from "../components/TicketListControls";
+import { TicketProgressBar } from "../components/TicketProgress";
+import { Link } from "react-router-dom";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
@@ -885,6 +887,19 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                     )}
 
                     <p>{ticket.description}</p>
+
+                    {!isManagerView && (
+                      <div className="ticket-card-progress">
+                        <div className="ticket-card-progress-heading">
+                          <strong>Progress</strong>
+                          <Link to={`/report/tickets/${ticket._id}`}>View tracking <span aria-hidden="true">→</span></Link>
+                        </div>
+                        <TicketProgressBar
+                          status={ticket.status}
+                          hasBeenAssigned={Boolean(ticket.hasBeenAssigned || ticket.assignedRepairer)}
+                        />
+                      </div>
+                    )}
 
                     {/* TICKET PHOTO */}
                     {ticket.photoUrl && (
