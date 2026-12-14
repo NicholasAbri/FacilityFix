@@ -29,6 +29,7 @@ import EmailChangeRequestsPage from "./pages/EmailChangeRequestsPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import InboxPage from "./pages/InboxPage";
 import MessagesInboxPanel from "./components/MessagesInboxPanel";
+import ConfirmationModal from "./components/ConfirmationModal";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FacilitySetupPage from "./pages/FacilitySetupPage";
@@ -1063,6 +1064,9 @@ function App() {
   const [ticketCount, setTicketCount] = useState(null);
   const [, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
+  const [logoutNotice, setLogoutNotice] = useState("");
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [logoutSubmitting, setLogoutSubmitting] = useState(false);
   const [theme, setTheme] = useState(getSavedTheme);
   const [managerSetup, setManagerSetup] = useState({
     token: null,
@@ -1305,6 +1309,7 @@ function App() {
     setIdleWarningBeforeMs(nextIdleWarningBeforeMs);
     setServerClockOffsetMs(nextServerClockOffsetMs);
     setLogoutWarning("");
+    setLogoutNotice("");
     setSession(nextSession);
   }
 
@@ -1394,6 +1399,10 @@ function App() {
     };
   }, [token, refreshCurrentUser]);
 
+  function requestLogout() {
+    setLogoutDialogOpen(true);
+  }
+
   async function handleLogout() {
     let revocationFailed = false;
 
@@ -1417,6 +1426,21 @@ function App() {
           ? "You have been signed out on this device, but the server could not confirm session revocation. Your previous token may remain valid until it expires."
           : "",
       );
+    }
+
+    return !revocationFailed;
+  }
+
+  async function confirmLogout() {
+    if (logoutSubmitting) return;
+    setLogoutSubmitting(true);
+
+    try {
+      const revoked = await handleLogout();
+      setLogoutDialogOpen(false);
+      setLogoutNotice(revoked ? "You’ve signed out successfully." : "");
+    } finally {
+      setLogoutSubmitting(false);
     }
   }
 
@@ -1746,6 +1770,12 @@ function App() {
         </p>
       )}
 
+      {!user && logoutNotice && (
+        <p className="success-message" role="status">
+          {logoutNotice}
+        </p>
+      )}
+
       {user ? (
         <DashboardShell
           token={token}
@@ -1771,6 +1801,18 @@ function App() {
       ) : (
         <PublicLayout>{routes}</PublicLayout>
       )}
+
+      <ConfirmationModal
+        open={logoutDialogOpen}
+        title="Sign out of FacilityFix?"
+        description="Are you sure you want to sign out? You’ll need to log in again to access your workspace."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        onConfirm={confirmLogout}
+        onCancel={() => setLogoutDialogOpen(false)}
+        isLoading={logoutSubmitting}
+        variant="primary"
+      />
     </div>
   );
 }
