@@ -629,7 +629,6 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       ticket.status,
       normalizedTicketUrgency,
       ticket.assignedRepairer?.name,
-      ...(isManagerView ? [ticket.reporter?.name] : []),
     ];
 
     return searchableValues
@@ -748,8 +747,8 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
             totalCount={tickets.length}
             searchPlaceholder={
               isManagerView
-                ? "Ticket number, location, description or participant"
-                : "Ticket number, location, description or assigned Repairer"
+                ? "Ticket number, location or issue description"
+                : "Ticket number, location, issue or assigned Repairer"
             }
           />
 
