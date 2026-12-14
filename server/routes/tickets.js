@@ -105,6 +105,9 @@ function uploadPhotoBuffer(buffer) {
       {
         folder: "facilityfix/tickets",
         resource_type: "image",
+        // Keep browser-friendly uploads unchanged. Cloudinary converts other
+        // supported input formats (including HEIC/HEIF camera photos) to JPEG.
+        format: "jpg",
         allowed_formats: ["jpg", "jpeg", "png", "webp"],
       },
       (error, result) => {
