@@ -851,9 +851,14 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
 
       <div className="workspace-main">
         <header className="workspace-topbar">
-          <div>
-            <p className="topbar-eyebrow">FACILITYFIX WORKSPACE</p>
-            <h2>{title}</h2>
+          <div className="workspace-topbar-heading">
+            <div className="mobile-workspace-brand-mark">
+              <img src="/favicon.svg" alt="FacilityFix" />
+            </div>
+            <div className="workspace-page-title">
+              <p className="topbar-eyebrow">FACILITYFIX WORKSPACE</p>
+              <h2>{title}</h2>
+            </div>
           </div>
 
           <div className="topbar-user">
