@@ -44,7 +44,7 @@ function openPhotoDraftDatabase() {
   });
 }
 
-async function saveReporterPhotoDraft(file) {
+async function saveReporterPhotoDraft(file, uploadedPhoto = null) {
   const database = await openPhotoDraftDatabase();
   try {
     await new Promise((resolve, reject) => {
@@ -54,6 +54,8 @@ async function saveReporterPhotoDraft(file) {
         name: file.name,
         type: file.type,
         lastModified: file.lastModified,
+        photoUrl: uploadedPhoto?.photoUrl || "",
+        photoPublicId: uploadedPhoto?.photoPublicId || "",
         savedAt: Date.now(),
       }, PHOTO_DRAFT_KEY);
       transaction.oncomplete = resolve;
@@ -112,7 +114,9 @@ function ReporterPage({ token, onTicketsChanged }) {
   const [photoPreviewUnavailable, setPhotoPreviewUnavailable] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
-  const [photoUploadActive, setPhotoUploadActive] = useState(false);
+  const [uploadedPhoto, setUploadedPhoto] = useState(null);
+  const [photoUploadStatus, setPhotoUploadStatus] = useState("idle");
+  const [photoUploadError, setPhotoUploadError] = useState("");
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadProgressDeterminate, setUploadProgressDeterminate] = useState(true);
   const [error, setError] = useState("");
@@ -122,6 +126,109 @@ function ReporterPage({ token, onTicketsChanged }) {
   const cameraInputRef = useRef(null);
   const previewReaderRef = useRef(null);
   const photoPreviewRequestRef = useRef(0);
+  const photoUploadRequestRef = useRef({ id: 0, xhr: null });
+
+  function uploadReporterPhoto(file) {
+    const requestId = photoUploadRequestRef.current.id + 1;
+    const previousRequest = photoUploadRequestRef.current.xhr;
+
+    photoUploadRequestRef.current = { id: requestId, xhr: null };
+    if (previousRequest && previousRequest.readyState !== XMLHttpRequest.DONE) {
+      previousRequest.abort();
+    }
+
+    setUploadedPhoto(null);
+    setPhotoUploadStatus("uploading");
+    setPhotoUploadError("");
+    setUploadProgress(0);
+    setUploadProgressDeterminate(true);
+
+    const formData = new FormData();
+    formData.append("photo", file);
+
+    const request = new XMLHttpRequest();
+    photoUploadRequestRef.current.xhr = request;
+    request.open("POST", `${API_URL}/photo`);
+    request.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    const isCurrentRequest = () => photoUploadRequestRef.current.id === requestId;
+
+    request.upload.addEventListener("progress", (progressEvent) => {
+      if (!isCurrentRequest()) return;
+
+      if (!progressEvent.lengthComputable || progressEvent.total <= 0) {
+        setUploadProgressDeterminate(false);
+        return;
+      }
+
+      setUploadProgressDeterminate(true);
+      setUploadProgress(Math.min(
+        99,
+        Math.round((progressEvent.loaded / progressEvent.total) * 100),
+      ));
+    });
+
+    request.addEventListener("load", () => {
+      if (!isCurrentRequest()) return;
+
+      let responseData = {};
+      try {
+        responseData = request.responseText ? JSON.parse(request.responseText) : {};
+      } catch {
+        setPhotoUploadStatus("error");
+        setPhotoUploadError("The server returned an invalid photo upload response.");
+        return;
+      }
+
+      if (request.status < 200 || request.status >= 300) {
+        setPhotoUploadStatus("error");
+        setPhotoUploadError(responseData.message || "The photo could not be uploaded. Please try again.");
+        return;
+      }
+
+      if (!responseData.photoUrl || !responseData.photoPublicId) {
+        setPhotoUploadStatus("error");
+        setPhotoUploadError("The server did not confirm the uploaded photo. Please try again.");
+        return;
+      }
+
+      const uploaded = {
+        photoUrl: responseData.photoUrl,
+        photoPublicId: responseData.photoPublicId,
+      };
+      setUploadedPhoto(uploaded);
+      setUploadProgress(100);
+      setPhotoUploadStatus("complete");
+      saveReporterPhotoDraft(file, uploaded).catch(() => {});
+    });
+
+    request.addEventListener("error", () => {
+      if (!isCurrentRequest()) return;
+      setPhotoUploadStatus("error");
+      setPhotoUploadError("Photo upload failed. Check your connection and try again.");
+    });
+
+    request.addEventListener("abort", () => {
+      if (!isCurrentRequest()) return;
+      setPhotoUploadStatus("error");
+      setPhotoUploadError("Photo upload was interrupted. Please try again.");
+    });
+
+    request.send(formData);
+  }
+
+  function deleteReporterPhotoUpload(photoPublicId) {
+    if (!photoPublicId) return;
+
+    fetch(`${API_URL}/photo`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ photoPublicId }),
+    }).catch(() => {});
+  }
 
   // Restore a recently captured photo if the mobile browser recreates this page
   // while returning from the native camera app.
@@ -144,6 +251,9 @@ function ReporterPage({ token, onTicketsChanged }) {
           !draft.savedAt ||
           Date.now() - draft.savedAt > PHOTO_DRAFT_MAX_AGE
         ) {
+          if (draft.photoPublicId) {
+            deleteReporterPhotoUpload(draft.photoPublicId);
+          }
           clearReporterPhotoDraft().catch(() => {});
           return;
         }
@@ -155,6 +265,17 @@ function ReporterPage({ token, onTicketsChanged }) {
         const currentRequest = ++photoPreviewRequestRef.current;
 
         setPhoto(restoredFile);
+        if (draft.photoUrl && draft.photoPublicId) {
+          const savedUpload = {
+            photoUrl: draft.photoUrl,
+            photoPublicId: draft.photoPublicId,
+          };
+          setUploadedPhoto(savedUpload);
+          setPhotoUploadStatus("complete");
+          setUploadProgress(100);
+        } else {
+          uploadReporterPhoto(restoredFile);
+        }
         setPhotoPreview("");
         setPhotoPreviewUnavailable(false);
 
@@ -238,25 +359,19 @@ function ReporterPage({ token, onTicketsChanged }) {
         : declaredType;
 
     if (!ALLOWED_IMAGE_TYPES.includes(selectedType)) {
-      setPhoto(null);
-      setPhotoPreview("");
-      setPhotoPreviewUnavailable(false);
+      removePhoto();
       event.currentTarget.value = "";
       setError("Please select a JPG, PNG, WebP, HEIC or HEIF image.");
       return;
     }
 
     if (selectedFile.size > MAX_FILE_SIZE) {
-      setPhoto(null);
-      setPhotoPreview("");
-      setPhotoPreviewUnavailable(false);
+      removePhoto();
       event.currentTarget.value = "";
       setError("The photo must not exceed 5 MB.");
       return;
     }
 
-    // Some mobile browsers return a valid image with an empty or generic MIME
-    // type. Normalize it from its filename so the upload receives a real type.
     const uploadFile = selectedFile.type === selectedType
       ? selectedFile
       : new File([selectedFile], selectedFile.name, {
@@ -264,8 +379,6 @@ function ReporterPage({ token, onTicketsChanged }) {
           lastModified: selectedFile.lastModified,
         });
 
-    // Keep the selected File as the source of truth. A data URL avoids
-    // temporary object-URL revocation issues when returning from mobile camera apps.
     photoPreviewRequestRef.current += 1;
     const currentRequest = photoPreviewRequestRef.current;
 
@@ -273,12 +386,27 @@ function ReporterPage({ token, onTicketsChanged }) {
       previewReaderRef.current.abort();
     }
 
+    const previousUpload = uploadedPhoto;
+    const previousRequest = photoUploadRequestRef.current.xhr;
+    photoUploadRequestRef.current.id += 1;
+    photoUploadRequestRef.current.xhr = null;
+    if (previousRequest && previousRequest.readyState !== XMLHttpRequest.DONE) {
+      previousRequest.abort();
+    }
+    if (previousUpload?.photoPublicId) {
+      deleteReporterPhotoUpload(previousUpload.photoPublicId);
+    }
+
+    setUploadedPhoto(null);
     setPhoto(uploadFile);
     setPhotoPreview("");
     setPhotoPreviewUnavailable(false);
+    setPhotoUploadStatus("uploading");
+    setPhotoUploadError("");
+    setUploadProgress(0);
+    setUploadProgressDeterminate(true);
 
-    // Keep the selected file outside component state so a mobile camera
-    // hand-off or page remount cannot silently discard the captured photo.
+    // Save the captured file locally so it survives a mobile camera hand-off.
     saveReporterPhotoDraft(uploadFile).catch(() => {});
 
     const reader = new FileReader();
@@ -301,9 +429,12 @@ function ReporterPage({ token, onTicketsChanged }) {
     };
 
     reader.readAsDataURL(uploadFile);
+
+    // Upload to Cloudinary immediately after capture/selection, before ticket submission.
+    uploadReporterPhoto(uploadFile);
   }
 
-  // Remove the selected photo.
+  // Remove the selected photo and its unsubmitted Cloudinary draft.
   function removePhoto() {
     photoPreviewRequestRef.current += 1;
 
@@ -312,10 +443,26 @@ function ReporterPage({ token, onTicketsChanged }) {
     }
 
     previewReaderRef.current = null;
+
+    const currentRequest = photoUploadRequestRef.current;
+    photoUploadRequestRef.current = { id: currentRequest.id + 1, xhr: null };
+    if (currentRequest.xhr && currentRequest.xhr.readyState !== XMLHttpRequest.DONE) {
+      currentRequest.xhr.abort();
+    }
+
+    if (uploadedPhoto?.photoPublicId) {
+      deleteReporterPhotoUpload(uploadedPhoto.photoPublicId);
+    }
+
     clearReporterPhotoDraft().catch(() => {});
     setPhoto(null);
     setPhotoPreview("");
     setPhotoPreviewUnavailable(false);
+    setUploadedPhoto(null);
+    setPhotoUploadStatus("idle");
+    setPhotoUploadError("");
+    setUploadProgress(0);
+    setUploadProgressDeterminate(true);
 
     if (photoInputRef.current) {
       photoInputRef.current.value = "";
@@ -325,15 +472,22 @@ function ReporterPage({ token, onTicketsChanged }) {
     }
   }
 
-  // Submit the ticket and optional photo.
+    // Submit the ticket and optional photo.
   async function handleSubmit(event) {
     event.preventDefault();
 
     setError("");
     setSubmittedTicket(null);
-    setUploadProgress(0);
-    setUploadProgressDeterminate(true);
-    setPhotoUploadActive(Boolean(photo));
+
+    if (photo && (!uploadedPhoto || photoUploadStatus !== "complete")) {
+      setError(
+        photoUploadStatus === "uploading"
+          ? "Please wait for the photo upload to finish."
+          : "Please retry the photo upload before submitting this ticket.",
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -345,30 +499,16 @@ function ReporterPage({ token, onTicketsChanged }) {
       formData.append("description", form.description);
       formData.append("urgency", form.urgency);
 
-      if (photo) {
-        formData.append("photo", photo);
+      if (uploadedPhoto) {
+        formData.append("photoPublicId", uploadedPhoto.photoPublicId);
+        formData.append("photoUrl", uploadedPhoto.photoUrl);
       }
 
-      // XMLHttpRequest exposes real multipart upload progress in the browser.
+      // The photo has already been uploaded after capture; this request submits the ticket.
       const { response, data } = await new Promise((resolve, reject) => {
         const request = new XMLHttpRequest();
         request.open("POST", API_URL);
         request.setRequestHeader("Authorization", `Bearer ${token}`);
-
-        request.upload.addEventListener("progress", (progressEvent) => {
-          if (!progressEvent.lengthComputable || progressEvent.total <= 0) {
-            setUploadProgressDeterminate(false);
-            return;
-          }
-
-          setUploadProgressDeterminate(true);
-          // Reserve 100% for a successful server response.
-          const percentage = Math.min(
-            99,
-            Math.round((progressEvent.loaded / progressEvent.total) * 100),
-          );
-          setUploadProgress(percentage);
-        });
 
         request.addEventListener("load", () => {
           let responseData;
@@ -384,7 +524,7 @@ function ReporterPage({ token, onTicketsChanged }) {
         });
 
         request.addEventListener("error", () => {
-          reject(new Error("Upload failed. Check your connection and try again."));
+          reject(new Error("Ticket submission failed. Check your connection and try again."));
         });
         request.addEventListener("abort", () => {
           reject(new Error("Photo upload was interrupted. Please try again."));
@@ -399,8 +539,6 @@ function ReporterPage({ token, onTicketsChanged }) {
       if (!response.ok) {
         throw new Error(data.message || "Ticket submission failed.");
       }
-
-      setUploadProgress(100);
 
       if (!data.ticket?.ticketNumber) {
         throw new Error(
@@ -426,7 +564,19 @@ function ReporterPage({ token, onTicketsChanged }) {
         unlistedLocationDescription: "",
       });
 
-      removePhoto();
+      // Clear the local draft without deleting the photo now attached to the ticket.
+      photoPreviewRequestRef.current += 1;
+      clearReporterPhotoDraft().catch(() => {});
+      setPhoto(null);
+      setPhotoPreview("");
+      setPhotoPreviewUnavailable(false);
+      setUploadedPhoto(null);
+      setPhotoUploadStatus("idle");
+      setPhotoUploadError("");
+      setUploadProgress(0);
+      setUploadProgressDeterminate(true);
+      if (photoInputRef.current) photoInputRef.current.value = "";
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
 
       invalidateSessionCache(token, "tickets:reporter");
 
@@ -435,10 +585,8 @@ function ReporterPage({ token, onTicketsChanged }) {
       }
     } catch (err) {
       setError(err.message || "Could not connect to FacilityFix.");
-      setUploadProgress(0);
     } finally {
       setSubmitting(false);
-      setPhotoUploadActive(false);
     }
   }
 
@@ -629,11 +777,25 @@ function ReporterPage({ token, onTicketsChanged }) {
               </button>
             </div>
           )}
-          {photoUploadActive && (
+          {photo && photoUploadStatus !== "idle" && (
             <div className="reporter-upload-progress" role="status" aria-live="polite">
               <div className="reporter-upload-progress-heading">
-                <span>Uploading photo</span>
-                <strong>{uploadProgressDeterminate ? `${uploadProgress}%` : "Uploading…"}</strong>
+                <span>
+                  {photoUploadStatus === "complete"
+                    ? "Photo uploaded"
+                    : photoUploadStatus === "error"
+                      ? "Photo upload failed"
+                      : "Uploading photo"}
+                </span>
+                <strong>
+                  {photoUploadStatus === "complete"
+                    ? "100%"
+                    : photoUploadStatus === "error"
+                      ? "Retry"
+                      : uploadProgressDeterminate
+                        ? `${uploadProgress}%`
+                        : "Uploading…"}
+                </strong>
               </div>
               <div
                 className="reporter-upload-progress-track"
@@ -641,22 +803,50 @@ function ReporterPage({ token, onTicketsChanged }) {
                 aria-label="Photo upload progress"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={uploadProgressDeterminate ? uploadProgress : undefined}
-                aria-valuetext={uploadProgressDeterminate ? `${uploadProgress}% uploaded` : "Upload in progress"}
+                aria-valuenow={
+                  photoUploadStatus === "complete"
+                    ? 100
+                    : uploadProgressDeterminate
+                      ? uploadProgress
+                      : undefined
+                }
+                aria-valuetext={
+                  photoUploadStatus === "complete"
+                    ? "100% uploaded"
+                    : uploadProgressDeterminate
+                      ? `${uploadProgress}% uploaded`
+                      : "Upload in progress"
+                }
               >
                 <div
                   className={
                     "reporter-upload-progress-fill" +
                     (uploadProgressDeterminate ? "" : " reporter-upload-progress-fill--indeterminate")
                   }
-                  style={uploadProgressDeterminate ? { width: `${uploadProgress}%` } : undefined}
+                  style={
+                    uploadProgressDeterminate
+                      ? { width: `${photoUploadStatus === "complete" ? 100 : uploadProgress}%` }
+                      : undefined
+                  }
                 />
               </div>
               <small>
-                {uploadProgress === 100
-                  ? "Photo uploaded successfully."
-                  : "Please keep this page open while your photo uploads."}
+                {photoUploadStatus === "complete"
+                  ? "Photo is ready to be attached to your ticket."
+                  : photoUploadStatus === "error"
+                    ? photoUploadError
+                    : "Uploading your photo now. You can submit the ticket when this finishes."}
               </small>
+              {photoUploadStatus === "error" && (
+                <button
+                  type="button"
+                  className="reporter-photo-source-button"
+                  onClick={() => uploadReporterPhoto(photo)}
+                  disabled={submitting}
+                >
+                  Retry photo upload
+                </button>
+              )}
             </div>
           )}
           <p className="reporter-photo-help">JPG, PNG, WebP, HEIC or HEIF · Maximum file size: 5 MB.</p>
@@ -664,8 +854,11 @@ function ReporterPage({ token, onTicketsChanged }) {
         </section>
 
         <div className="reporter-form-submit">
-          <button type="submit" disabled={submitting}>
-            {submitting ? "Submitting..." : "Submit maintenance report"}
+          <button
+            type="submit"
+            disabled={submitting || (Boolean(photo) && photoUploadStatus !== "complete")}
+          >
+            {submitting ? "Submitting..." : "Submit ticket"}
           </button>
         </div>
       </form>
