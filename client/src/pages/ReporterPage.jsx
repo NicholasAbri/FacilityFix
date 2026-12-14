@@ -198,6 +198,7 @@ function ReporterPage({ token, onTicketsChanged }) {
       };
       setUploadedPhoto(uploaded);
       setUploadProgress(100);
+      setUploadProgressDeterminate(true);
       setPhotoUploadStatus("complete");
       saveReporterPhotoDraft(file, uploaded).catch(() => {});
     });
@@ -527,7 +528,7 @@ function ReporterPage({ token, onTicketsChanged }) {
           reject(new Error("Ticket submission failed. Check your connection and try again."));
         });
         request.addEventListener("abort", () => {
-          reject(new Error("Photo upload was interrupted. Please try again."));
+          reject(new Error("Ticket submission was interrupted. Please try again."));
         });
         request.send(formData);
       });
