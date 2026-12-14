@@ -99,11 +99,11 @@ async function markTicketEmailSent(ticket, fieldName) {
 // HELPER: UPLOAD PHOTO BUFFER TO CLOUDINARY
 // ========================================
 
-function uploadPhotoBuffer(buffer) {
+function uploadPhotoBuffer(buffer, folder = "facilityfix/tickets") {
   return new Promise((resolve, reject) => {
     const uploadStream = cloudinary.uploader.upload_stream(
       {
-        folder: "facilityfix/tickets",
+        folder,
         resource_type: "image",
         // Keep browser-friendly uploads unchanged. Cloudinary converts other
         // supported input formats (including HEIC/HEIF camera photos) to JPEG.
@@ -113,8 +113,8 @@ function uploadPhotoBuffer(buffer) {
       (error, result) => {
         if (error) return reject(error);
 
-        if (!result || !result.secure_url) {
-          return reject(new Error("Cloudinary did not return an image URL."));
+        if (!result || !result.secure_url || !result.public_id) {
+          return reject(new Error("Cloudinary did not return a complete image reference."));
         }
 
         resolve(result);
@@ -270,6 +270,92 @@ async function resolveTicketLocation(body) {
 }
 
 // ========================================
+// REPORTER: UPLOAD A PHOTO WHEN IT IS SELECTED
+// ========================================
+
+router.post(
+  "/photo",
+  requireAuth,
+  requireRole("reporter"),
+  uploadTicketPhoto,
+  async (req, res) => {
+    try {
+      const authorization = await ReporterAuthorization.findOne({
+        email: req.user.email,
+        registeredUser: req.user._id,
+        isActive: true,
+      });
+
+      if (!authorization) {
+        return res.status(403).json({
+          message: "Your reporting access has been revoked. You cannot upload ticket photos.",
+        });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "Choose a photo to upload." });
+      }
+
+      if (!cloudinaryConfigured) {
+        return res.status(503).json({
+          message: "Photo uploads are not configured. Please contact the facility manager.",
+        });
+      }
+
+      const folder = `facilityfix/ticket-drafts/${req.user._id}`;
+      const uploadedPhoto = await uploadPhotoBuffer(req.file.buffer, folder);
+
+      return res.status(201).json({
+        photoUrl: uploadedPhoto.secure_url,
+        photoPublicId: uploadedPhoto.public_id,
+      });
+    } catch (error) {
+      console.error("Reporter photo upload failed:", error.message);
+      return res.status(502).json({
+        message: "The photo could not be uploaded. Please try again.",
+      });
+    }
+  },
+);
+
+// Remove a photo that was uploaded to a draft but has not been attached to a ticket.
+router.delete(
+  "/photo",
+  requireAuth,
+  requireRole("reporter"),
+  async (req, res) => {
+    try {
+      const photoPublicId = typeof req.body?.photoPublicId === "string"
+        ? req.body.photoPublicId
+        : "";
+      const ownedFolder = `facilityfix/ticket-drafts/${req.user._id}/`;
+
+      if (!photoPublicId.startsWith(ownedFolder)) {
+        return res.status(403).json({ message: "You cannot remove this photo." });
+      }
+
+      if (!cloudinaryConfigured) {
+        return res.status(503).json({ message: "Photo storage is unavailable." });
+      }
+
+      const result = await cloudinary.uploader.destroy(photoPublicId, {
+        resource_type: "image",
+        invalidate: true,
+      });
+
+      if (!["ok", "not found"].includes(result?.result)) {
+        return res.status(502).json({ message: "The photo could not be removed." });
+      }
+
+      return res.status(200).json({ message: "Draft photo removed." });
+    } catch (error) {
+      console.error("Reporter draft photo removal failed:", error.message);
+      return res.status(500).json({ message: "Unable to remove the draft photo." });
+    }
+  },
+);
+
+// ========================================
 // REPORTER: CREATE TICKET
 // ========================================
 
@@ -321,6 +407,8 @@ router.post(
       let photoUrl = "";
 
       if (req.file) {
+        // Backward compatibility for clients that still upload the photo with
+        // the ticket submission request.
         if (!cloudinaryConfigured) {
           return res.status(503).json({
             message:
@@ -338,6 +426,42 @@ router.post(
 
           return res.status(502).json({
             message: "The photo could not be uploaded. Please try again.",
+          });
+        }
+      } else if (req.body.photoPublicId) {
+        const expectedFolder = `facilityfix/ticket-drafts/${req.user._id}/`;
+        const photoPublicId = String(req.body.photoPublicId);
+
+        if (!photoPublicId.startsWith(expectedFolder)) {
+          return res.status(403).json({
+            message: "This photo does not belong to your account.",
+          });
+        }
+
+        if (!cloudinaryConfigured) {
+          return res.status(503).json({ message: "Photo storage is unavailable." });
+        }
+
+        try {
+          const uploadedPhoto = await cloudinary.api.resource(photoPublicId, {
+            resource_type: "image",
+          });
+
+          if (
+            !uploadedPhoto?.secure_url ||
+            (req.body.photoUrl && req.body.photoUrl !== uploadedPhoto.secure_url)
+          ) {
+            return res.status(400).json({
+              message: "The uploaded photo could not be verified. Please upload it again.",
+            });
+          }
+
+          photoUrl = uploadedPhoto.secure_url;
+          uploadedPhotoPublicId = photoPublicId;
+        } catch (photoError) {
+          console.error("Draft photo verification failed:", photoError.message);
+          return res.status(400).json({
+            message: "The uploaded photo could not be verified. Please upload it again.",
           });
         }
       }
