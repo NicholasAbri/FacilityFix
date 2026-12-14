@@ -51,7 +51,10 @@ function FacilityBoardPage({ token }) {
   }, [token]);
 
   useEffect(() => {
-    void loadBoard({ showLoading: true });
+    let isActive = true;
+    Promise.resolve().then(() => {
+      if (isActive) void loadBoard({ showLoading: true });
+    });
 
     const refreshIfVisible = () => {
       if (!document.hidden) void loadBoard({ showLoading: false });
@@ -62,6 +65,7 @@ function FacilityBoardPage({ token }) {
     window.addEventListener("focus", refreshIfVisible);
 
     return () => {
+      isActive = false;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshIfVisible);
       window.removeEventListener("focus", refreshIfVisible);
