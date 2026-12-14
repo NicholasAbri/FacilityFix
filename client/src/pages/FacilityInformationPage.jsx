@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -731,15 +732,15 @@ function FacilityInformationPage({ token, user }) {
             <div className="facility-setup-field-grid facility-info-space-selectors">
               <div>
                 <label htmlFor="facility-info-space-floor">Floor</label>
-                <select id="facility-info-space-floor" value={selectedFloorId} onChange={(event) => setSelectedFloorId(event.target.value)}>
+                <FacilitySelect id="facility-info-space-floor" value={selectedFloorId} onChange={(event) => setSelectedFloorId(event.target.value)}>
                   {activeFloors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
-                </select>
+                </FacilitySelect>
               </div>
               <div>
                 <label htmlFor="facility-info-space-type">Space type</label>
-                <select id="facility-info-space-type" value={selectedSpaceTypeId} onChange={(event) => setSelectedSpaceTypeId(event.target.value)}>
+                <FacilitySelect id="facility-info-space-type" value={selectedSpaceTypeId} onChange={(event) => setSelectedSpaceTypeId(event.target.value)}>
                   {activeSpaceTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-                </select>
+                </FacilitySelect>
               </div>
             </div>
 
@@ -780,15 +781,15 @@ function FacilityInformationPage({ token, user }) {
                           <div className="facility-setup-field-grid">
                             <div>
                               <label htmlFor={"edit-space-floor-" + space.id}>Floor</label>
-                              <select id={"edit-space-floor-" + space.id} value={editingSpace.floorId} onChange={(event) => setEditingSpace((current) => ({ ...current, floorId: event.target.value }))}>
+                              <FacilitySelect id={"edit-space-floor-" + space.id} value={editingSpace.floorId} onChange={(event) => setEditingSpace((current) => ({ ...current, floorId: event.target.value }))}>
                                 {activeFloors.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                              </select>
+                              </FacilitySelect>
                             </div>
                             <div>
                               <label htmlFor={"edit-space-type-" + space.id}>Space type</label>
-                              <select id={"edit-space-type-" + space.id} value={editingSpace.spaceTypeId} onChange={(event) => setEditingSpace((current) => ({ ...current, spaceTypeId: event.target.value }))}>
+                              <FacilitySelect id={"edit-space-type-" + space.id} value={editingSpace.spaceTypeId} onChange={(event) => setEditingSpace((current) => ({ ...current, spaceTypeId: event.target.value }))}>
                                 {activeSpaceTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                              </select>
+                              </FacilitySelect>
                             </div>
                           </div>
                           <label htmlFor={"edit-space-description-" + space.id}>Description</label>
