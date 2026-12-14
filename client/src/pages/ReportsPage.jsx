@@ -234,9 +234,7 @@ function ReportsPage({ token, user }) {
           </p>
         </div>
         <div className="reports-actions reports-no-print">
-          <button type="button" className="refresh-button" onClick={() => loadReport()} disabled={loading}>
-            {loading ? "Refreshing..." : "Refresh"}
-          </button>
+          
           <button type="button" onClick={handleCsvExport} disabled={!report || exporting}>
             {exporting ? "Preparing..." : "Export CSV"}
           </button>
@@ -328,17 +326,7 @@ function ReportsPage({ token, user }) {
         </div>
         <div className="reports-filter-actions">
           <button type="submit" disabled={loading}>{loading ? "Applying..." : "Apply filters"}</button>
-          <button
-            className="refresh-button"
-            type="button"
-            onClick={() => {
-              setFilters(initialFilters);
-              loadReport(initialFilters);
-            }}
-            disabled={loading}
-          >
-            Clear filters
-          </button>
+          
         </div>
       </form>
 
