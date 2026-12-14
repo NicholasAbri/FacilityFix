@@ -511,14 +511,7 @@ function ManagerPage({ token, view = "overview" }) {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="refresh-button"
-          onClick={() => loadData({ force: true })}
-          disabled={loading}
-        >
-          {loading ? "Refreshing..." : "Refresh dashboard"}
-        </button>
+        
       </div>
 
       {loading ? (
@@ -958,14 +951,7 @@ function ManagerPage({ token, view = "overview" }) {
             </p>
           </div>
 
-          <button
-            type="button"
-            className="refresh-button"
-            onClick={() => loadData({ force: true })}
-            disabled={loading}
-          >
-            {loading ? "Loading..." : "Refresh"}
-          </button>
+          
         </div>
 
         {loading ? (
@@ -1079,14 +1065,7 @@ function ManagerPage({ token, view = "overview" }) {
             </p>
           </div>
 
-          <button
-            type="button"
-            className="refresh-button"
-            onClick={() => loadData({ force: true })}
-            disabled={loading}
-          >
-            {loading ? "Loading..." : "Refresh"}
-          </button>
+          
         </div>
 
         {loading ? (
