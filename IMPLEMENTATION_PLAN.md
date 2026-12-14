@@ -800,3 +800,51 @@ Keep the four existing work statuses (Submitted, In Progress, Work Completed, Re
 - Play one short, consistent sound when a new unread notification arrives during the current signed-in session, including while the user is on another page. Do not play a sound when the user is already viewing that exact conversation.
 - All roles (Manager, Reporter and Repairer) use the same behaviour. Add an account-level sound on/off preference. Sound preference must not disable visual Inbox notifications.
 - Browser audio may require a user gesture before the browser allows playback. In-app sounds operate while FacilityFix is open; closed-app/push notifications are a separate future capability.
+
+
+## Post-demo UX redesign roadmap — 14 December 2026
+
+This seven-phase sequence governs the current post-demo user-experience redesign. It is separate from the earlier 12-phase technical delivery roadmap and does not rewrite completed implementation history. Continue to work on `facilityfix-development`; keep `main`, production data and deployed services untouched unless the developer explicitly approves a release.
+
+### Phase 1 — App shell and navigation
+- Complete the responsive mobile app shell, role-specific bottom navigation and More menu.
+- Add the approved FacilityFix logo to the far-left side of the mobile workspace header. Use the exact supplied/approved logo asset; do not substitute a generic monogram or the Vite favicon.
+- Remove all manual page-level Refresh controls. Preserve distinct actions such as pagination, clearing filters, resetting a view, and retrying a failed request.
+- Keep data loading automatic on page entry and after successful changes. Add appropriate background revalidation for active lists, pause polling while the document is hidden, and revalidate when the app becomes visible again. Fetch only the affected resources.
+
+### Phase 2 — Authentication and onboarding
+- Use first names in registration/login welcome messages and time-aware dashboard greetings.
+- Use one shared FacilityFix sign-out confirmation dialog for desktop, mobile and Settings.
+- Show a clear pending state during sign-out, revoke the current session, transition cleanly to the login experience, and report successful sign-out without exposing a browser-native prompt.
+
+### Phase 3 — Dashboards and analytics
+- Refine role-specific dashboard layouts and information hierarchy.
+- Provide relevant search/filter controls for report and analytics records where they improve navigation.
+
+### Phase 4 — Tickets and permissions
+- Complete the facility-wide Reporter maintenance board while keeping edit, assignment and conversation permissions role-scoped.
+- Add ticket search and filters above ticket lists; provide relevant filters for assigned Repairer jobs and history.
+- Keep search/filter choices limited to fields the signed-in role is permitted to see or act on.
+
+### Phase 5 — Forms and management
+- Build one accessible, reusable FacilityFix dropdown component and replace every browser-native `<select>` in the application, including fields in forms, filters and management screens.
+- Support keyboard navigation, focus/disabled states, selected values, outside-click/Escape handling, and responsive light/dark styling.
+- Add contextual search and filters to user/access-management and facility-management lists where useful.
+
+### Phase 6 — Inbox, messaging, profiles and appearance
+- Add search to the conversation/notification lists and contextual Inbox filters.
+- Add search/filter controls to announcements and other relevant communication lists.
+- Continue the agreed shared ticket, private Reporter–Manager and internal Manager–Repairer conversation design, plus approved attachment support.
+- Refine profile, appearance, notification and mobile conversation experiences.
+
+### Phase 7 — Final polish and verification
+- Confirm that all relevant list screens have consistent search/filter placement and no browser-native dropdowns remain.
+- Verify zero manual page Refresh controls, automatic data revalidation, all three roles, permissions, error/loading states, desktop/mobile layouts, keyboard accessibility and light/dark themes.
+- Run lint, automated tests and production builds; perform isolated development-data browser checks before any release review.
+
+### Shared interaction rules
+- Search and filters belong directly above the list they control, never in the global navbar.
+- On mobile, search uses the available width and filters open in a FacilityFix-styled bottom sheet.
+- Dropdowns must be FacilityFix-owned components everywhere; no native browser/OS select menus.
+- No manual page Refresh buttons. Keep purpose-specific controls such as “Load older”, “Clear filters”, “View all”, and error-recovery actions.
+- Automatic updates must be resource-specific and must not reload the entire application.
