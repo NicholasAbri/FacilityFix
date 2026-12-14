@@ -4,6 +4,7 @@ import ImagePreviewModal from "../components/ImagePreviewModal";
 import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import TicketReasonModal from "../components/TicketReasonModal";
+import TicketListControls from "../components/TicketListControls";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useState } from "react";
 
@@ -205,6 +206,8 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const [previewImage, setPreviewImage] = useState(null);
   const [updatingTicketId, setUpdatingTicketId] = useState(null);
   const [statusFilter, setStatusFilter] = useState("All");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [urgencyFilter, setUrgencyFilter] = useState("");
   const [facility, setFacility] = useState(null);
   const [facilityLoading, setFacilityLoading] = useState(false);
   const [facilityError, setFacilityError] = useState("");
@@ -610,10 +613,31 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
     { value: "Cancelled", label: "Cancelled", count: cancelledCount },
   ];
 
-  const filteredTickets =
-    statusFilter === "All"
-      ? tickets
-      : tickets.filter((ticket) => ticket.status === statusFilter);
+  const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
+  const filteredTickets = tickets.filter((ticket) => {
+    if (statusFilter !== "All" && ticket.status !== statusFilter) return false;
+
+    const normalizedTicketUrgency = displayUrgency(ticket.urgency);
+    if (urgencyFilter && normalizedTicketUrgency !== urgencyFilter) return false;
+
+    if (!normalizedSearch) return true;
+
+    const searchableValues = [
+      ticket.ticketNumber,
+      ticket.location,
+      ticket.description,
+      ticket.status,
+      normalizedTicketUrgency,
+      ticket.assignedRepairer?.name,
+      ...(isManagerView ? [ticket.reporter?.name] : []),
+    ];
+
+    return searchableValues
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalizedSearch);
+  });
 
   return (
     <section className="dashboard">
@@ -715,6 +739,20 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
             </div>
           </section>
 
+          <TicketListControls
+            searchValue={searchTerm}
+            onSearchChange={setSearchTerm}
+            urgencyValue={urgencyFilter}
+            onUrgencyChange={setUrgencyFilter}
+            resultCount={filteredTickets.length}
+            totalCount={tickets.length}
+            searchPlaceholder={
+              isManagerView
+                ? "Ticket number, location, description or participant"
+                : "Ticket number, location, description or assigned Repairer"
+            }
+          />
+
           {/* OVAL STATUS FILTERS */}
           <div
             className="ticket-status-filters"
@@ -769,7 +807,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
             <p className="empty-state">No tickets to display yet.</p>
           ) : filteredTickets.length === 0 ? (
             <div className="empty-state">
-              <p>No tickets found under "{statusFilter}".</p>
+              <p>No tickets match your search and filters.</p>
               <button
                 type="button"
                 className="refresh-button"
