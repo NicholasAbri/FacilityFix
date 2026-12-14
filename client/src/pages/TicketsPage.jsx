@@ -2,11 +2,10 @@ import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import FacilityLocationSelector from "../components/FacilityLocationSelector";
-import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import TicketReasonModal from "../components/TicketReasonModal";
 import TicketListControls from "../components/TicketListControls";
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, CalendarDays, Image as ImageIcon, MapPin, TriangleAlert, UserRound } from "lucide-react";
+import { Activity, ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -908,7 +907,6 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                     </div>
 
                     <div className="ticket-card-title">
-                      <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
                       <h3>{ticket.location}</h3>
                     </div>
 
@@ -929,16 +927,6 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
 
                     <p className="ticket-card-description">{ticket.description}</p>
 
-                    {!isManagerView && (
-                      <Link className="ticket-view-progress" to={`/report/tickets/${ticket._id}`}>
-                        <span>
-                          <Activity size={16} strokeWidth={1.9} aria-hidden="true" />
-                          View Progress
-                        </span>
-                        <ArrowRight size={16} aria-hidden="true" />
-                      </Link>
-                    )}
-
                     {/* TICKET PHOTO */}
                     {ticket.photoUrl && (
                       <button
@@ -956,43 +944,20 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                       </button>
                     )}
 
-                    <div className="ticket-profile-actions" aria-label="Ticket participant profiles">
-                      {isManagerView && ticket.reporter && (
-                        <TicketParticipantProfile
-                          token={token}
-                          ticketId={ticket._id}
-                          participantId={ticket.reporter}
-                          label="Reporter"
-                        />
-                      )}
-                      {ticket.assignedRepairer?._id && (
-                        <TicketParticipantProfile
-                          token={token}
-                          ticketId={ticket._id}
-                          participantId={ticket.assignedRepairer._id}
-                          label="Repairer"
-                        />
-                      )}
-                    </div>
-
-                    {/* TICKET DETAILS */}
-                    <div className="ticket-details">
-                      <div className="ticket-detail-row">
-                        <strong><TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" /> Urgency</strong>
-                        <span>{displayUrgency(ticket.urgency)}</span>
+                    <div className="ticket-card-meta">
+                      <div className="ticket-card-meta-item">
+                        <span className="ticket-card-meta-label">Urgency</span>
+                        <strong>{displayUrgency(ticket.urgency)}</strong>
                       </div>
-
-                      <div className="ticket-detail-row assigned-repairer">
-                        <strong><UserRound size={14} strokeWidth={1.9} aria-hidden="true" /> Assigned to</strong>
-                        <span>
-                          {ticket.assignedRepairer?.name || "Awaiting assignment"}
-                        </span>
+                      <div className="ticket-card-meta-item">
+                        <span className="ticket-card-meta-label">Assigned to</span>
+                        <strong>{ticket.assignedRepairer?.name || "Awaiting assignment"}</strong>
                       </div>
                     </div>
 
                     <small className="ticket-timestamp">
                       <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
-                      Created: {new Date(ticket.createdAt).toLocaleString()}
+                      <span>Created: {new Date(ticket.createdAt).toLocaleString()}</span>
                     </small>
 
                     {(ticket.status === "Rejected" || ticket.status === "Cancelled") &&
@@ -1012,11 +977,6 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                     {isManagerView && (
                       <div
                         className="ticket-management-actions"
-                        style={{
-                          marginTop: "16px",
-                          paddingTop: "14px",
-                          borderTop: "1px solid #e2e8f0",
-                        }}
                       >
                         {nextStatus ? (
                           <button
@@ -1191,6 +1151,12 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                           </button>
                         </div>
                       </form>
+                    )}
+
+                    {!isManagerView && (
+                      <Link className="ticket-view-progress" to={`/report/tickets/${ticket._id}`}>
+                        View Progress <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
                     )}
                   </article>
                 );
