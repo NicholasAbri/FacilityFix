@@ -325,10 +325,8 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
 
-  const showInboxReminder =
-    !inboxReminderSeen &&
-    sidebarUnreadCount > 0 &&
-    location.pathname !== "/inbox";
+  // Unread activity is represented by the sidebar badge only.
+  // Do not interrupt users with a repeated login callout or pulsing menu.
 
   // Visiting Inbox dismisses the reminder for the rest of this sign-in session.
   useEffect(() => {
