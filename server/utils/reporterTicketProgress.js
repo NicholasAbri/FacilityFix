@@ -54,20 +54,24 @@ function serializeReporterTicketProgress(ticket, events = []) {
 
     return {
       ...step,
-      completed: index < currentStep || (ticket.status === "Resolved" && index === 4),
-      current: !["Rejected", "Cancelled"].includes(ticket.status) && index === currentStep,
+      completed: ticket.status === "Resolved"
+        ? true
+        : ["Rejected", "Cancelled"].includes(ticket.status)
+          ? index <= currentStep
+          : index < currentStep,
+      current: !["Rejected", "Cancelled", "Resolved"].includes(ticket.status) && index === currentStep,
       occurredAt: timestampByKey[step.key],
     };
   });
 
-  const terminalEvent = closureEvent
+  const terminalEvent = closureEvent || ["Rejected", "Cancelled"].includes(ticket.status)
     ? {
         status: closureStatus,
         label: closureStatus === "Rejected" ? "Ticket rejected" : "Ticket cancelled",
-        reason: typeof closureEvent.newValue?.reason === "string"
+        reason: typeof closureEvent?.newValue?.reason === "string"
           ? closureEvent.newValue.reason
-          : "",
-        occurredAt: closureEvent.occurredAt || ticket.closedAt || null,
+          : (ticket.closureReason || ""),
+        occurredAt: closureEvent?.occurredAt || ticket.closedAt || null,
       }
     : null;
 
