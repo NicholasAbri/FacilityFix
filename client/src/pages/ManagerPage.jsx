@@ -740,6 +740,7 @@ function ManagerPage({ token, view = "overview", user }) {
                         className="dashboard-recent-row"
                         key={ticket._id}
                         to="/manager/tickets"
+                        state={{ highlightTicketId: ticket._id }}
                       >
                         <span className="dashboard-recent-copy">
                           <strong>{ticket.ticketNumber}</strong>
