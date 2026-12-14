@@ -1,3 +1,4 @@
+import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -479,15 +480,15 @@ function FacilitySetupPage({ token, onComplete }) {
           <div className="facility-setup-field-grid">
             <div>
               <label htmlFor="facility-space-floor">Floor</label>
-              <select id="facility-space-floor" value={selectedFloor?.id || ""} onChange={(event) => setSelectedFloorId(event.target.value)}>
+              <FacilitySelect id="facility-space-floor" value={selectedFloor?.id || ""} onChange={(event) => setSelectedFloorId(event.target.value)}>
                 {floors.map((floor) => <option key={floor.id} value={floor.id}>{floor.name}</option>)}
-              </select>
+              </FacilitySelect>
             </div>
             <div>
               <label htmlFor="facility-space-type">Space type</label>
-              <select id="facility-space-type" value={spaceTypeId} onChange={(event) => setSpaceTypeId(event.target.value)}>
+              <FacilitySelect id="facility-space-type" value={spaceTypeId} onChange={(event) => setSpaceTypeId(event.target.value)}>
                 {spaceTypes.map((type) => <option key={type.id} value={type.id}>{type.name}{type.source === "custom" ? " · Custom" : ""}</option>)}
-              </select>
+              </FacilitySelect>
             </div>
           </div>
 
