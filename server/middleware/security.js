@@ -31,7 +31,14 @@ function isPrivateLanDevelopmentOrigin(origin) {
   try {
     const url = new URL(origin);
 
-    if (url.protocol !== "http:" || !/^5(1[7-9][0-9]|200)$/.test(url.port)) {
+    const port = Number(url.port);
+
+    if (
+      url.protocol !== "http:" ||
+      !Number.isInteger(port) ||
+      port < 5173 ||
+      port > 5200
+    ) {
       return false;
     }
 
