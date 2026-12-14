@@ -35,10 +35,10 @@ function RepairerPage({ token }) {
   const [acknowledging, setAcknowledging] = useState(false);
 
   // Identifies the job that should be scrolled to and highlighted.
-  const [highlightRequest, setHighlightRequest] = useState({
-    ticketId: null,
-    version: 0,
-  });
+  const [highlightRequest, setHighlightRequest] = useState(() => ({
+    ticketId: location.state?.highlightTicketId || null,
+    version: location.state?.highlightTicketId ? 1 : 0,
+  }));
 
   const loadAssignedJobs = useCallback(
     async ({ showLoading = true, force = false } = {}) => {
@@ -114,36 +114,29 @@ function RepairerPage({ token }) {
     };
   }, [loadAssignedJobs]);
 
-  // Open the exact job selected from the overview.
+  // Remove the one-time dashboard request from browser history.
   useEffect(() => {
-    const requestedHighlightId = location.state?.highlightTicketId;
-    if (!requestedHighlightId || loading) return;
-    if (!tickets.some((ticket) => ticket._id === requestedHighlightId)) return;
+    if (!location.state?.highlightTicketId) return;
 
-    setStatusFilter("All");
-    setSearchTerm("");
-    setUrgencyFilter("");
-    setHighlightRequest((previous) => ({
-      ticketId: requestedHighlightId,
-      version: previous.version + 1,
-    }));
+    const remainingState = { ...location.state };
+    delete remainingState.highlightTicketId;
+
     navigate(`${location.pathname}${location.search}${location.hash}`, {
       replace: true,
-      state: null,
+      state: Object.keys(remainingState).length ? remainingState : null,
     });
   }, [
     location.state,
     location.pathname,
     location.search,
     location.hash,
-    loading,
-    tickets,
     navigate,
   ]);
 
   // Automatically scroll to and highlight an acknowledged or selected job.
   useEffect(() => {
-    if (!highlightRequest.ticketId) return;
+    if (!highlightRequest.ticketId || loading) return;
+    if (!tickets.some((ticket) => ticket._id === highlightRequest.ticketId)) return;
 
     const ticketElement = document.getElementById(
       `assigned-ticket-${highlightRequest.ticketId}`,
@@ -173,7 +166,7 @@ function RepairerPage({ token }) {
       window.clearTimeout(timeout);
       ticketElement.classList.remove("assignment-ticket-highlight");
     };
-  }, [highlightRequest.ticketId, highlightRequest.version]);
+  }, [highlightRequest.ticketId, highlightRequest.version, tickets, loading]);
 
   // Acknowledge the assignment and scroll to the relevant job.
   async function handleAcknowledgeAssignment() {
