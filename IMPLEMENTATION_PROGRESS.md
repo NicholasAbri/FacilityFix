@@ -1287,3 +1287,6 @@ No production deployment or change to `main` was made by this checkpoint.
 - Source: existing deployed main-site asset, read-only. No production source, deployment or configuration was modified.
 
 The asset and markup have been committed. Confirm the newest Vercel preview build and perform local mobile/desktop visual checks before signing off Phase 1.
+
+
+- Follow-up brand consistency update: the same live `/favicon.svg` house mark now replaces the old “F” monogram in the desktop sidebar, Facility Setup header and public header as well as the mobile workspace header. Commit: `7084e4fa6242dcd5b9b309cf39f8f562d37c2d61`. Vercel preview build for this code commit completed successfully (READY); the bundle-size warning remains.
