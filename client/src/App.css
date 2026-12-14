@@ -10814,3 +10814,343 @@ footer {
     box-shadow: 0 0 0 2px rgb(234 88 12 / 14%);
   }
 }
+
+
+/* Reporter ticket form: clear sections, consistent spacing and mobile controls. */
+.reporter-form-section {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto 28px;
+  padding: clamp(20px, 3.5vw, 34px);
+}
+
+.reporter-form-heading {
+  margin-bottom: 4px;
+}
+
+.reporter-form-heading .eyebrow {
+  margin: 0 0 8px;
+}
+
+.reporter-form-heading h2 {
+  margin: 0 0 8px;
+  color: var(--text-primary);
+  font-size: clamp(1.35rem, 2.5vw, 1.7rem);
+  line-height: 1.3;
+}
+
+.reporter-form-heading .section-description {
+  max-width: 680px;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.reporter-ticket-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 20px;
+}
+
+.reporter-form-block {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.reporter-form-block:first-child {
+  padding-top: 10px;
+}
+
+.reporter-form-block-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.reporter-form-step {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.reporter-form-block-heading h3 {
+  margin: 0 0 3px;
+  color: var(--text-primary);
+  font-size: 0.98rem;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.reporter-form-block-heading h3 > span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 550;
+}
+
+.reporter-form-block-heading p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.reporter-form-block > label {
+  margin: 2px 0 -5px;
+  font-size: 0.86rem;
+}
+
+.reporter-form-block > textarea {
+  min-height: 132px;
+  margin-top: 0;
+}
+
+.reporter-form-location-block .facility-location-selector {
+  margin: 0;
+}
+
+.reporter-form-location-block .facility-location-heading {
+  display: none;
+}
+
+.reporter-form-location-block .facility-location-selector {
+  padding: 14px;
+  border-radius: 11px;
+}
+
+.reporter-urgency-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reporter-urgency-options:disabled {
+  opacity: 0.65;
+}
+
+.reporter-urgency-option {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 76px;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 13px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.reporter-urgency-option:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.reporter-urgency-option.is-selected {
+  border-color: #c2410c;
+  background: color-mix(in srgb, #ea580c 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px #c2410c;
+}
+
+.reporter-urgency-option input {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin: 2px 0 0;
+  accent-color: #c2410c;
+}
+
+.reporter-urgency-option input:focus-visible {
+  outline: 2px solid #c2410c;
+  outline-offset: 3px;
+}
+
+.reporter-urgency-option-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reporter-urgency-option-copy strong {
+  color: var(--text-primary);
+  font-size: 0.79rem;
+  font-weight: 750;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.reporter-urgency-option-copy small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.reporter-photo-block {
+  padding-bottom: 22px;
+  border-bottom: 0;
+}
+
+.reporter-hidden-file-input {
+  display: none !important;
+}
+
+.reporter-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.reporter-photo-source-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.reporter-photo-source-button:hover:not(:disabled) {
+  border-color: #c2410c;
+  background: color-mix(in srgb, #ea580c 5%, var(--surface));
+}
+
+.reporter-photo-source-button svg {
+  flex: 0 0 auto;
+  color: #c2410c;
+}
+
+.reporter-photo-camera-button {
+  border-color: color-mix(in srgb, #c2410c 32%, var(--border));
+  color: #9a3412;
+}
+
+.reporter-photo-source-button:focus-visible {
+  outline: 2px solid #c2410c;
+  outline-offset: 3px;
+}
+
+.reporter-photo-source-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.reporter-photo-help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.reporter-photo-preview {
+  margin: 0;
+}
+
+.reporter-form-submit {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 20px;
+}
+
+.reporter-form-submit button {
+  min-width: 230px;
+  margin: 0;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  clip-path: inset(50%) !important;
+}
+
+:root[data-theme="dark"] .reporter-urgency-option.is-selected {
+  border-color: #fb923c;
+  background: color-mix(in srgb, #ea580c 11%, var(--surface));
+  box-shadow: inset 0 0 0 1px #fb923c;
+}
+
+:root[data-theme="dark"] .reporter-photo-source-button {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .reporter-photo-source-button svg,
+:root[data-theme="dark"] .reporter-photo-camera-button {
+  color: #fdba74;
+}
+
+@media (max-width: 700px) {
+  .reporter-form-section {
+    padding: 20px 17px;
+  }
+
+  .reporter-form-block {
+    padding: 19px 0;
+  }
+
+  .reporter-urgency-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .reporter-urgency-option {
+    min-height: 58px;
+    align-items: center;
+    padding: 11px 12px;
+  }
+
+  .reporter-photo-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reporter-photo-source-button,
+  .reporter-form-submit button {
+    width: 100%;
+  }
+
+  .reporter-form-submit {
+    padding-top: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reporter-urgency-option,
+  .reporter-photo-source-button {
+    transition: none;
+  }
+}
