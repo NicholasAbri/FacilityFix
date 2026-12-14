@@ -35,7 +35,7 @@ function DashboardGreeting({ name, description }) {
 
   return (
     <div className="dashboard-greeting" aria-live="off">
-      <h2>{timeGreeting}, {firstName || "there"}</h2>
+      <h2>{timeGreeting}, {firstName || "there"}!</h2>
       <p className="section-description">{description}</p>
     </div>
   );
