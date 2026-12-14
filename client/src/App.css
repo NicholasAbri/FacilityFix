@@ -11188,3 +11188,50 @@ footer {
     flex-basis: auto;
   }
 }
+
+
+/* Reporter photo upload progress */
+.reporter-upload-progress {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-secondary, #f8fafc);
+}
+
+.reporter-upload-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-primary, #1f2937);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reporter-upload-progress-heading strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.reporter-upload-progress-track {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border-color, #e5e7eb);
+}
+
+.reporter-upload-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-color, #f05315);
+  transition: width 160ms ease;
+}
+
+.reporter-upload-progress small {
+  color: var(--text-secondary, #64748b);
+  font-size: 12px;
+  line-height: 1.4;
+}
