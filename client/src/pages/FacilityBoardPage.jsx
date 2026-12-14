@@ -217,6 +217,14 @@ function FacilityBoardPage({ token }) {
                         {formatDate(ticket.createdAt)}
                       </time>
                     </div>
+                    {ticket.isOwnTicket && (
+                      <Link
+                        className="facility-board-track-link"
+                        to={`/report/tickets/${ticket.id}`}
+                      >
+                        Track your ticket <span aria-hidden="true">→</span>
+                      </Link>
+                    )}
                   </article>
                 ))}
               </div>
