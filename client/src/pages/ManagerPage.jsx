@@ -1,6 +1,7 @@
 import FacilitySelect from "../components/FacilitySelect";
 import DashboardGreeting from "../components/DashboardGreeting";
 import DashboardStatusBreakdown from "../components/DashboardStatusBreakdown";
+import TicketListControls from "../components/TicketListControls";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
@@ -46,6 +47,8 @@ function ManagerPage({ token, view = "overview", user }) {
   const [ticketId, setTicketId] = useState("");
   const [repairerId, setRepairerId] = useState("");
   const [assignmentNotes, setAssignmentNotes] = useState("");
+  const [newTicketSearch, setNewTicketSearch] = useState("");
+  const [newTicketUrgency, setNewTicketUrgency] = useState("");
 
   const [assignmentSelections, setAssignmentSelections] = useState({});
   const [assignmentNotesSelections, setAssignmentNotesSelections] = useState(
@@ -491,6 +494,24 @@ function ManagerPage({ token, view = "overview", user }) {
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
 
+  const normalizedNewTicketSearch = newTicketSearch.trim().toLocaleLowerCase();
+  const filteredNewUnassignedTickets = newUnassignedTickets.filter((ticket) => {
+    const urgency = displayUrgency(ticket.urgency);
+    if (newTicketUrgency && urgency !== newTicketUrgency) return false;
+    if (!normalizedNewTicketSearch) return true;
+
+    return [
+      ticket.ticketNumber,
+      ticket.location,
+      ticket.description,
+      urgency,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalizedNewTicketSearch);
+  });
+
   const inProgressTickets = tickets.filter(
     (ticket) => ticket.status === "In Progress",
   );
@@ -781,6 +802,18 @@ function ManagerPage({ token, view = "overview", user }) {
         This screen refreshes automatically every 60 seconds.
       </p>
 
+      {!loading && newUnassignedTickets.length > 0 && (
+        <TicketListControls
+          searchValue={newTicketSearch}
+          onSearchChange={setNewTicketSearch}
+          urgencyValue={newTicketUrgency}
+          onUrgencyChange={setNewTicketUrgency}
+          resultCount={filteredNewUnassignedTickets.length}
+          totalCount={newUnassignedTickets.length}
+          searchPlaceholder="Ticket number, location or issue description"
+        />
+      )}
+
       {loading ? (
         <p className="empty-state">Loading new maintenance tickets...</p>
       ) : newUnassignedTickets.length === 0 ? (
@@ -788,9 +821,14 @@ function ManagerPage({ token, view = "overview", user }) {
           <h3>You're all caught up!</h3>
           <p>There are currently no new unassigned maintenance tickets.</p>
         </div>
+      ) : filteredNewUnassignedTickets.length === 0 ? (
+        <div className="dashboard new-tickets-empty">
+          <h3>No matching tickets</h3>
+          <p>Try changing your search or urgency filter.</p>
+        </div>
       ) : (
         <div className="new-ticket-list">
-          {newUnassignedTickets.map((ticket) => (
+          {filteredNewUnassignedTickets.map((ticket) => (
             <article className="new-ticket-card" key={ticket._id}>
               <div className="ticket-heading">
                 <strong>{ticket.ticketNumber}</strong>
