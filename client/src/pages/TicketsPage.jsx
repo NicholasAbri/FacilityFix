@@ -4,7 +4,7 @@ import ImagePreviewModal from "../components/ImagePreviewModal";
 import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import TicketReasonModal from "../components/TicketReasonModal";
 import TicketListControls from "../components/TicketListControls";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -184,6 +184,9 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
 }
 
 function TicketsPage({ token, title = "Tickets Dashboard" }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [highlightedTicketId, setHighlightedTicketId] = useState("");
   const cacheKey = title === "All Maintenance Tickets" ? "tickets:manager" : "tickets:reporter";
   const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
@@ -217,6 +220,45 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
   const toastTimerRef = useRef(null);
 
   const isManagerView = title === "All Maintenance Tickets";
+  const requestedHighlightId = location.state?.highlightTicketId;
+
+  useEffect(() => {
+    if (!requestedHighlightId || loading) return;
+    if (!tickets.some((ticket) => ticket._id === requestedHighlightId)) return;
+
+    setStatusFilter("All");
+    setSearchTerm("");
+    setUrgencyFilter("");
+    setHighlightedTicketId(requestedHighlightId);
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: null,
+    });
+  }, [
+    requestedHighlightId,
+    loading,
+    tickets,
+    navigate,
+    location.pathname,
+    location.search,
+    location.hash,
+  ]);
+
+  useEffect(() => {
+    if (!highlightedTicketId) return undefined;
+
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById(`ticket-card-${highlightedTicketId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    const timeout = window.setTimeout(() => setHighlightedTicketId(""), 3200);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+    };
+  }, [highlightedTicketId]);
 
   useEffect(() => () => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -888,7 +930,11 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                   Boolean(ticket.assignedRepairer);
 
                 return (
-                  <article className="ticket-card" key={ticket._id}>
+                  <article
+                    className={`ticket-card${highlightedTicketId === ticket._id ? " ticket-card--highlighted" : ""}`}
+                    key={ticket._id}
+                    id={`ticket-card-${ticket._id}`}
+                  >
                     {/* TICKET HEADING */}
                     <div className="ticket-heading">
                       <strong>{ticket.ticketNumber}</strong>
