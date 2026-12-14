@@ -1,5 +1,5 @@
 import { API_URLS } from "../config/api";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { invalidateSessionCache } from "../utils/sessionCache";
 import { Camera, ImagePlus } from "lucide-react";
@@ -128,7 +128,7 @@ function ReporterPage({ token, onTicketsChanged }) {
   const photoPreviewRequestRef = useRef(0);
   const photoUploadRequestRef = useRef({ id: 0, xhr: null });
 
-  function uploadReporterPhoto(file) {
+  const uploadReporterPhoto = useCallback((file) => {
     const requestId = photoUploadRequestRef.current.id + 1;
     const previousRequest = photoUploadRequestRef.current.xhr;
 
@@ -215,9 +215,9 @@ function ReporterPage({ token, onTicketsChanged }) {
     });
 
     request.send(formData);
-  }
+  }, [token]);
 
-  function deleteReporterPhotoUpload(photoPublicId) {
+  const deleteReporterPhotoUpload = useCallback((photoPublicId) => {
     if (!photoPublicId) return;
 
     fetch(`${API_URL}/photo`, {
@@ -228,7 +228,7 @@ function ReporterPage({ token, onTicketsChanged }) {
       },
       body: JSON.stringify({ photoPublicId }),
     }).catch(() => {});
-  }
+  }, [token]);
 
   // Restore a recently captured photo if the mobile browser recreates this page
   // while returning from the native camera app.
@@ -314,7 +314,7 @@ function ReporterPage({ token, onTicketsChanged }) {
         previewReaderRef.current.abort();
       }
     };
-  }, []);
+  }, [deleteReporterPhotoUpload, uploadReporterPhoto]);
 
   // Close the confirmation popup using Escape.
   useEffect(() => {
@@ -472,7 +472,7 @@ function ReporterPage({ token, onTicketsChanged }) {
     }
   }
 
-    // Submit the ticket and optional photo.
+  // Submit the ticket and optional photo.
   async function handleSubmit(event) {
     event.preventDefault();
 
