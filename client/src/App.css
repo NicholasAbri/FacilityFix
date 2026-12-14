@@ -7993,3 +7993,12 @@ footer {
     gap: 8px;
   }
 }
+
+
+/* On mobile, remove the desktop sidebar-toggle reservation.
+   Keep the logo and current page label aligned to the header's left gutter. */
+@media (max-width: 700px) {
+  .dashboard-layout.collapsible:not(.is-pinned) .workspace-topbar {
+    padding-left: 17px;
+  }
+}
