@@ -7939,3 +7939,57 @@ footer {
     animation: none;
   }
 }
+
+
+/* Mobile workspace header brand mark */
+.mobile-workspace-brand-mark {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .dashboard-layout.collapsible .workspace-topbar > .workspace-topbar-heading {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mobile-workspace-brand-mark {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    overflow: hidden;
+    place-items: center;
+    border-radius: 11px;
+  }
+
+  .mobile-workspace-brand-mark img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .dashboard-layout.collapsible .workspace-page-title {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .dashboard-layout.collapsible .workspace-topbar h2 {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 360px) {
+  .mobile-workspace-brand-mark {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+  }
+
+  .dashboard-layout.collapsible .workspace-topbar > .workspace-topbar-heading {
+    gap: 8px;
+  }
+}
