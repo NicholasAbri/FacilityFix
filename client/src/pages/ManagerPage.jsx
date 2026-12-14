@@ -1,5 +1,6 @@
 import FacilitySelect from "../components/FacilitySelect";
 import ManagementListControls from "../components/ManagementListControls";
+import DashboardGreeting from "../components/DashboardGreeting";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
@@ -32,7 +33,7 @@ function SummaryCard({ label, value, description }) {
   );
 }
 
-function ManagerPage({ token, view = "overview" }) {
+function ManagerPage({ token, view = "overview", user }) {
   const [reporters, setReporters] = useState(() => getSessionCache(token, "manager:reporters")?.data || []);
   const [repairers, setRepairers] = useState(() => getSessionCache(token, "manager:repairers")?.data || []);
   const [tickets, setTickets] = useState(() => getSessionCache(token, "tickets:manager")?.data || []);
@@ -531,10 +532,10 @@ function ManagerPage({ token, view = "overview" }) {
       <div className="screen-intro">
         <div>
           <p className="eyebrow">MANAGER WORKSPACE</p>
-          <h2>Welcome back</h2>
-          <p className="section-description">
-            Here's an overview of maintenance activity and facility access.
-          </p>
+          <DashboardGreeting
+            name={user?.name}
+            description="Here's an overview of maintenance activity and facility access."
+          />
         </div>
 
         
