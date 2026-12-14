@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
 import ReporterAccessRequests from "./ReporterAccessRequests";
+import { CalendarDays, CircleCheck, Clock, ClipboardList, Image as ImageIcon, MapPin, TriangleAlert, Wrench, ArrowRight } from "lucide-react";
 
 const API = API_URLS.base;
 
@@ -24,10 +25,13 @@ function displayUrgency(urgency) {
   return labels[urgency] || urgency;
 }
 
-function SummaryCard({ label, value, description, tone }) {
+function SummaryCard({ label, value, description, tone, icon: Icon }) {
   return (
     <article className={`overview-stat-card${tone ? ` overview-stat-card--${tone}` : ""}`}>
-      <span>{label}</span>
+      <div className="overview-stat-card-topline">
+        <span>{label}</span>
+        {Icon && <Icon className="overview-stat-icon" size={19} strokeWidth={1.8} aria-hidden="true" />}
+      </div>
       <strong>{value}</strong>
       <small>{description}</small>
     </article>
@@ -584,21 +588,25 @@ function ManagerPage({ token, view = "overview", user }) {
           <div className="overview-stat-grid manager-overview-metrics">
             <SummaryCard
               label="Total tickets"
+              icon={ClipboardList}
               value={tickets.length}
               description="All maintenance records"
             />
             <SummaryCard
               label="Awaiting assignment"
+              icon={Clock}
               value={newUnassignedTickets.length}
               description="Submitted and not assigned"
             />
             <SummaryCard
               label="In progress"
+              icon={Wrench}
               value={inProgressTickets.length}
               description="Currently being handled"
             />
             <SummaryCard
               label="Awaiting resolution"
+              icon={CircleCheck}
               value={completedTickets.length}
               description="Work completed; your review is needed"
             />
@@ -835,79 +843,35 @@ function ManagerPage({ token, view = "overview", user }) {
                 <span className="status">{ticket.status}</span>
               </div>
 
-              <h3>{ticket.location}</h3>
-              <p>{ticket.description}</p>
+              <div className="ticket-card-title">
+                <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
+                <h3>{ticket.location}</h3>
+              </div>
+              <p className="ticket-card-description">{ticket.description}</p>
 
               {ticket.photoUrl && (
-                <div className="ticket-photo">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenImage(ticket)}
-                    aria-label={`View image for ${ticket.ticketNumber}`}
-                    title="View full image"
-                    style={{
-                      display: "block",
-                      position: "relative",
-                      width: "100%",
-                      maxWidth: "420px",
-                      padding: 0,
-                      marginTop: "12px",
-                      border: "none",
-                      borderRadius: "12px",
-                      overflow: "hidden",
-                      background: "#111827",
-                      cursor: "zoom-in",
-                    }}
-                  >
-                    <img
-                      src={ticket.photoUrl}
-                      alt={`Maintenance issue for ${ticket.ticketNumber}`}
-                      loading="lazy"
-                      style={{
-                        display: "block",
-                        width: "100%",
-                        minHeight: "150px",
-                        maxHeight: "280px",
-                        objectFit: "contain",
-                        borderRadius: "12px",
-                      }}
-                    />
-
-                    <span
-                      style={{
-                        position: "absolute",
-                        left: "50%",
-                        bottom: "14px",
-                        transform: "translateX(-50%)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: "8px",
-                        padding: "10px 18px",
-                        borderRadius: "30px",
-                        backgroundColor: "rgba(17, 24, 39, 0.92)",
-                        color: "#ffffff",
-                        fontSize: "14px",
-                        fontWeight: "700",
-                        whiteSpace: "nowrap",
-                        boxShadow: "0 3px 12px rgba(0,0,0,0.3)",
-                        pointerEvents: "none",
-                      }}
-                    >
-                      <span aria-hidden="true">⌕</span>
-                      View image
-                    </span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="ticket-photo-attached"
+                  onClick={() => handleOpenImage(ticket)}
+                  aria-label={`View attached photo for ${ticket.ticketNumber}`}
+                >
+                  <span className="ticket-photo-attached-copy">
+                    <ImageIcon size={16} strokeWidth={1.9} aria-hidden="true" />
+                    <strong>Photo attached</strong>
+                    <span>View photo</span>
+                  </span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
               )}
 
               <div className="ticket-details">
                 <div className="ticket-detail-row">
-                  <strong>Urgency</strong>
+                  <strong><TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" /> Urgency</strong>
                   <span>{displayUrgency(ticket.urgency)}</span>
                 </div>
                 <div className="ticket-detail-row">
-                  <strong>Priority</strong>
+                  <strong><Clock size={14} strokeWidth={1.9} aria-hidden="true" /> Priority</strong>
                   <span>{ticket.priority || "Not assigned"}</span>
                 </div>
               </div>
@@ -924,6 +888,7 @@ function ManagerPage({ token, view = "overview", user }) {
               </div>
 
               <small className="ticket-timestamp">
+                <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
                 Submitted: {new Date(ticket.createdAt).toLocaleString()}
               </small>
 
