@@ -355,6 +355,8 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
 
   const mobileViewport = isMobileScreen();
   const isOpen = mobileViewport ? mobileOpen : pinned || hovering;
+  // Keep the old Inbox reminder and pulse disabled; unread activity uses the badge.
+  const showInboxReminder = false;
 
   // Keep the reminder anchored to the Inbox item on both desktop and mobile.
   useEffect(() => {
