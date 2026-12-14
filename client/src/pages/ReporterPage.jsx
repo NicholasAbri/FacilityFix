@@ -20,6 +20,80 @@ const IMAGE_TYPE_BY_EXTENSION = {
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
+const PHOTO_DRAFT_DB_NAME = "facilityfix-reporter-photo-draft";
+const PHOTO_DRAFT_STORE_NAME = "drafts";
+const PHOTO_DRAFT_KEY = "selected-photo";
+const PHOTO_DRAFT_MAX_AGE = 30 * 60 * 1000;
+
+function openPhotoDraftDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      reject(new Error("Photo draft storage is unavailable."));
+      return;
+    }
+
+    const request = window.indexedDB.open(PHOTO_DRAFT_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains(PHOTO_DRAFT_STORE_NAME)) {
+        database.createObjectStore(PHOTO_DRAFT_STORE_NAME);
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open photo draft storage."));
+  });
+}
+
+async function saveReporterPhotoDraft(file) {
+  const database = await openPhotoDraftDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction(PHOTO_DRAFT_STORE_NAME, "readwrite");
+      transaction.objectStore(PHOTO_DRAFT_STORE_NAME).put({
+        blob: file,
+        name: file.name,
+        type: file.type,
+        lastModified: file.lastModified,
+        savedAt: Date.now(),
+      }, PHOTO_DRAFT_KEY);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error("Could not save the photo draft."));
+      transaction.onabort = () => reject(transaction.error || new Error("Photo draft save was interrupted."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+async function readReporterPhotoDraft() {
+  const database = await openPhotoDraftDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = database.transaction(PHOTO_DRAFT_STORE_NAME, "readonly");
+      const request = transaction.objectStore(PHOTO_DRAFT_STORE_NAME).get(PHOTO_DRAFT_KEY);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("Could not restore the photo draft."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
+async function clearReporterPhotoDraft() {
+  const database = await openPhotoDraftDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = database.transaction(PHOTO_DRAFT_STORE_NAME, "readwrite");
+      transaction.objectStore(PHOTO_DRAFT_STORE_NAME).delete(PHOTO_DRAFT_KEY);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error("Could not clear the photo draft."));
+      transaction.onabort = () => reject(transaction.error || new Error("Photo draft cleanup was interrupted."));
+    });
+  } finally {
+    database.close();
+  }
+}
+
 function ReporterPage({ token, onTicketsChanged }) {
   const [form, setForm] = useState({
     description: "",
@@ -46,11 +120,76 @@ function ReporterPage({ token, onTicketsChanged }) {
   const previewReaderRef = useRef(null);
   const photoPreviewRequestRef = useRef(0);
 
-  useEffect(() => () => {
-    photoPreviewRequestRef.current += 1;
-    if (previewReaderRef.current?.readyState === FileReader.LOADING) {
-      previewReaderRef.current.abort();
-    }
+  // Restore a recently captured photo if the mobile browser recreates this page
+  // while returning from the native camera app.
+  useEffect(() => {
+    let cancelled = false;
+    const restoreRequest = photoPreviewRequestRef.current;
+
+    readReporterPhotoDraft()
+      .then((draft) => {
+        if (
+          cancelled ||
+          !draft ||
+          photoPreviewRequestRef.current !== restoreRequest
+        ) {
+          return;
+        }
+
+        if (
+          !draft.blob ||
+          !draft.savedAt ||
+          Date.now() - draft.savedAt > PHOTO_DRAFT_MAX_AGE
+        ) {
+          clearReporterPhotoDraft().catch(() => {});
+          return;
+        }
+
+        const restoredFile = new File([draft.blob], draft.name || "maintenance-photo", {
+          type: draft.type || draft.blob.type || "application/octet-stream",
+          lastModified: draft.lastModified || Date.now(),
+        });
+        const currentRequest = ++photoPreviewRequestRef.current;
+
+        setPhoto(restoredFile);
+        setPhotoPreview("");
+        setPhotoPreviewUnavailable(false);
+
+        const reader = new FileReader();
+        previewReaderRef.current = reader;
+        reader.onload = () => {
+          if (
+            !cancelled &&
+            photoPreviewRequestRef.current === currentRequest
+          ) {
+            if (typeof reader.result === "string") {
+              setPhotoPreview(reader.result);
+            } else {
+              setPhotoPreviewUnavailable(true);
+            }
+          }
+        };
+        reader.onerror = () => {
+          if (
+            !cancelled &&
+            photoPreviewRequestRef.current === currentRequest
+          ) {
+            setPhotoPreviewUnavailable(true);
+          }
+        };
+        reader.readAsDataURL(restoredFile);
+      })
+      .catch(() => {
+        // The form remains usable if this browser does not support draft storage.
+      });
+
+    return () => {
+      cancelled = true;
+      photoPreviewRequestRef.current += 1;
+      if (previewReaderRef.current?.readyState === FileReader.LOADING) {
+        previewReaderRef.current.abort();
+      }
+    };
   }, []);
 
   // Close the confirmation popup using Escape.
@@ -135,6 +274,10 @@ function ReporterPage({ token, onTicketsChanged }) {
     setPhotoPreview("");
     setPhotoPreviewUnavailable(false);
 
+    // Keep the selected file outside component state so a mobile camera
+    // hand-off or page remount cannot silently discard the captured photo.
+    saveReporterPhotoDraft(uploadFile).catch(() => {});
+
     const reader = new FileReader();
     previewReaderRef.current = reader;
 
@@ -166,6 +309,7 @@ function ReporterPage({ token, onTicketsChanged }) {
     }
 
     previewReaderRef.current = null;
+    clearReporterPhotoDraft().catch(() => {});
     setPhoto(null);
     setPhotoPreview("");
     setPhotoPreviewUnavailable(false);
