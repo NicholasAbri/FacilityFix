@@ -1343,3 +1343,11 @@ No `main` branch change, production data mutation or production deployment was m
 ### Deferred work — Phase 5 management-list search
 
 The additional management-list search/filter implementation was moved to the separate `facilityfix-phase5-management-search-hold` branch to preserve it without advancing the active phase sequence. It is not part of the current `facilityfix-development` checkpoint. Return to it only when the roadmap reaches Phase 5.
+
+### Phase 2 — personalised returning-user welcome (14 December 2026)
+
+- Added a one-time “Welcome back, [First Name]!” notice after successful authentication for Manager, Reporter and Repairer.
+- The notice is displayed inside the workspace, automatically dismisses after five seconds and is not replayed when an already-authenticated session is refreshed.
+- Kept the time-aware dashboard greeting separate; it continues to show “Good morning/afternoon/evening, [First Name]!”.
+- The welcome notice and greeting are implemented on `facilityfix-development`. Local lint and role-by-role browser verification remain required.
+- No authentication API, database, production deployment or `main` branch change was made.
