@@ -293,6 +293,33 @@ function SidebarIcon() {
   );
 }
 
+function getMobilePrimaryNavigation(role) {
+  const more = { label: "More", key: "more", icon: "⋯" };
+
+  const primary = {
+    manager: [
+      { label: "Overview", to: "/manager/overview", icon: "⌂" },
+      { label: "New", to: "/manager/new-tickets", icon: "+", ariaLabel: "New Tickets" },
+      { label: "Tickets", to: "/manager/tickets", icon: "▤", ariaLabel: "All Tickets" },
+      { label: "Inbox", to: "/inbox", icon: "✉", countType: "unread" },
+    ],
+    reporter: [
+      { label: "Overview", to: "/report/overview", icon: "⌂" },
+      { label: "Report", to: "/report/new", icon: "+", ariaLabel: "Report an Issue" },
+      { label: "My Tickets", to: "/report/tickets", icon: "▤", countType: "tickets" },
+      { label: "Inbox", to: "/inbox", icon: "✉", countType: "unread" },
+    ],
+    repairer: [
+      { label: "Overview", to: "/repairer/overview", icon: "⌂" },
+      { label: "Jobs", to: "/repairer/jobs", icon: "⚒", ariaLabel: "Assigned Jobs" },
+      { label: "History", to: "/repairer/history", icon: "◷", ariaLabel: "Work History" },
+      { label: "Inbox", to: "/inbox", icon: "✉", countType: "unread" },
+    ],
+  }[role] || [];
+
+  return [...primary, more];
+}
+
 function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogout, children }) {
   const location = useLocation();
   const title = pageTitle(location.pathname);
@@ -311,6 +338,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
 
   // Mobile uses an explicit drawer state; unread reminders must never lock it open.
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
@@ -331,6 +359,12 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     }
   });
   const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
+  const mobileNavigation = getMobilePrimaryNavigation(user.role);
+  const mobilePrimaryPaths = new Set(
+    mobileNavigation.filter((item) => item.to).map((item) => item.to),
+  );
+  const moreNavigation = navigation.filter((item) => !mobilePrimaryPaths.has(item.to));
+  const mobileMoreActive = moreNavigation.some((item) => item.to === location.pathname);
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
 
@@ -600,20 +634,22 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
 
   function handleNavigate() {
     if (isMobileScreen()) setMobileOpen(false);
+    setMobileMoreOpen(false);
   }
 
   function closeSidebar() {
     clearCloseTimer();
     setMobileOpen(false);
+    setMobileMoreOpen(false);
     setPinned(false);
     setHovering(false);
   }
 
   useEffect(() => {
     function handleKeyDown(event) {
-      if (event.key === "Escape" && isMobileScreen()) {
-        setMobileOpen(false);
-      }
+      if (event.key !== "Escape") return;
+      setMobileMoreOpen(false);
+      if (isMobileScreen()) setMobileOpen(false);
     }
 
     window.addEventListener("keydown", handleKeyDown);
@@ -840,6 +876,123 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           FacilityFix <span>·</span> Building Maintenance
         </footer>
       </div>
+
+      <nav className="mobile-bottom-nav" aria-label="Primary mobile navigation">
+        {mobileNavigation.map((item) => {
+          if (item.key === "more") {
+            return (
+              <button
+                key="more"
+                type="button"
+                className={`mobile-nav-item ${mobileMoreActive || mobileMoreOpen ? "active" : ""}`}
+                onClick={() => setMobileMoreOpen((current) => !current)}
+                aria-expanded={mobileMoreOpen}
+                aria-haspopup="dialog"
+              >
+                <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+                <span className="mobile-nav-label">{item.label}</span>
+              </button>
+            );
+          }
+
+          const itemCount = item.countType === "unread"
+            ? sidebarUnreadCount
+            : item.countType === "tickets"
+              ? ticketCount
+              : null;
+
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end
+              onClick={handleNavigate}
+              aria-label={item.ariaLabel || item.label}
+              className={({ isActive }) => `mobile-nav-item ${isActive ? "active" : ""}`}
+            >
+              <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+              <span className="mobile-nav-label">{item.label}</span>
+              {itemCount !== null && itemCount !== undefined && itemCount > 0 && (
+                <span className="mobile-nav-count">
+                  {itemCount > 99 ? "99+" : itemCount}
+                </span>
+              )}
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      {mobileMoreOpen && (
+        <>
+          <button
+            type="button"
+            className="mobile-more-backdrop"
+            aria-label="Close More menu"
+            onClick={() => setMobileMoreOpen(false)}
+          />
+          <section
+            className="mobile-more-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-more-title"
+          >
+            <div className="mobile-more-grabber" aria-hidden="true" />
+            <header className="mobile-more-header">
+              <div>
+                <p>FACILITYFIX WORKSPACE</p>
+                <h2 id="mobile-more-title">More</h2>
+              </div>
+              <button
+                type="button"
+                className="mobile-more-close"
+                aria-label="Close More menu"
+                onClick={() => setMobileMoreOpen(false)}
+              >×</button>
+            </header>
+
+            <nav className="mobile-more-grid" aria-label="More workspace pages">
+              {moreNavigation.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end
+                  onClick={handleNavigate}
+                  className={({ isActive }) => `mobile-more-link ${isActive ? "active" : ""}`}
+                >
+                  <span className="mobile-more-link-icon" aria-hidden="true">{item.icon}</span>
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+
+            <div className="mobile-more-footer">
+              <div className="mobile-more-identity">
+                <div className="mobile-more-avatar">
+                  {user.profilePhotoUrl ? (
+                    <img src={user.profilePhotoUrl} alt="" />
+                  ) : (
+                    (user.name || "U").charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div>
+                  <strong>{user.name || "User"}</strong>
+                  <span>{accountSubtitle(user)}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="mobile-more-signout"
+                onClick={() => {
+                  setMobileMoreOpen(false);
+                  onLogout();
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }
