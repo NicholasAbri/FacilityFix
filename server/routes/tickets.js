@@ -31,6 +31,7 @@ const {
 } = require("../services/ticketEmails");
 
 const { requireAuth, requireRole } = require("../middleware/auth");
+const { serializeReporterBoardTicket } = require("../utils/reporterBoard");
 const uploadTicketPhoto = require("../middleware/upload");
 
 const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
@@ -1698,6 +1699,36 @@ router.get(
 // ========================================
 // USERS: RETRIEVE PERMITTED TICKETS
 // ========================================
+
+// ========================================
+// REPORTER: READ-ONLY FACILITY MAINTENANCE BOARD
+// ========================================
+
+router.get(
+  "/facility-board",
+  requireAuth,
+  requireRole("reporter"),
+  async (req, res) => {
+    try {
+      const tickets = await Ticket.find({})
+        .select("_id ticketNumber location description urgency status createdAt updatedAt reporter")
+        .populate("reporter", "name")
+        .sort({ createdAt: -1, _id: -1 })
+        .lean();
+
+      return res.json(
+        tickets.map((ticket) =>
+          serializeReporterBoardTicket(ticket, req.user._id),
+        ),
+      );
+    } catch (error) {
+      console.error("Fetching Reporter facility board failed:", error.message);
+      return res.status(500).json({
+        message: "Unable to retrieve the facility maintenance board.",
+      });
+    }
+  },
+);
 
 router.get("/", requireAuth, async (req, res) => {
   try {
