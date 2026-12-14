@@ -22,9 +22,9 @@ function displayUrgency(urgency) {
   return labels[urgency] || urgency;
 }
 
-function SummaryCard({ label, value, description }) {
+function SummaryCard({ label, value, description, tone }) {
   return (
-    <article className="overview-stat-card">
+    <article className={`overview-stat-card${tone ? ` overview-stat-card--${tone}` : ""}`}>
       <span>{label}</span>
       <strong>{value}</strong>
       <small>{description}</small>
@@ -502,6 +502,39 @@ function ManagerPage({ token, view = "overview", user }) {
     (ticket) => ticket.status === "Resolved",
   );
 
+  const activeTicketStatuses = ["Submitted", "In Progress", "Work Completed"];
+  const urgentActiveTickets = tickets.filter(
+    (ticket) =>
+      activeTicketStatuses.includes(ticket.status) &&
+      ["Urgent", "Urgent or safety concern"].includes(ticket.urgency),
+  );
+
+  const attentionTickets = tickets
+    .filter(
+      (ticket) =>
+        activeTicketStatuses.includes(ticket.status) &&
+        (
+          ["Urgent", "Urgent or safety concern"].includes(ticket.urgency) ||
+          ticket.priority === "High"
+        ),
+    )
+    .sort((a, b) => {
+      const urgencyScore = (ticket) =>
+        ["Urgent", "Urgent or safety concern"].includes(ticket.urgency)
+          ? 2
+          : ticket.urgency === "Needs attention soon"
+            ? 1
+            : 0;
+      const priorityScore = (ticket) =>
+        ticket.priority === "High" ? 2 : ticket.priority === "Medium" ? 1 : 0;
+
+      return (
+        urgencyScore(b) - urgencyScore(a) ||
+        priorityScore(b) - priorityScore(a) ||
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+    });
+
   const overviewScreen = (
     <div className="manager-screen">
       <div className="screen-intro">
@@ -520,16 +553,11 @@ function ManagerPage({ token, view = "overview", user }) {
         <p className="empty-state">Loading your dashboard...</p>
       ) : (
         <>
-          <div className="overview-stat-grid">
-            <SummaryCard
-              label="Total tickets"
-              value={tickets.length}
-              description="All maintenance reports"
-            />
+          <div className="overview-stat-grid manager-overview-metrics">
             <SummaryCard
               label="Awaiting assignment"
               value={newUnassignedTickets.length}
-              description="New and unassigned"
+              description="Submitted and not assigned"
             />
             <SummaryCard
               label="In progress"
@@ -537,18 +565,29 @@ function ManagerPage({ token, view = "overview", user }) {
               description="Currently being handled"
             />
             <SummaryCard
-              label="Work completed"
+              label="Awaiting resolution"
               value={completedTickets.length}
-              description="Awaiting final resolution"
+              description="Work completed; Manager review needed"
+            />
+            <SummaryCard
+              label="Urgent active"
+              value={urgentActiveTickets.length}
+              description="Urgent and not yet closed"
+              tone="urgent"
+            />
+            <SummaryCard
+              label="Total tickets"
+              value={tickets.length}
+              description="All maintenance records"
             />
             <SummaryCard
               label="Resolved"
               value={resolvedTickets.length}
-              description="Closed maintenance issues"
+              description="Successfully closed"
             />
           </div>
 
-          <div className="overview-stat-grid overview-access-grid">
+          <div className="overview-stat-grid overview-access-grid manager-access-metrics">
             <SummaryCard
               label="Authorized reporters"
               value={reporters.filter((item) => item.isActive).length}
@@ -561,12 +600,68 @@ function ManagerPage({ token, view = "overview", user }) {
             />
           </div>
 
+          <section className="dashboard overview-panel manager-attention-panel">
+            <div className="dashboard-heading">
+              <div>
+                <h3>Urgent and high-priority tickets</h3>
+                <p className="section-description">
+                  Active tickets that need closer attention, ranked by urgency and priority.
+                </p>
+              </div>
+              <Link className="text-link" to="/manager/tickets">
+                Review tickets
+              </Link>
+            </div>
+
+            {attentionTickets.length === 0 ? (
+              <p className="empty-state">
+                No urgent or high-priority active tickets need attention.
+              </p>
+            ) : (
+              <div className="manager-attention-list">
+                {attentionTickets.slice(0, 5).map((ticket) => {
+                  const assignedRepairer =
+                    ticket.assignedRepairer && typeof ticket.assignedRepairer === "object"
+                      ? ticket.assignedRepairer.name
+                      : "";
+
+                  return (
+                    <article className="manager-attention-row" key={ticket._id}>
+                      <div className="manager-attention-copy">
+                        <div className="manager-attention-topline">
+                          <strong>{ticket.ticketNumber}</strong>
+                          {["Urgent", "Urgent or safety concern"].includes(ticket.urgency) && (
+                            <span className="manager-attention-tag urgent">Urgent</span>
+                          )}
+                          {ticket.priority === "High" && (
+                            <span className="manager-attention-tag high-priority">High priority</span>
+                          )}
+                        </div>
+                        <p>{ticket.location}</p>
+                        <small>
+                          {ticket.status} · {assignedRepairer || "Awaiting assignment"}
+                        </small>
+                      </div>
+                      <Link
+                        className="manager-attention-link"
+                        to="/manager/tickets"
+                        aria-label={`Review ${ticket.ticketNumber}`}
+                      >
+                        Review
+                      </Link>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
           <section className="dashboard overview-panel">
             <div className="dashboard-heading">
               <div>
-                <h3>New tickets requiring attention</h3>
+                <h3>Unassigned tickets</h3>
                 <p className="section-description">
-                  The latest submissions that have not been assigned.
+                  New submissions waiting for a Repairer assignment.
                 </p>
               </div>
 
