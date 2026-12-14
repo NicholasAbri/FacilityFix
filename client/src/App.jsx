@@ -320,7 +320,7 @@ function getMobilePrimaryNavigation(role) {
   return [...primary, more];
 }
 
-function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogout, children }) {
+function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogout, welcomeMessage, children }) {
   const location = useLocation();
   const title = pageTitle(location.pathname);
 
@@ -776,6 +776,13 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           </div>
         </header>
 
+        {welcomeMessage && (
+          <div className="login-welcome-notice" role="status" aria-live="polite">
+            <span className="login-welcome-mark" aria-hidden="true">✦</span>
+            <span>{welcomeMessage}</span>
+          </div>
+        )}
+
         <main className="workspace-content">{children}</main>
 
         <footer className="workspace-footer">
@@ -970,6 +977,7 @@ function App() {
   const [, setUnreadCount] = useState(0);
   const [logoutWarning, setLogoutWarning] = useState("");
   const [logoutNotice, setLogoutNotice] = useState("");
+  const [loginWelcomeMessage, setLoginWelcomeMessage] = useState("");
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const [logoutSubmitting, setLogoutSubmitting] = useState(false);
   const [theme, setTheme] = useState(getSavedTheme);
@@ -981,6 +989,16 @@ function App() {
   const [managerSetupRetry, setManagerSetupRetry] = useState(0);
   const { token, user } = session;
   const sessionRef = useRef(session);
+
+  useEffect(() => {
+    if (!loginWelcomeMessage) return undefined;
+
+    const timeout = window.setTimeout(() => {
+      setLoginWelcomeMessage("");
+    }, 5000);
+
+    return () => window.clearTimeout(timeout);
+  }, [loginWelcomeMessage]);
 
   const expireSessionLocally = useCallback((message) => {
     const activeSession = sessionRef.current;
@@ -1166,6 +1184,13 @@ function App() {
   }, [token, refreshUnreadCount]);
 
   function handleLogin(newToken, newUser, loginSession) {
+    const firstName =
+      typeof newUser?.name === "string"
+        ? newUser.name.trim().split(/\s+/)[0]
+        : "";
+
+    setLoginWelcomeMessage(`Welcome back, ${firstName || "there"}!`);
+
     if (sessionRef.current.token && sessionRef.current.token !== newToken) {
       clearSessionCache(sessionRef.current.token);
     }
@@ -1686,6 +1711,7 @@ function App() {
           ticketCount={ticketCount}
           onUnreadCountChange={setUnreadCount}
           onLogout={requestLogout}
+          welcomeMessage={loginWelcomeMessage}
         >
           {user.role === "manager" ? (
             <ManagerFacilityGate
