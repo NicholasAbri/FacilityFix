@@ -643,7 +643,7 @@ router.post("/session/activity", requireAuth, async (req, res) => {
           idleExpiresAt,
         },
       },
-      { new: true },
+      { returnDocument: "after" },
     ).select("sessionId idleExpiresAt");
 
     if (!updatedSession) {
