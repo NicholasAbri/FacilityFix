@@ -2,6 +2,7 @@ import { API_URLS } from "../config/api";
 import TicketListControls from "../components/TicketListControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { Activity, ArrowRight, CalendarDays, CircleCheck, ClipboardList, MapPin, TriangleAlert, UserRound } from "lucide-react";
 
 const BOARD_API = `${API_URLS.tickets}/facility-board`;
 
@@ -144,17 +145,26 @@ function FacilityBoardPage({ token }) {
         <>
           <section className="facility-board-summary">
             <div>
-              <span>Facility reports</span>
+              <div className="facility-board-summary-topline">
+                <span>Facility reports</span>
+                <ClipboardList size={18} strokeWidth={1.8} aria-hidden="true" />
+              </div>
               <strong>{tickets.length}</strong>
             </div>
             <div>
-              <span>Still active</span>
+              <div className="facility-board-summary-topline">
+                <span>Still active</span>
+                <Activity size={18} strokeWidth={1.8} aria-hidden="true" />
+              </div>
               <strong>
                 {counts.Submitted + counts["In Progress"] + counts["Work Completed"]}
               </strong>
             </div>
             <div>
-              <span>Resolved</span>
+              <div className="facility-board-summary-topline">
+                <span>Resolved</span>
+                <CircleCheck size={18} strokeWidth={1.8} aria-hidden="true" />
+              </div>
               <strong>{counts.Resolved}</strong>
             </div>
           </section>
@@ -206,18 +216,24 @@ function FacilityBoardPage({ token }) {
                       <strong>{ticket.ticketNumber}</strong>
                       <span className="status">{ticket.status}</span>
                     </div>
-                    <h3>{ticket.location}</h3>
+                    <div className="facility-board-ticket-title">
+                      <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
+                      <h3>{ticket.location}</h3>
+                    </div>
                     <p className="facility-board-description">{ticket.description}</p>
                     <div className="facility-board-ticket-meta">
                       <span className={ticket.urgency === "Urgent" ? "is-urgent" : ""}>
+                        <TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
                         {ticket.urgency}
                       </span>
                       <span>
+                        <UserRound size={14} strokeWidth={1.9} aria-hidden="true" />
                         {ticket.isOwnTicket
                           ? "Reported by you"
                           : `Reported by ${ticket.reporterName}`}
                       </span>
                       <time dateTime={ticket.createdAt || undefined}>
+                        <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
                         {formatDate(ticket.createdAt)}
                       </time>
                     </div>
@@ -226,7 +242,8 @@ function FacilityBoardPage({ token }) {
                         className="facility-board-track-link"
                         to={`/report/tickets/${ticket.id}`}
                       >
-                        Track your ticket <span aria-hidden="true">→</span>
+                        <span><Activity size={15} strokeWidth={1.9} aria-hidden="true" /> View Progress</span>
+                        <ArrowRight size={15} aria-hidden="true" />
                       </Link>
                     )}
                   </article>
