@@ -1,4 +1,5 @@
 import FacilitySelect from "../components/FacilitySelect";
+import ManagementListControls from "../components/ManagementListControls";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
@@ -38,8 +39,12 @@ function ManagerPage({ token, view = "overview" }) {
 
   const [reporterName, setReporterName] = useState("");
   const [reporterEmail, setReporterEmail] = useState("");
+  const [reporterSearch, setReporterSearch] = useState("");
+  const [reporterAccessFilter, setReporterAccessFilter] = useState("all");
   const [repairerName, setRepairerName] = useState("");
   const [repairerEmail, setRepairerEmail] = useState("");
+  const [repairerSearch, setRepairerSearch] = useState("");
+  const [repairerAccessFilter, setRepairerAccessFilter] = useState("all");
 
   const [ticketId, setTicketId] = useState("");
   const [repairerId, setRepairerId] = useState("");
@@ -501,6 +506,26 @@ function ManagerPage({ token, view = "overview" }) {
     (ticket) => ticket.status === "Resolved",
   );
 
+  const reporterSearchTerm = reporterSearch.trim().toLocaleLowerCase();
+  const filteredReporters = reporters.filter((reporter) => {
+    const matchesSearch = !reporterSearchTerm ||
+      [reporter.name, reporter.email]
+        .some((value) => String(value || "").toLocaleLowerCase().includes(reporterSearchTerm));
+    const matchesAccess = reporterAccessFilter === "all" ||
+      (reporterAccessFilter === "active" ? reporter.isActive : !reporter.isActive);
+    return matchesSearch && matchesAccess;
+  });
+
+  const repairerSearchTerm = repairerSearch.trim().toLocaleLowerCase();
+  const filteredRepairers = repairers.filter((repairer) => {
+    const matchesSearch = !repairerSearchTerm ||
+      [repairer.name, repairer.email]
+        .some((value) => String(value || "").toLocaleLowerCase().includes(repairerSearchTerm));
+    const matchesAccess = repairerAccessFilter === "all" ||
+      (repairerAccessFilter === "active" ? repairer.isActive : !repairer.isActive);
+    return matchesSearch && matchesAccess;
+  });
+
   const overviewScreen = (
     <div className="manager-screen">
       <div className="screen-intro">
@@ -935,7 +960,7 @@ function ManagerPage({ token, view = "overview" }) {
         </div>
 
         <span className="record-count">
-          {reporters.length} {reporters.length === 1 ? "record" : "records"}
+          {filteredReporters.length} of {reporters.length} records
         </span>
       </div>
 
@@ -951,9 +976,27 @@ function ManagerPage({ token, view = "overview" }) {
               View existing Reporter accounts and manage their access.
             </p>
           </div>
-
-          
         </div>
+
+        <ManagementListControls
+          searchValue={reporterSearch}
+          onSearchChange={setReporterSearch}
+          searchPlaceholder="Search Reporters by name or email"
+          filters={[{
+            key: "access",
+            label: "Access status",
+            value: reporterAccessFilter,
+            defaultValue: "all",
+            options: [
+              { value: "all", label: "All access" },
+              { value: "active", label: "Active" },
+              { value: "revoked", label: "Revoked" },
+            ],
+          }]}
+          onFilterChange={(key, value) => {
+            if (key === "access") setReporterAccessFilter(value);
+          }}
+        />
 
         {loading ? (
           <p className="empty-state">Loading reporters...</p>
@@ -961,9 +1004,11 @@ function ManagerPage({ token, view = "overview" }) {
           <p className="empty-state">
             No Reporter accounts or authorisation records found.
           </p>
+        ) : filteredReporters.length === 0 ? (
+          <p className="empty-state">No Reporter records match your search and filters.</p>
         ) : (
           <div className="reporter-list">
-            {reporters.map((reporter) => (
+            {filteredReporters.map((reporter) => (
               <article className="reporter-row" key={reporter.id}>
                 <div className="reporter-info">
                   <h3>{reporter.name}</h3>
@@ -1021,7 +1066,7 @@ function ManagerPage({ token, view = "overview" }) {
         </div>
 
         <span className="record-count">
-          {repairers.length} {repairers.length === 1 ? "record" : "records"}
+          {filteredRepairers.length} of {repairers.length} records
         </span>
       </div>
 
@@ -1065,17 +1110,37 @@ function ManagerPage({ token, view = "overview" }) {
               View registration status and manage repairer access.
             </p>
           </div>
-
-          
         </div>
+
+        <ManagementListControls
+          searchValue={repairerSearch}
+          onSearchChange={setRepairerSearch}
+          searchPlaceholder="Search Repairers by name or email"
+          filters={[{
+            key: "access",
+            label: "Access status",
+            value: repairerAccessFilter,
+            defaultValue: "all",
+            options: [
+              { value: "all", label: "All access" },
+              { value: "active", label: "Active" },
+              { value: "revoked", label: "Revoked" },
+            ],
+          }]}
+          onFilterChange={(key, value) => {
+            if (key === "access") setRepairerAccessFilter(value);
+          }}
+        />
 
         {loading ? (
           <p className="empty-state">Loading repairers...</p>
         ) : repairers.length === 0 ? (
           <p className="empty-state">No repairers have been authorized yet.</p>
+        ) : filteredRepairers.length === 0 ? (
+          <p className="empty-state">No Repairer records match your search and filters.</p>
         ) : (
           <div className="reporter-list">
-            {repairers.map((repairer) => (
+            {filteredRepairers.map((repairer) => (
               <article className="reporter-row" key={repairer.id}>
                 <div className="reporter-info">
                   <h3>{repairer.name}</h3>
