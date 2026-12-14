@@ -9294,10 +9294,16 @@ footer {
 }
 
 
-/* Phase 4 refinement — align ticket controls and separate statistics */
+/* Phase 4 refinement — give ticket statistics and search controls clear separation */
 .ticket-list-controls {
   margin-top: 30px;
   margin-bottom: 28px;
+}
+
+/* These elements are adjacent in My Tickets and All Tickets.
+   Use a larger explicit gap so the search label does not crowd the statistics. */
+.ticket-statistics + .ticket-list-controls {
+  margin-top: 52px;
 }
 
 .ticket-list-search input,
@@ -9320,5 +9326,9 @@ footer {
     row-gap: 12px;
     margin-top: 26px;
     margin-bottom: 26px;
+  }
+
+  .ticket-statistics + .ticket-list-controls {
+    margin-top: 40px;
   }
 }
