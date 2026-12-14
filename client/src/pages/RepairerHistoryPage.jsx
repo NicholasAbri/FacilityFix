@@ -3,6 +3,7 @@ import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketParticipantProfile from "../components/TicketParticipantProfile";
 import TicketListControls from "../components/TicketListControls";
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin, TriangleAlert, UserRound } from "lucide-react";
 
@@ -33,6 +34,9 @@ function statusColors(status) {
 }
 
 function RepairerHistoryPage({ token }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [highlightedTicketId, setHighlightedTicketId] = useState("");
   const cacheKey = "tickets:repairer";
   const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
@@ -45,6 +49,45 @@ function RepairerHistoryPage({ token }) {
   const [statusFilter, setStatusFilter] = useState("All");
   const [searchTerm, setSearchTerm] = useState("");
   const [urgencyFilter, setUrgencyFilter] = useState("");
+
+  useEffect(() => {
+    const requestedHighlightId = location.state?.highlightTicketId;
+    if (!requestedHighlightId || loading) return;
+    if (!tickets.some((ticket) => ticket._id === requestedHighlightId)) return;
+
+    setStatusFilter("All");
+    setSearchTerm("");
+    setUrgencyFilter("");
+    setHighlightedTicketId(requestedHighlightId);
+    navigate(`${location.pathname}${location.search}${location.hash}`, {
+      replace: true,
+      state: null,
+    });
+  }, [
+    location.state,
+    location.pathname,
+    location.search,
+    location.hash,
+    loading,
+    tickets,
+    navigate,
+  ]);
+
+  useEffect(() => {
+    if (!highlightedTicketId) return undefined;
+
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById(`history-ticket-${highlightedTicketId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    const timeout = window.setTimeout(() => setHighlightedTicketId(""), 3200);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timeout);
+    };
+  }, [highlightedTicketId]);
 
   useEffect(() => {
     let active = true;
@@ -302,7 +345,11 @@ function RepairerHistoryPage({ token }) {
           ) : (
             <div className="ticket-list">
               {filteredTickets.map((ticket) => (
-                <article className="ticket-card" key={ticket._id}>
+                <article
+                  className={`ticket-card${highlightedTicketId === ticket._id ? " ticket-card--highlighted" : ""}`}
+                  key={ticket._id}
+                  id={`history-ticket-${ticket._id}`}
+                >
                   <div className="ticket-heading">
                     <strong>{ticket.ticketNumber}</strong>
 
