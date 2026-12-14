@@ -1742,7 +1742,7 @@ router.get(
       const ticket = await Ticket.findOne({
         _id: req.params.id,
         reporter: req.user._id,
-      }).select("ticketNumber location description urgency status createdAt hasBeenAssigned resolvedAt closedAt");
+      }).select("ticketNumber location description urgency status createdAt hasBeenAssigned resolvedAt closedAt closureReason");
 
       if (!ticket) {
         return res.status(404).json({ message: "Ticket not found." });
