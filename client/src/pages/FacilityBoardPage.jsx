@@ -2,7 +2,7 @@ import { API_URLS } from "../config/api";
 import TicketListControls from "../components/TicketListControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, CalendarDays, CircleCheck, ClipboardList, MapPin, TriangleAlert, UserRound } from "lucide-react";
+import { Activity, ArrowRight, CalendarDays, CircleCheck, ClipboardList } from "lucide-react";
 
 const BOARD_API = `${API_URLS.tickets}/facility-board`;
 
@@ -217,24 +217,21 @@ function FacilityBoardPage({ token }) {
                       <span className="status">{ticket.status}</span>
                     </div>
                     <div className="facility-board-ticket-title">
-                      <MapPin size={17} strokeWidth={1.9} aria-hidden="true" />
                       <h3>{ticket.location}</h3>
                     </div>
                     <p className="facility-board-description">{ticket.description}</p>
                     <div className="facility-board-ticket-meta">
                       <span className={ticket.urgency === "Urgent" ? "is-urgent" : ""}>
-                        <TriangleAlert size={14} strokeWidth={1.9} aria-hidden="true" />
+                        <strong>Urgency</strong>
                         {ticket.urgency}
                       </span>
                       <span>
-                        <UserRound size={14} strokeWidth={1.9} aria-hidden="true" />
-                        {ticket.isOwnTicket
-                          ? "Reported by you"
-                          : `Reported by ${ticket.reporterName}`}
+                        <strong>Reported by</strong>
+                        {ticket.isOwnTicket ? "You" : ticket.reporterName}
                       </span>
                       <time dateTime={ticket.createdAt || undefined}>
                         <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
-                        {formatDate(ticket.createdAt)}
+                        <span>{formatDate(ticket.createdAt)}</span>
                       </time>
                     </div>
                     {ticket.isOwnTicket && (
