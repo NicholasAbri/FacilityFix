@@ -2,7 +2,7 @@ const multer = require("multer");
 const { isAllowedImageBuffer } = require("../utils/imageValidation");
 
 // Image formats allowed by FacilityFix.
-const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
+const allowedImageTypes = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 
 // Store the uploaded image temporarily in server memory.
 const storage = multer.memoryStorage();
@@ -11,7 +11,7 @@ const storage = multer.memoryStorage();
 function fileFilter(req, file, callback) {
   if (!allowedImageTypes.includes(file.mimetype)) {
     return callback(
-      new Error("Only JPG, PNG, and WebP images are allowed."),
+      new Error("Only JPG, PNG, WebP, HEIC and HEIF images are allowed."),
       false,
     );
   }
@@ -46,7 +46,7 @@ function handlePhotoUpload(req, res, next) {
 
     if (req.file && !isAllowedImageBuffer(req.file.buffer, req.file.mimetype)) {
       return res.status(400).json({
-        message: "The uploaded file content does not match a supported JPG, PNG or WebP image.",
+        message: "The uploaded file content does not match a supported JPG, PNG, WebP, HEIC or HEIF image.",
       });
     }
 
