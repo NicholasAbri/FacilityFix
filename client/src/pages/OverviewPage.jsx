@@ -1,11 +1,12 @@
 import { API_URLS } from "../config/api";
+import DashboardGreeting from "../components/DashboardGreeting";
 import { useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache } from "../utils/sessionCache";
 import { Link } from "react-router-dom";
 
 const API = API_URLS.tickets;
 
-function OverviewPage({ token, role }) {
+function OverviewPage({ token, role, user }) {
   const cacheKey = `tickets:${role}`;
   const [tickets, setTickets] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
@@ -88,12 +89,14 @@ function OverviewPage({ token, role }) {
           <p className="eyebrow">
             {isReporter ? "REPORTER WORKSPACE" : "REPAIRER WORKSPACE"}
           </p>
-          <h2>{isReporter ? "Welcome back" : "Your work overview"}</h2>
-          <p className="section-description">
-            {isReporter
-              ? "Keep track of the maintenance issues you have reported."
-              : "Keep track of the maintenance jobs assigned to you."}
-          </p>
+          <DashboardGreeting
+            name={user?.name}
+            description={
+              isReporter
+                ? "Keep track of the maintenance issues you have reported."
+                : "Keep track of the maintenance jobs assigned to you."
+            }
+          />
         </div>
       </div>
 
