@@ -28,6 +28,7 @@ import ProfilePhotoRequestsPage from "./pages/ProfilePhotoRequestsPage";
 import EmailChangeRequestsPage from "./pages/EmailChangeRequestsPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import InboxPage from "./pages/InboxPage";
+import MessagesInboxPanel from "./components/MessagesInboxPanel";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FacilitySetupPage from "./pages/FacilitySetupPage";
@@ -314,6 +315,8 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
   const [sidebarUnreadCount, setSidebarUnreadCount] = useState(0);
+  const [incomingMessageToast, setIncomingMessageToast] = useState(null);
+  const [floatingConversation, setFloatingConversation] = useState(null);
   const [inboxReminderSeen, setInboxReminderSeen] = useState(() => {
     try {
       return sessionStorage.getItem(INBOX_REMINDER_SEEN_KEY) === "true";
@@ -456,6 +459,15 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
             ? params.get("ticketId")
             : null;
           const viewingConversationType = params.get("type") || "public";
+
+          const incomingMessages = newItems.filter((item) =>
+            item.category === "message" && !item.readAt && item.relatedTicket
+          );
+
+          if (incomingMessages.length) {
+            const latestMessage = incomingMessages[0];
+            setIncomingMessageToast(latestMessage);
+          }
 
           const hasAudibleNewEvent = newItems.some((item) => {
             if (item.readAt) return false;
@@ -741,6 +753,54 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           <span className="inbox-reminder-kicker">NEW ACTIVITY</span>
           <strong>Check your Inbox</strong>
           <span className="inbox-reminder-copy">You have unread messages or updates.</span>
+        </div>
+      )}
+
+      {incomingMessageToast && (
+        <aside className="message-notification-toast" role="status" aria-live="polite">
+          <div className="message-notification-icon" aria-hidden="true">✉</div>
+          <div className="message-notification-copy">
+            <strong>{incomingMessageToast.senderName || "New message"}</strong>
+            <p>{incomingMessageToast.message}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setFloatingConversation({
+                  ticketId: incomingMessageToast.relatedTicket,
+                  type: incomingMessageToast.relatedConversationType || "public",
+                });
+                setIncomingMessageToast(null);
+              }}
+            >View message</button>
+          </div>
+          <button
+            type="button"
+            className="message-notification-dismiss"
+            aria-label="Dismiss notification"
+            onClick={() => setIncomingMessageToast(null)}
+          >×</button>
+        </aside>
+      )}
+
+      {floatingConversation && (
+        <div className="global-chat-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setFloatingConversation(null);
+        }}>
+          <section className="global-chat-window" role="dialog" aria-modal="true" aria-label="Messages">
+            <header className="global-chat-window-header">
+              <div><strong>FacilityFix Messages</strong><span>Conversation</span></div>
+              <button type="button" aria-label="Close chat" onClick={() => setFloatingConversation(null)}>×</button>
+            </header>
+            <MessagesInboxPanel
+              key={`${floatingConversation.ticketId}:${floatingConversation.type}`}
+              token={token}
+              user={user}
+              initialConversation={floatingConversation}
+              floating
+              onClose={() => setFloatingConversation(null)}
+              onUnreadCountChange={onUnreadCountChange}
+            />
+          </section>
         </div>
       )}
 
