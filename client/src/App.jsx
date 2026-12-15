@@ -8,6 +8,7 @@ import useIdleSession from "./hooks/useIdleSession";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import {
+  Link,
   Navigate,
   NavLink,
   Route,
