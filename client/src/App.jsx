@@ -347,7 +347,9 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const notificationPanelId = useId();
-  const [notificationBellOpen, setNotificationBellOpen] = useState(false);
+  const locationKey = `${location.pathname}${location.search}`;
+  const [notificationBellLocation, setNotificationBellLocation] = useState("");
+  const notificationBellOpen = notificationBellLocation === locationKey;
   const [unreadAlertCount, setUnreadAlertCount] = useState(0);
   const [unreadMessageCounts, setUnreadMessageCounts] = useState({
     public: 0,
@@ -373,12 +375,12 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
 
     function closeOnOutsidePointer(event) {
       if (!notificationBellRef.current?.contains(event.target)) {
-        setNotificationBellOpen(false);
+        setNotificationBellLocation("");
       }
     }
 
     function closeOnEscape(event) {
-      if (event.key === "Escape") setNotificationBellOpen(false);
+      if (event.key === "Escape") setNotificationBellLocation("");
     }
 
     document.addEventListener("pointerdown", closeOnOutsidePointer);
@@ -390,9 +392,6 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     };
   }, [notificationBellOpen]);
 
-  useEffect(() => {
-    setNotificationBellOpen(false);
-  }, [location.pathname, location.search]);
   const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const mobileNavigation = getMobilePrimaryNavigation(user.role);
   const mobilePrimaryPaths = new Set(
@@ -817,7 +816,9 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
             <button
               type="button"
               className="topbar-notification-button"
-              onClick={() => setNotificationBellOpen((current) => !current)}
+              onClick={() => setNotificationBellLocation((current) => (
+                current === locationKey ? "" : locationKey
+              ))}
               aria-label={`Notification centre, ${sidebarUnreadCount} unread`}
               aria-haspopup="dialog"
               aria-expanded={notificationBellOpen}
@@ -845,7 +846,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
                   </div>
                   <button
                     type="button"
-                    onClick={() => setNotificationBellOpen(false)}
+                    onClick={() => setNotificationBellLocation("")}
                     aria-label="Close notification centre"
                   >
                     ×
@@ -881,10 +882,10 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
                 </div>
 
                 <footer className="topbar-notification-links">
-                  <Link to="/inbox?view=messages" onClick={() => setNotificationBellOpen(false)}>
+                  <Link to="/inbox?view=messages" onClick={() => setNotificationBellLocation("")}>
                     Open Messages
                   </Link>
-                  <Link to="/inbox?view=notifications" onClick={() => setNotificationBellOpen(false)}>
+                  <Link to="/inbox?view=notifications" onClick={() => setNotificationBellLocation("")}>
                     Open Notifications
                   </Link>
                 </footer>
