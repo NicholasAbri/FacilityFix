@@ -978,13 +978,13 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               aria-label={item.ariaLabel || item.label}
               className={({ isActive }) => `mobile-nav-item ${isActive ? "active" : ""}`}
             >
-              <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+              <span className="mobile-nav-icon-wrap">
+                <span className="mobile-nav-icon" aria-hidden="true">{item.icon}</span>
+                {itemCount !== null && itemCount !== undefined && itemCount > 0 && (
+                  <span className="mobile-nav-count">{itemCount > 99 ? "99+" : itemCount}</span>
+                )}
+              </span>
               <span className="mobile-nav-label">{item.label}</span>
-              {itemCount !== null && itemCount !== undefined && itemCount > 0 && (
-                <span className="mobile-nav-count">
-                  {itemCount > 99 ? "99+" : itemCount}
-                </span>
-              )}
             </NavLink>
           );
         })}
