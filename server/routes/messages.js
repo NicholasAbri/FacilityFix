@@ -1,5 +1,6 @@
 const express = require("express");
 const mongoose = require("mongoose");
+const path = require("path");
 
 const Ticket = require("../models/Ticket");
 const TicketConversation = require("../models/TicketConversation");
@@ -13,6 +14,8 @@ const { requireAuth } = require("../middleware/auth");
 const { createNotifications } = require("../services/notifications");
 const { canAccessTicketConversation } = require("../utils/ticketConversationAccess");
 const { canAccessPrivateConversation } = require("../utils/privateConversationAccess");
+const uploadMessageAttachments = require("../middleware/messageAttachments");
+const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
 
 const router = express.Router();
 
@@ -364,10 +367,37 @@ async function buildConversationList(user, requestedType = "all") {
   return rows;
 }
 
-function publicMessage(message, viewerId) {
+async function publicMessage(message, viewerId) {
+  const attachments = await Promise.all((message.attachments || []).map(async (attachment, index) => {
+    let url = "";
+
+    try {
+      url = cloudinary.utils.private_download_url(
+        attachment.publicId,
+        attachment.format,
+        {
+          resource_type: attachment.resourceType || "image",
+          type: "authenticated",
+          expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
+          attachment: false,
+        },
+      );
+    } catch (error) {
+      console.error("Creating private message attachment URL failed:", error.message);
+    }
+
+    return {
+      id: `${message._id.toString()}:${index}`,
+      url,
+      fileName: attachment.fileName,
+      mimeType: attachment.mimeType,
+      sizeBytes: attachment.sizeBytes,
+    };
+  }));
+
   return {
     id: message._id.toString(),
-    body: message.body,
+    body: message.body || "",
     sender: {
       id: message.sender?._id?.toString() || message.sender?.toString(),
       name: message.senderName,
@@ -376,8 +406,68 @@ function publicMessage(message, viewerId) {
     mine: message.sender?._id
       ? message.sender._id.toString() === viewerId.toString()
       : message.sender.toString() === viewerId.toString(),
+    attachments,
     createdAt: message.createdAt,
   };
+}
+
+function uploadMessageAttachment(file, conversationId) {
+  const fileName = path.basename(file.originalname || "attachment")
+    .replace(/[^a-zA-Z0-9._-]+/g, "_")
+    .replace(/^\.+/, "")
+    .slice(0, 160) || "attachment";
+  const extension = path.extname(fileName).replace(".", "").toLowerCase();
+  const formatByMimeType = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "application/pdf": "pdf",
+  };
+
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: `facilityfix/message-attachments/${conversationId}`,
+        resource_type: "image",
+        type: "authenticated",
+        use_filename: true,
+        unique_filename: true,
+        filename_override: fileName,
+      },
+      (error, result) => {
+        if (error) return reject(error);
+
+        if (!result?.public_id || !result?.secure_url) {
+          return reject(new Error("Cloudinary did not return a complete attachment reference."));
+        }
+
+        resolve({
+          publicId: result.public_id,
+          resourceType: "image",
+          format: result.format || formatByMimeType[file.mimetype] || extension,
+          mimeType: file.mimetype,
+          fileName,
+          sizeBytes: file.size,
+        });
+      },
+    );
+
+    stream.end(file.buffer);
+  });
+}
+
+async function deleteMessageAttachments(attachments = []) {
+  await Promise.all(attachments.map(async (attachment) => {
+    try {
+      await cloudinary.uploader.destroy(attachment.publicId, {
+        resource_type: attachment.resourceType || "image",
+        type: "authenticated",
+        invalidate: true,
+      });
+    } catch (error) {
+      console.error("Cleaning up private message attachment failed:", error.message);
+    }
+  }));
 }
 
 async function findOrCreateConversation(ticketId, type) {
@@ -630,7 +720,9 @@ router.get("/tickets/:ticketId", async (req, res) => {
       privateReporter: privateReporter
         ? { id: privateReporter._id.toString(), name: privateReporter.name }
         : null,
-      messages: messages.map((message) => publicMessage(message, req.user._id)),
+      messages: await Promise.all(
+        messages.map((message) => publicMessage(message, req.user._id)),
+      ),
       hasMore,
       nextCursor,
       unread: Boolean(
@@ -649,7 +741,10 @@ router.get("/tickets/:ticketId", async (req, res) => {
 
 // Send a message to the shared or internal ticket thread.
 // POST /api/messages/tickets/:ticketId?type=public|internal
-router.post("/tickets/:ticketId", async (req, res) => {
+router.post("/tickets/:ticketId", uploadMessageAttachments, async (req, res) => {
+  const uploadedAttachments = [];
+  let messageStored = false;
+
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.ticketId)) {
       return res.status(400).json({ message: "Invalid ticket ID." });
@@ -663,9 +758,17 @@ router.post("/tickets/:ticketId", async (req, res) => {
     const body =
       typeof req.body?.message === "string" ? req.body.message.trim() : "";
 
-    if (!body || body.length > 4000) {
+    const files = Array.isArray(req.files) ? req.files : [];
+
+    if ((!body && !files.length) || body.length > 4000) {
       return res.status(400).json({
-        message: "Enter a message of up to 4,000 characters.",
+        message: "Enter a message or attach a file. Messages support up to 4,000 characters.",
+      });
+    }
+
+    if (files.length && !cloudinaryConfigured) {
+      return res.status(503).json({
+        message: "Secure message attachments are unavailable. Please contact the facility manager.",
       });
     }
 
@@ -700,6 +803,12 @@ router.post("/tickets/:ticketId", async (req, res) => {
         });
       }
 
+      for (const file of files) {
+        uploadedAttachments.push(
+          await uploadMessageAttachment(file, conversation._id),
+        );
+      }
+
       message = await PrivateTicketMessage.create({
         conversation: conversation._id,
         ticket: ticket._id,
@@ -707,9 +816,11 @@ router.post("/tickets/:ticketId", async (req, res) => {
         senderName: req.user.name,
         senderRole: req.user.role,
         body,
+        attachments: uploadedAttachments,
         createdAt: now,
         updatedAt: now,
       });
+      messageStored = true;
 
       await PrivateTicketConversation.updateOne(
         {
@@ -727,7 +838,9 @@ router.post("/tickets/:ticketId", async (req, res) => {
           $set: {
             lastMessageAt: now,
             lastMessageId: message._id,
-            lastMessagePreview: body.slice(0, 180),
+            lastMessagePreview: body
+              ? body.slice(0, 180)
+              : `Sent ${uploadedAttachments.length} attachment${uploadedAttachments.length === 1 ? "" : "s"}`,
             lastMessageSender: req.user._id,
           },
         },
@@ -750,6 +863,12 @@ router.post("/tickets/:ticketId", async (req, res) => {
 
       conversation = await findOrCreateConversation(ticket._id, type);
 
+      for (const file of files) {
+        uploadedAttachments.push(
+          await uploadMessageAttachment(file, conversation._id),
+        );
+      }
+
       message = await TicketMessage.create({
         conversation: conversation._id,
         ticket: ticket._id,
@@ -758,9 +877,11 @@ router.post("/tickets/:ticketId", async (req, res) => {
         senderName: req.user.name,
         senderRole: req.user.role,
         body,
+        attachments: uploadedAttachments,
         createdAt: now,
         updatedAt: now,
       });
+      messageStored = true;
 
       await TicketConversation.updateOne(
         {
@@ -778,7 +899,9 @@ router.post("/tickets/:ticketId", async (req, res) => {
           $set: {
             lastMessageAt: now,
             lastMessageId: message._id,
-            lastMessagePreview: body.slice(0, 180),
+            lastMessagePreview: body
+              ? body.slice(0, 180)
+              : `Sent ${uploadedAttachments.length} attachment${uploadedAttachments.length === 1 ? "" : "s"}`,
             lastMessageSender: req.user._id,
           },
         },
@@ -800,10 +923,16 @@ router.post("/tickets/:ticketId", async (req, res) => {
         category: "message",
         title: `New message on ticket #${ticket.ticketNumber}`,
         message: isPrivate
-          ? `${req.user.name} sent you a private message about this maintenance ticket.`
+          ? files.length
+            ? `${req.user.name} sent you a private message with attachments about this maintenance ticket.`
+            : `${req.user.name} sent you a private message about this maintenance ticket.`
           : type === "internal"
-            ? `${req.user.name} sent a message in the internal discussion.`
-            : `${req.user.name} sent a message about this maintenance ticket.`,
+            ? files.length
+              ? `${req.user.name} sent attachments in the internal discussion.`
+              : `${req.user.name} sent a message in the internal discussion.`
+            : files.length
+              ? `${req.user.name} sent attachments about this maintenance ticket.`
+              : `${req.user.name} sent a message about this maintenance ticket.`,
         targetPath,
         relatedTicket: ticket._id,
         relatedConversationType: type,
@@ -825,9 +954,13 @@ router.post("/tickets/:ticketId", async (req, res) => {
         lastMessageAt: latestConversation.lastMessageAt,
         lastMessagePreview: latestConversation.lastMessagePreview,
       },
-      sentMessage: publicMessage(message, req.user._id),
+      sentMessage: await publicMessage(message, req.user._id),
     });
   } catch (error) {
+    if (!messageStored && uploadedAttachments.length) {
+      await deleteMessageAttachments(uploadedAttachments);
+    }
+
     console.error("Sending ticket message failed:", error.message);
     return res.status(500).json({
       message: "Unable to send your message.",
