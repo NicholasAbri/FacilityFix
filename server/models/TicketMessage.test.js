@@ -61,13 +61,47 @@ test("ticket message rejects unsupported sender roles", async () => {
   );
 });
 
-test("ticket message body is required", async () => {
+test("ticket message requires text or an attachment", async () => {
   const message = new TicketMessage({
     ...validMessage(),
     body: "   ",
   });
   await assert.rejects(message.validate(), (error) =>
     Boolean(error.errors.body),
+  );
+});
+
+test("ticket message accepts a valid image or PDF attachment without text", async () => {
+  const message = new TicketMessage({
+    ...validMessage(),
+    body: "",
+    attachments: [{
+      publicId: "facilityfix/message-attachments/test-image",
+      resourceType: "image",
+      format: "jpg",
+      mimeType: "image/jpeg",
+      fileName: "repair.jpg",
+      sizeBytes: 1024,
+    }],
+  });
+  await assert.doesNotReject(message.validate());
+});
+
+test("ticket message rejects more than three attachments", async () => {
+  const attachment = {
+    publicId: "facilityfix/message-attachments/test",
+    resourceType: "image",
+    format: "jpg",
+    mimeType: "image/jpeg",
+    fileName: "repair.jpg",
+    sizeBytes: 1024,
+  };
+  const message = new TicketMessage({
+    ...validMessage(),
+    attachments: [attachment, attachment, attachment, attachment],
+  });
+  await assert.rejects(message.validate(), (error) =>
+    Boolean(error.errors.attachments),
   );
 });
 
