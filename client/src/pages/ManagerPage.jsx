@@ -2,6 +2,7 @@ import FacilitySelect from "../components/FacilitySelect";
 import DashboardGreeting from "../components/DashboardGreeting";
 import DashboardStatusBreakdown from "../components/DashboardStatusBreakdown";
 import TicketListControls from "../components/TicketListControls";
+import ManagementListControls from "../components/ManagementListControls";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import ConfirmationModal from "../components/ConfirmationModal";
@@ -52,6 +53,12 @@ function ManagerPage({ token, view = "overview", user }) {
   const [assignmentNotes, setAssignmentNotes] = useState("");
   const [newTicketSearch, setNewTicketSearch] = useState("");
   const [newTicketUrgency, setNewTicketUrgency] = useState("");
+  const [reporterSearch, setReporterSearch] = useState("");
+  const [reporterAccessFilter, setReporterAccessFilter] = useState("all");
+  const [reporterRegistrationFilter, setReporterRegistrationFilter] = useState("all");
+  const [repairerSearch, setRepairerSearch] = useState("");
+  const [repairerAccessFilter, setRepairerAccessFilter] = useState("all");
+  const [repairerRegistrationFilter, setRepairerRegistrationFilter] = useState("all");
 
   const [assignmentSelections, setAssignmentSelections] = useState({});
   const [assignmentNotesSelections, setAssignmentNotesSelections] = useState(
@@ -483,6 +490,26 @@ function ManagerPage({ token, view = "overview", user }) {
     (repairer) =>
       repairer.isActive && repairer.registered && repairer.registeredUser,
   );
+
+  const normalizedReporterSearch = reporterSearch.trim().toLocaleLowerCase();
+  const filteredReporters = reporters.filter((reporter) => {
+    if (reporterAccessFilter === "active" && !reporter.isActive) return false;
+    if (reporterAccessFilter === "revoked" && reporter.isActive) return false;
+    if (reporterRegistrationFilter === "registered" && !reporter.registered) return false;
+    if (reporterRegistrationFilter === "not-registered" && reporter.registered) return false;
+    if (!normalizedReporterSearch) return true;
+    return [reporter.name, reporter.email].filter(Boolean).join(" ").toLocaleLowerCase().includes(normalizedReporterSearch);
+  });
+
+  const normalizedRepairerSearch = repairerSearch.trim().toLocaleLowerCase();
+  const filteredRepairers = repairers.filter((repairer) => {
+    if (repairerAccessFilter === "active" && !repairer.isActive) return false;
+    if (repairerAccessFilter === "revoked" && repairer.isActive) return false;
+    if (repairerRegistrationFilter === "registered" && !repairer.registered) return false;
+    if (repairerRegistrationFilter === "not-registered" && repairer.registered) return false;
+    if (!normalizedRepairerSearch) return true;
+    return [repairer.name, repairer.email].filter(Boolean).join(" ").toLocaleLowerCase().includes(normalizedRepairerSearch);
+  });
 
   const submittedTickets = tickets.filter(
     (ticket) => ticket.status === "Submitted",
@@ -1088,15 +1115,36 @@ function ManagerPage({ token, view = "overview", user }) {
           
         </div>
 
+        {!loading && reporters.length > 0 && (
+          <ManagementListControls
+            searchValue={reporterSearch}
+            onSearchChange={setReporterSearch}
+            searchLabel="Search Reporters"
+            searchPlaceholder="Name or email address"
+            resultCount={filteredReporters.length}
+            totalCount={reporters.length}
+            filters={[
+              { key: "reporter-access", label: "Access", value: reporterAccessFilter, onChange: setReporterAccessFilter, options: [
+                { value: "all", label: "All access" }, { value: "active", label: "Active" }, { value: "revoked", label: "Revoked" },
+              ] },
+              { key: "reporter-registration", label: "Registration", value: reporterRegistrationFilter, onChange: setReporterRegistrationFilter, options: [
+                { value: "all", label: "All registration" }, { value: "registered", label: "Registered" }, { value: "not-registered", label: "Not registered" },
+              ] },
+            ]}
+          />
+        )}
+
         {loading ? (
           <p className="empty-state">Loading reporters...</p>
         ) : reporters.length === 0 ? (
           <p className="empty-state">
             No Reporter accounts or authorisation records found.
           </p>
+        ) : filteredReporters.length === 0 ? (
+          <p className="empty-state">No Reporter records match your search and filters.</p>
         ) : (
           <div className="reporter-list">
-            {reporters.map((reporter) => (
+            {filteredReporters.map((reporter) => (
               <article className="reporter-row" key={reporter.id}>
                 <div className="reporter-info">
                   <h3>{reporter.name}</h3>
@@ -1198,17 +1246,36 @@ function ManagerPage({ token, view = "overview", user }) {
               View registration status and manage repairer access.
             </p>
           </div>
-
-          
         </div>
+
+        {!loading && repairers.length > 0 && (
+          <ManagementListControls
+            searchValue={repairerSearch}
+            onSearchChange={setRepairerSearch}
+            searchLabel="Search Repairers"
+            searchPlaceholder="Name or email address"
+            resultCount={filteredRepairers.length}
+            totalCount={repairers.length}
+            filters={[
+              { key: "repairer-access", label: "Access", value: repairerAccessFilter, onChange: setRepairerAccessFilter, options: [
+                { value: "all", label: "All access" }, { value: "active", label: "Active" }, { value: "revoked", label: "Revoked" },
+              ] },
+              { key: "repairer-registration", label: "Registration", value: repairerRegistrationFilter, onChange: setRepairerRegistrationFilter, options: [
+                { value: "all", label: "All registration" }, { value: "registered", label: "Registered" }, { value: "not-registered", label: "Not registered" },
+              ] },
+            ]}
+          />
+        )}
 
         {loading ? (
           <p className="empty-state">Loading repairers...</p>
         ) : repairers.length === 0 ? (
           <p className="empty-state">No repairers have been authorized yet.</p>
+        ) : filteredRepairers.length === 0 ? (
+          <p className="empty-state">No Repairer records match your search and filters.</p>
         ) : (
           <div className="reporter-list">
-            {repairers.map((repairer) => (
+            {filteredRepairers.map((repairer) => (
               <article className="reporter-row" key={repairer.id}>
                 <div className="reporter-info">
                   <h3>{repairer.name}</h3>
