@@ -622,7 +622,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
       if (
         selectedRef.current?.ticketId === selection.ticketId &&
-        selectedRef.current?.type === selection.type
+        selectedRef.current?.type === selection.type &&
+        (selection.type !== "private" ||
+          selectedRef.current?.conversationId === selection.conversationId)
       ) {
         setUnread(false);
       }
@@ -631,7 +633,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     } catch (err) {
       if (
         selectedRef.current?.ticketId === selection.ticketId &&
-        selectedRef.current?.type === selection.type
+        selectedRef.current?.type === selection.type &&
+        (selection.type !== "private" ||
+          selectedRef.current?.conversationId === selection.conversationId)
       ) {
         setThreadError(err.message || "Unable to update this conversation.");
       }
