@@ -12671,3 +12671,56 @@ footer {
     transform: none;
   }
 }
+
+
+/* Inbox navigation — clear, bright, and consistent with the messaging refresh */
+.inbox-view-tabs {
+  gap: 6px;
+  padding: 6px;
+  border-color: color-mix(in srgb, #ea580c 18%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, #fff7ed 62%, var(--surface));
+  box-shadow: 0 5px 18px rgb(28 25 23 / 4%);
+}
+
+.inbox-view-tab {
+  min-height: 40px;
+  padding: 8px 17px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.inbox-view-tab:hover:not(.active) {
+  background: color-mix(in srgb, #fed7aa 30%, var(--surface));
+  color: #9a3412;
+}
+
+.inbox-view-tab.active {
+  border-color: #ea580c;
+  background: linear-gradient(135deg, #f97316, #c2410c);
+  color: #fff;
+  box-shadow: 0 5px 14px rgb(234 88 12 / 18%);
+}
+
+.inbox-view-tab.active span {
+  background: rgb(255 255 255 / 20%);
+  color: #fff;
+}
+
+:root[data-theme="dark"] .inbox-view-tabs {
+  border-color: color-mix(in srgb, #f97316 25%, var(--border));
+  background: color-mix(in srgb, #431407 18%, var(--surface));
+}
+
+:root[data-theme="dark"] .inbox-view-tab:hover:not(.active) {
+  background: #392316;
+  color: #fed7aa;
+}
+
+:root[data-theme="dark"] .inbox-view-tab.active {
+  border-color: #fb923c;
+  background: linear-gradient(135deg, #ea580c, #9a3412);
+  color: #fff;
+}
