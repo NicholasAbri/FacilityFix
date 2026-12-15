@@ -256,7 +256,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       }
     });
 
-    void loadConversations({ page: 1 });
+    void Promise.resolve().then(() => {
+      if (active) return loadConversations({ page: 1 });
+      return undefined;
+    });
 
     const refresh = () => {
       if (!document.hidden) loadConversations({ page: conversationPageRef.current });
