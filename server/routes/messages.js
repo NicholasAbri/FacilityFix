@@ -439,8 +439,8 @@ function uploadMessageAttachment(file, conversationId) {
       (error, result) => {
         if (error) return reject(error);
 
-        if (!result?.public_id || !result?.secure_url) {
-          return reject(new Error("Cloudinary did not return a complete attachment reference."));
+        if (!result?.public_id) {
+          return reject(new Error("Cloudinary did not return an attachment ID."));
         }
 
         resolve({
