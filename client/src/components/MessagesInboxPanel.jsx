@@ -9,8 +9,8 @@ function formatMessageDate(value) {
   return new Date(value).toLocaleString();
 }
 
-function conversationKey(ticketId, type) {
-  return `${ticketId}:${type}`;
+function conversationKey(ticketId, type, conversationId = "") {
+  return `${ticketId}:${type}:${conversationId || ""}`;
 }
 
 function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversation = null, floating = false, onClose }) {
@@ -25,7 +25,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   const selectedRef = useRef(selected);
   const [drafts, setDrafts] = useState({});
   const draft = selected
-    ? drafts[conversationKey(selected.ticketId, selected.type)] || ""
+    ? drafts[conversationKey(selected.ticketId, selected.type, selected.conversationId)] || ""
     : "";
   const threadRequestVersionRef = useRef(0);
   const [ticket, setTicket] = useState(null);
@@ -94,8 +94,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     setThreadError("");
 
     try {
+      const params = new URLSearchParams({ type: selection.type });
+      if (selection.conversationId) {
+        params.set("conversationId", selection.conversationId);
+      }
       const response = await fetch(
-        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        `${API}/messages/tickets/${selection.ticketId}?${params.toString()}`,
         { headers: { Authorization: `Bearer ${token}` } },
       );
       const data = await response.json().catch(() => ({}));
@@ -107,13 +111,35 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       if (
         requestVersion !== threadRequestVersionRef.current ||
         selectedRef.current?.ticketId !== selection.ticketId ||
-        selectedRef.current?.type !== selection.type
+        selectedRef.current?.type !== selection.type ||
+        (selection.conversationId &&
+          selectedRef.current?.conversationId !== selection.conversationId)
       ) {
         return;
       }
 
-      setTicket(data.ticket || null);
+      setTicket({
+        ...(data.ticket || {}),
+        privateReporter: data.privateReporter || null,
+      });
       setMessages(data.messages || []);
+
+      if (selection.type === "private" && data.conversationId) {
+        setSelected((current) => (
+          current?.ticketId === selection.ticketId &&
+          current?.type === "private" &&
+          (!selection.conversationId || current.conversationId === selection.conversationId)
+            ? { ...current, conversationId: data.conversationId }
+            : current
+        ));
+
+        if (!floating && !selection.conversationId) {
+          navigate(
+            `/inbox?view=messages&ticketId=${encodeURIComponent(selection.ticketId)}&type=private&conversationId=${encodeURIComponent(data.conversationId)}`,
+            { replace: true },
+          );
+        }
+      }
       setHasOlderMessages(Boolean(data.hasMore));
       setNextMessageCursor(data.nextCursor || null);
       setUnread(Boolean(data.unread));
@@ -131,7 +157,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       if (
         requestVersion === threadRequestVersionRef.current &&
         selectedRef.current?.ticketId === selection.ticketId &&
-        selectedRef.current?.type === selection.type
+        selectedRef.current?.type === selection.type &&
+        (!selection.conversationId ||
+          selectedRef.current?.conversationId === selection.conversationId)
       ) {
         setTicket(null);
         setMessages([]);
@@ -144,7 +172,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         setLoadingThread(false);
       }
     }
-  }, [token, markOnOpen, refreshNotificationUnreadCount]);
+  }, [token, markOnOpen, refreshNotificationUnreadCount, floating, navigate]);
 
   useEffect(() => {
     selectedRef.current = selected;
@@ -176,12 +204,15 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     const type = params.get("type");
 
     if (params.get("view") === "messages" && ticketId &&
-        ["public", "internal"].includes(type)) {
+        ["public", "internal", "private"].includes(type)) {
+      const conversationId = params.get("conversationId") || "";
       void Promise.resolve().then(() => {
         setSelected((current) =>
-          current?.ticketId === ticketId && current?.type === type
+          current?.ticketId === ticketId &&
+          current?.type === type &&
+          (current?.conversationId || "") === conversationId
             ? current
-            : { ticketId, type }
+            : { ticketId, type, conversationId }
         );
       });
     }
@@ -316,11 +347,16 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }, [selected, refreshOpenThread]);
 
   function openConversation(item) {
-    const next = { ticketId: item.ticketId, type: item.type };
+    const next = {
+      ticketId: item.ticketId,
+      type: item.type,
+      conversationId: item.conversationId || "",
+    };
     setSelected(next);
     if (!floating) {
       navigate(
-        `/inbox?view=messages&ticketId=${encodeURIComponent(item.ticketId)}&type=${item.type}`,
+        `/inbox?view=messages&ticketId=${encodeURIComponent(item.ticketId)}&type=${item.type}` +
+          (next.conversationId ? `&conversationId=${encodeURIComponent(next.conversationId)}` : ""),
         { replace: true },
       );
     }
@@ -350,6 +386,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         type: selected.type,
         before: nextMessageCursor,
       });
+      if (selected.conversationId) {
+        params.set("conversationId", selected.conversationId);
+      }
       const response = await fetch(
         `${API}/messages/tickets/${selected.ticketId}?${params.toString()}`,
         { headers: { Authorization: `Bearer ${token}` } },
@@ -392,8 +431,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     setThreadError("");
 
     try {
+      const messageParams = new URLSearchParams({ type: selection.type });
+      if (selection.conversationId) {
+        messageParams.set("conversationId", selection.conversationId);
+      }
       const response = await fetch(
-        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        `${API}/messages/tickets/${selection.ticketId}?${messageParams.toString()}`,
         {
           method: "POST",
           headers: {
@@ -503,7 +546,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
   function updateDraft(value) {
     if (!selected) return;
-    const key = conversationKey(selected.ticketId, selected.type);
+    const key = conversationKey(
+      selected.ticketId,
+      selected.type,
+      selected.conversationId,
+    );
     setDrafts((current) => ({ ...current, [key]: value }));
   }
 
@@ -519,6 +566,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
             { value: "all", label: "All" },
             { value: "public", label: "Ticket conversations" },
             ...(isReporter ? [] : [{ value: "internal", label: "Internal discussions" }]),
+            ...(user?.role === "repairer" ? [] : [{ value: "private", label: "Private with Manager" }]),
           ].map((item) => (
             <button
               key={item.value}
@@ -596,7 +644,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
               </span>
               <span className="message-conversation-location">{item.location}</span>
               <span className="message-conversation-meta">
-                {item.type === "internal" ? "Internal discussion" : "Ticket conversation"}
+                {item.type === "internal"
+                  ? "Internal Manager–Repairer discussion"
+                  : item.type === "private"
+                    ? `Private Reporter–Manager · ${item.privateReporterName || "Reporter"}`
+                    : "Shared ticket conversation"}
                 {" · "}
                 {item.status}
               </span>
@@ -638,10 +690,20 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
                   </button>
                   <h3>Ticket #{ticket.ticketNumber}</h3>
                   <p>{ticket.location} · {ticket.status}</p>
-                  <span className={selected.type === "internal" ? "message-thread-type internal" : "message-thread-type"}>
+                  <span className={
+                    selected.type === "internal"
+                      ? "message-thread-type internal"
+                      : selected.type === "private"
+                        ? "message-thread-type private"
+                        : "message-thread-type"
+                  }>
                     {selected.type === "internal"
-                      ? "Private: Manager and current assigned Repairer"
-                      : "Shared: Reporter, Manager and assigned Repairer"}
+                      ? "Private: Manager and currently assigned Repairer"
+                      : selected.type === "private"
+                        ? isReporter
+                          ? "Private: You and authorised Managers"
+                          : `Private: ${ticket.privateReporter?.name || "Reporter"} and authorised Managers`
+                        : "Shared: ticket Reporter, Manager and assigned Repairer"}
                   </span>
                 </div>
                 {unread && canMarkRead && (
@@ -690,7 +752,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
               {threadError && <p className="error-message" role="alert">{threadError}</p>}
 
               <form className="message-composer" onSubmit={sendMessage}>
-                <label htmlFor="ticket-message-draft">Write a message</label>
+                <label htmlFor="ticket-message-draft">
+                  {selected.type === "private" ? "Write a private message to the Manager" : "Write a message"}
+                </label>
                 <textarea
                   id="ticket-message-draft"
                   value={draft}
