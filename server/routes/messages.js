@@ -4,6 +4,9 @@ const mongoose = require("mongoose");
 const Ticket = require("../models/Ticket");
 const TicketConversation = require("../models/TicketConversation");
 const TicketMessage = require("../models/TicketMessage");
+const PrivateTicketConversation = require("../models/PrivateTicketConversation");
+const PrivateTicketMessage = require("../models/PrivateTicketMessage");
+const ReporterAuthorization = require("../models/ReporterAuthorization");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
 const { requireAuth } = require("../middleware/auth");
@@ -15,7 +18,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 const MESSAGE_LIMIT = 100;
-const VALID_TYPES = ["public", "internal"];
+const VALID_TYPES = ["public", "internal", "private"];
 
 function parseType(value) {
   const type = typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -104,6 +107,92 @@ async function markMessageNotificationsRead(userId, ticketId, type, readAt) {
   }
 }
 
+async function markPrivateConversationRead(conversation, userId) {
+  if (!conversation) return null;
+
+  const now = new Date();
+  const existing = readStateFor(conversation, userId);
+  const lastReadAt =
+    existing?.lastReadAt && new Date(existing.lastReadAt) > now
+      ? existing.lastReadAt
+      : now;
+
+  if (existing) {
+    await PrivateTicketConversation.updateOne(
+      { _id: conversation._id, "readStates.user": userId },
+      { $max: { "readStates.$.lastReadAt": lastReadAt } },
+    );
+  } else {
+    const result = await PrivateTicketConversation.updateOne(
+      { _id: conversation._id, "readStates.user": { $ne: userId } },
+      { $push: { readStates: { user: userId, lastReadAt } } },
+    );
+
+    if (result.modifiedCount === 0) {
+      await PrivateTicketConversation.updateOne(
+        { _id: conversation._id, "readStates.user": userId },
+        { $max: { "readStates.$.lastReadAt": lastReadAt } },
+      );
+    }
+  }
+
+  return lastReadAt;
+}
+
+async function markPrivateMessageNotificationsRead(userId, conversationId, readAt) {
+  try {
+    await Notification.updateMany(
+      {
+        recipient: userId,
+        category: "message",
+        relatedConversationType: "private",
+        relatedConversationId: conversationId,
+        readAt: null,
+      },
+      { $set: { readAt } },
+    );
+  } catch (error) {
+    console.error("Marking private message notifications as read failed:", error.message);
+  }
+}
+
+async function findOrCreatePrivateConversation(ticketId, reporterId) {
+  try {
+    return await PrivateTicketConversation.findOneAndUpdate(
+      { ticket: ticketId, reporter: reporterId },
+      {
+        $setOnInsert: {
+          ticket: ticketId,
+          reporter: reporterId,
+          readStates: [],
+        },
+      },
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true },
+    );
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+
+    const existing = await PrivateTicketConversation.findOne({
+      ticket: ticketId,
+      reporter: reporterId,
+    });
+    if (!existing) throw error;
+    return existing;
+  }
+}
+
+async function privateMessageRecipients(conversation, senderId) {
+  const managers = await User.find({
+    role: "manager",
+    isActive: true,
+  }).select("_id");
+
+  const recipients = new Set(managers.map((manager) => manager._id.toString()));
+  recipients.add(conversation.reporter.toString());
+  recipients.delete(senderId.toString());
+  return [...recipients];
+}
+
 async function findVisibleTickets(user) {
   const query = {};
 
@@ -178,6 +267,44 @@ async function buildConversationList(user, requestedType = "all") {
         unread: isConversationUnread(conversation, user._id),
         updatedAt: ticket.updatedAt,
         hasMessages: Boolean(conversation?.lastMessageAt),
+      });
+    }
+  }
+
+  if (
+    ["manager", "reporter"].includes(user.role) &&
+    ["all", "private"].includes(requestedType)
+  ) {
+    const privateQuery = user.role === "reporter"
+      ? { reporter: user._id }
+      : {};
+
+    const privateConversations = await PrivateTicketConversation.find(privateQuery)
+      .sort({ lastMessageAt: -1, updatedAt: -1 })
+      .limit(2000)
+      .populate("ticket", "ticketNumber location status updatedAt reporter")
+      .populate("reporter", "name username")
+      .lean();
+
+    for (const conversation of privateConversations) {
+      if (!conversation.ticket || !conversation.reporter) continue;
+
+      rows.push({
+        id: conversation._id.toString(),
+        conversationId: conversation._id.toString(),
+        ticketId: conversation.ticket._id.toString(),
+        ticketNumber: conversation.ticket.ticketNumber,
+        location: conversation.ticket.location,
+        status: conversation.ticket.status,
+        type: "private",
+        reporterName: conversation.reporter.name || "Reporter",
+        privateReporterName: conversation.reporter.name || "Reporter",
+        lastMessageAt: conversation.lastMessageAt || null,
+        lastMessagePreview: conversation.lastMessagePreview || "",
+        lastMessageSender: conversation.lastMessageSender?.toString() || null,
+        unread: isConversationUnread(conversation, user._id),
+        updatedAt: conversation.updatedAt || conversation.ticket.updatedAt,
+        hasMessages: Boolean(conversation.lastMessageAt),
       });
     }
   }
