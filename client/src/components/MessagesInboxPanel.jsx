@@ -147,7 +147,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
       if (markOnOpen) {
         setConversations((current) => current.map((item) =>
-          item.ticketId === selection.ticketId && item.type === selection.type
+          item.ticketId === selection.ticketId &&
+          item.type === selection.type &&
+          (selection.type !== "private" ||
+            item.conversationId === selection.conversationId)
             ? { ...item, unread: false }
             : item
         ));
@@ -413,7 +416,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
       if (
         selectedRef.current?.ticketId !== selection.ticketId ||
-        selectedRef.current?.type !== selection.type
+        selectedRef.current?.type !== selection.type ||
+        (selection.conversationId &&
+          selectedRef.current?.conversationId !== selection.conversationId)
       ) {
         return;
       }
@@ -520,7 +525,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       }
 
       setConversations((current) => current.map((item) =>
-        item.ticketId === selection.ticketId && item.type === selection.type
+        item.ticketId === selection.ticketId &&
+        item.type === selection.type &&
+        (selection.type !== "private" ||
+          item.conversationId === selection.conversationId)
           ? { ...item, unread: false }
           : item
       ));
