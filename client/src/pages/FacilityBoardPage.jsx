@@ -2,7 +2,7 @@ import { API_URLS } from "../config/api";
 import TicketListControls from "../components/TicketListControls";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, CalendarDays, CircleCheck, ClipboardList } from "lucide-react";
+import { Activity, ArrowRight, CalendarDays, CircleCheck, ClipboardList, MessageCircle } from "lucide-react";
 
 const BOARD_API = `${API_URLS.tickets}/facility-board`;
 
@@ -234,15 +234,24 @@ function FacilityBoardPage({ token }) {
                         <span>{formatDate(ticket.createdAt)}</span>
                       </time>
                     </div>
-                    {ticket.isOwnTicket && (
+                    <div className="facility-board-ticket-actions">
+                      {ticket.isOwnTicket && (
+                        <Link
+                          className="facility-board-track-link"
+                          to={`/report/tickets/${ticket.id}`}
+                        >
+                          <span><Activity size={15} strokeWidth={1.9} aria-hidden="true" /> View Progress</span>
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </Link>
+                      )}
                       <Link
-                        className="facility-board-track-link"
-                        to={`/report/tickets/${ticket.id}`}
+                        className="facility-board-private-message-link"
+                        to={`/inbox?view=messages&ticketId=${encodeURIComponent(ticket.id)}&type=private`}
                       >
-                        <span><Activity size={15} strokeWidth={1.9} aria-hidden="true" /> View Progress</span>
-                        <ArrowRight size={15} aria-hidden="true" />
+                        <MessageCircle size={15} strokeWidth={1.9} aria-hidden="true" />
+                        Contact Manager privately
                       </Link>
-                    )}
+                    </div>
                   </article>
                 ))}
               </div>
