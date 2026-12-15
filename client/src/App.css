@@ -311,7 +311,7 @@ button {
     transform 0.2s ease;
 }
 
-button:hover:not(:disabled) {
+button:where(:hover:not(:disabled)) {
   background: #9a3412;
 }
 
@@ -11701,9 +11701,14 @@ footer {
 .topbar-notification-button {
   position: relative;
   display: grid;
+  flex: 0 0 40px;
   width: 40px;
+  min-width: 40px;
   height: 40px;
+  min-height: 40px;
+  padding: 0;
   place-items: center;
+  line-height: 1;
   border: 1px solid var(--border);
   border-radius: 11px;
   background: var(--surface);
@@ -11792,6 +11797,12 @@ footer {
   color: var(--text-secondary);
   font-size: 19px;
   line-height: 1;
+}
+
+.topbar-notification-panel-header button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--text-primary);
 }
 
 .topbar-notification-section {
@@ -11980,5 +11991,78 @@ footer {
 
   .message-inbox-panel.has-selected-conversation .message-thread-placeholder {
     flex: 1;
+  }
+}
+
+
+/* Ticket photo visibility and consistent notification/button alignment fixes */
+.ticket-photo-attached {
+  display: inline-flex;
+  width: min(100%, 300px);
+  min-height: 70px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  margin: 4px 0 10px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--text-primary);
+  text-align: left;
+  text-decoration: none;
+}
+
+.ticket-photo-attached:hover {
+  border-color: #ea580c;
+  background: var(--surface);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.ticket-photo-attached-thumbnail {
+  display: block;
+  width: 76px;
+  height: 56px;
+  flex: 0 0 76px;
+  border-radius: 7px;
+  background: var(--surface-muted);
+  object-fit: cover;
+}
+
+.ticket-photo-attached-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.ticket-photo-attached-copy strong {
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.ticket-photo-attached-copy > span {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+:root[data-theme="dark"] .ticket-photo-attached {
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+  color: var(--text-primary);
+}
+
+:root[data-theme="dark"] .ticket-photo-attached:hover {
+  border-color: #c2410c;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+@media (max-width: 420px) {
+  .ticket-photo-attached {
+    width: 100%;
   }
 }
