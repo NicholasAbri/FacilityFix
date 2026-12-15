@@ -14,6 +14,7 @@ const { requireAuth } = require("../middleware/auth");
 const { createNotifications } = require("../services/notifications");
 const { canAccessTicketConversation } = require("../utils/ticketConversationAccess");
 const { canAccessPrivateConversation } = require("../utils/privateConversationAccess");
+const { buildUnreadConversationPipeline } = require("../utils/unreadConversationPipeline");
 const uploadMessageAttachments = require("../middleware/messageAttachments");
 const { cloudinary, cloudinaryConfigured } = require("../config/cloudinary");
 
@@ -244,6 +245,77 @@ async function findPrivateConversationForUser(ticket, user, conversationId, crea
   }
 
   return null;
+}
+
+async function countUnreadConversationCounts(user) {
+  const unreadByType = {
+    public: 0,
+    private: 0,
+    internal: 0,
+  };
+
+  let ticketMatch = {};
+
+  if (user.role === "reporter") {
+    const ticketIds = await Ticket.distinct("_id", { reporter: user._id });
+    if (!ticketIds.length) {
+      ticketMatch = null;
+    } else {
+      ticketMatch = { ticket: { $in: ticketIds } };
+    }
+  } else if (user.role === "repairer") {
+    const ticketIds = await Ticket.distinct("_id", {
+      assignedRepairer: user._id,
+    });
+    if (!ticketIds.length) {
+      ticketMatch = null;
+    } else {
+      ticketMatch = { ticket: { $in: ticketIds } };
+    }
+  } else if (user.role !== "manager") {
+    return { unreadCount: 0, unreadByType };
+  }
+
+  const ticketConversationPromise = ticketMatch
+    ? TicketConversation.aggregate([
+        ...buildUnreadConversationPipeline(user._id, ticketMatch),
+        {
+          $group: {
+            _id: "$type",
+            count: { $sum: 1 },
+          },
+        },
+      ])
+    : Promise.resolve([]);
+
+  const canViewPrivate = ["manager", "reporter"].includes(user.role);
+  const privateMatch = user.role === "reporter"
+    ? { reporter: user._id }
+    : {};
+
+  const privateConversationPromise = canViewPrivate
+    ? PrivateTicketConversation.aggregate([
+        ...buildUnreadConversationPipeline(user._id, privateMatch),
+        { $count: "count" },
+      ])
+    : Promise.resolve([]);
+
+  const [ticketCounts, privateCounts] = await Promise.all([
+    ticketConversationPromise,
+    privateConversationPromise,
+  ]);
+
+  ticketCounts.forEach((item) => {
+    if (Object.prototype.hasOwnProperty.call(unreadByType, item._id)) {
+      unreadByType[item._id] = item.count;
+    }
+  });
+  unreadByType.private = privateCounts[0]?.count || 0;
+
+  return {
+    unreadCount: Object.values(unreadByType).reduce((total, count) => total + count, 0),
+    unreadByType,
+  };
 }
 
 async function buildConversationList(user, requestedType = "all") {
@@ -561,18 +633,10 @@ router.get("/conversations", async (req, res) => {
 // GET /api/messages/unread-count
 router.get("/unread-count", async (req, res) => {
   try {
-    const conversations = await buildConversationList(req.user, "all");
-    const unreadConversations = conversations.filter((conversation) => conversation.unread);
-    const unreadByType = {
-      public: unreadConversations.filter((conversation) => conversation.type === "public").length,
-      private: unreadConversations.filter((conversation) => conversation.type === "private").length,
-      internal: unreadConversations.filter((conversation) => conversation.type === "internal").length,
-    };
-
-    return res.json({
-      unreadCount: unreadConversations.length,
-      unreadByType,
-    });
+    // This endpoint must stay lightweight: it is polled from the workspace
+    // every few seconds and must never populate or build the full Inbox list.
+    const counts = await countUnreadConversationCounts(req.user);
+    return res.json(counts);
   } catch (error) {
     console.error("Counting unread ticket conversations failed:", error.message);
     return res.status(500).json({
