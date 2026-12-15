@@ -206,6 +206,10 @@ const ticketSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Conversation visibility checks often resolve tickets by their current owner or assignee.
+ticketSchema.index({ reporter: 1 });
+ticketSchema.index({ assignedRepairer: 1 });
+
 ticketSchema.pre("validate", function () {
   if (this.locationType === "registered") {
     ["facilityId", "floorId", "spaceTypeId", "spaceId"].forEach((field) => {
