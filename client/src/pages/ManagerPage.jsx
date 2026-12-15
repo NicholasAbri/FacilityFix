@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import FacilitySelect from "../components/FacilitySelect";
 import DashboardGreeting from "../components/DashboardGreeting";
 import DashboardStatusBreakdown from "../components/DashboardStatusBreakdown";
@@ -608,7 +609,7 @@ function ManagerPage({ token, view = "overview", user }) {
       </div>
 
       {loading ? (
-        <p className="empty-state">Loading your dashboard...</p>
+        <div className="empty-state"><LoadingSpinner label="Loading your dashboard" /></div>
       ) : (
         <>
           <div className="overview-stat-grid manager-overview-metrics">
@@ -850,7 +851,7 @@ function ManagerPage({ token, view = "overview", user }) {
       )}
 
       {loading ? (
-        <p className="empty-state">Loading new maintenance tickets...</p>
+        <div className="empty-state"><LoadingSpinner label="Loading new maintenance tickets" /></div>
       ) : newUnassignedTickets.length === 0 ? (
         <div className="dashboard new-tickets-empty">
           <h3>You're all caught up!</h3>
@@ -1141,7 +1142,7 @@ function ManagerPage({ token, view = "overview", user }) {
         )}
 
         {loading ? (
-          <p className="empty-state">Loading reporters...</p>
+          <div className="empty-state"><LoadingSpinner label="Loading reporters" /></div>
         ) : reporters.length === 0 ? (
           <p className="empty-state">
             No Reporter accounts or authorisation records found.
@@ -1274,7 +1275,7 @@ function ManagerPage({ token, view = "overview", user }) {
         )}
 
         {loading ? (
-          <p className="empty-state">Loading repairers...</p>
+          <div className="empty-state"><LoadingSpinner label="Loading repairers" /></div>
         ) : repairers.length === 0 ? (
           <p className="empty-state">No repairers have been authorized yet.</p>
         ) : filteredRepairers.length === 0 ? (
