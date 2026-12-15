@@ -408,7 +408,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     setMessages([]);
     setLoadingThread(false);
     setThreadError("");
-    navigate("/inbox?view=messages", { replace: true });
+
+    if (floating) {
+      onClose?.();
+    } else {
+      navigate("/inbox?view=messages", { replace: true });
+    }
   }
 
   async function loadOlderMessages() {
