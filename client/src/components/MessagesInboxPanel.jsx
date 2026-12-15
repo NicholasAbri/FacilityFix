@@ -223,16 +223,23 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }, [selected]);
 
   useEffect(() => {
+    let active = true;
     const cached = getSessionCache(token, conversationCacheKey)?.data;
 
-    if (cached) {
-      // Show the last successful list immediately and refresh it quietly.
-      setConversations(cached.conversations || []);
-      setLoadingList(false);
-    } else {
-      setConversations([]);
-      setLoadingList(true);
-    }
+    // Defer cache hydration out of the effect body so it does not cause a
+    // synchronous cascading render. The cached list still appears before the
+    // network request normally completes.
+    void Promise.resolve().then(() => {
+      if (!active) return;
+
+      if (cached) {
+        setConversations(cached.conversations || []);
+        setLoadingList(false);
+      } else {
+        setConversations([]);
+        setLoadingList(true);
+      }
+    });
 
     void loadConversations();
 
@@ -244,6 +251,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     window.addEventListener("focus", refresh);
 
     return () => {
+      active = false;
       conversationRequestVersionRef.current += 1;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
