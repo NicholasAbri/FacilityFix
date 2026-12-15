@@ -214,7 +214,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     const refresh = () => {
       if (!document.hidden) loadConversations();
     };
-    const interval = setInterval(refresh, 45000);
+    const interval = setInterval(refresh, 15000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
 
@@ -484,7 +484,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       !file.size || file.size > MAX_ATTACHMENT_FILE_BYTES,
     );
     if (oversizedFile) {
-      setThreadError("Each attachment must be smaller than 10 MB.");
+      setThreadError("Each attachment must be 10 MB or less.");
       return;
     }
 
