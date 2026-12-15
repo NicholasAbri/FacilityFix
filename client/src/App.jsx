@@ -5,7 +5,8 @@ import {
 } from "./utils/notificationSound";
 import { clearSessionCache, fetchSessionCache } from "./utils/sessionCache";
 import useIdleSession from "./hooks/useIdleSession";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Bell } from "lucide-react";
 import {
   Navigate,
   NavLink,
@@ -344,6 +345,14 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   // Mobile uses an explicit drawer state; unread reminders must never lock it open.
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const notificationPanelId = useId();
+  const [notificationBellOpen, setNotificationBellOpen] = useState(false);
+  const [unreadAlertCount, setUnreadAlertCount] = useState(0);
+  const [unreadMessageCounts, setUnreadMessageCounts] = useState({
+    public: 0,
+    private: 0,
+    internal: 0,
+  });
 
   // hovering = the mouse is over the button or the sidebar (peek mode).
   const [hovering, setHovering] = useState(false);
@@ -357,6 +366,32 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     const timeout = setTimeout(() => setIncomingMessageToast(null), 7000);
     return () => clearTimeout(timeout);
   }, [incomingMessageToast]);
+
+  useEffect(() => {
+    if (!notificationBellOpen) return undefined;
+
+    function closeOnOutsidePointer(event) {
+      if (!notificationBellRef.current?.contains(event.target)) {
+        setNotificationBellOpen(false);
+      }
+    }
+
+    function closeOnEscape(event) {
+      if (event.key === "Escape") setNotificationBellOpen(false);
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [notificationBellOpen]);
+
+  useEffect(() => {
+    setNotificationBellOpen(false);
+  }, [location.pathname, location.search]);
   const navigation = getNavigation(user.role, ticketCount, sidebarUnreadCount);
   const mobileNavigation = getMobilePrimaryNavigation(user.role);
   const mobilePrimaryPaths = new Set(
@@ -366,6 +401,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
   const mobileMoreActive = moreNavigation.some((item) => item.to === location.pathname);
   const closeTimer = useRef(null);
   const hoverLocked = useRef(false);
+  const notificationBellRef = useRef(null);
 
   // Unread activity is represented by the sidebar badge only.
   // Do not interrupt users with a repeated login callout or pulsing menu.
@@ -475,6 +511,11 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           if (messagesResponse.ok) {
             const messagesData = await messagesResponse.json();
             unreadMessageCount = Number(messagesData.unreadCount) || 0;
+            setUnreadMessageCounts({
+              public: Number(messagesData.unreadByType?.public) || 0,
+              private: Number(messagesData.unreadByType?.private) || 0,
+              internal: Number(messagesData.unreadByType?.internal) || 0,
+            });
           }
         } catch {
           // Keep the last known conversation count if the Messages API is temporarily unavailable.
@@ -484,6 +525,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
         const notificationCount = Number.isFinite(nonMessageUnreadCount)
           ? nonMessageUnreadCount
           : Number(data.unreadCount) || 0;
+        setUnreadAlertCount(notificationCount);
         setSidebarUnreadCount(notificationCount + unreadMessageCount);
       } catch {
         // Keep the last known unread count and continue polling after network recovery.
@@ -768,6 +810,85 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               <p className="topbar-eyebrow">FACILITYFIX WORKSPACE</p>
               <h2>{title}</h2>
             </div>
+          </div>
+
+          <div className="topbar-notification-wrap" ref={notificationBellRef}>
+            <button
+              type="button"
+              className="topbar-notification-button"
+              onClick={() => setNotificationBellOpen((current) => !current)}
+              aria-label={`Notification centre, ${sidebarUnreadCount} unread`}
+              aria-haspopup="dialog"
+              aria-expanded={notificationBellOpen}
+              aria-controls={notificationPanelId}
+            >
+              <Bell size={19} strokeWidth={1.9} aria-hidden="true" />
+              {sidebarUnreadCount > 0 && (
+                <span className="topbar-notification-count">
+                  {sidebarUnreadCount > 99 ? "99+" : sidebarUnreadCount}
+                </span>
+              )}
+            </button>
+
+            {notificationBellOpen && (
+              <section
+                id={notificationPanelId}
+                className="topbar-notification-panel"
+                role="dialog"
+                aria-label="Notification centre"
+              >
+                <header className="topbar-notification-panel-header">
+                  <div>
+                    <strong>Notification centre</strong>
+                    <span>{sidebarUnreadCount} unread item{sidebarUnreadCount === 1 ? "" : "s"}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotificationBellOpen(false)}
+                    aria-label="Close notification centre"
+                  >
+                    ×
+                  </button>
+                </header>
+
+                <div className="topbar-notification-section">
+                  <p>CONVERSATION CHANNELS</p>
+                  <div className="topbar-notification-row">
+                    <span>Shared ticket conversations</span>
+                    <strong>{unreadMessageCounts.public}</strong>
+                  </div>
+                  {user.role !== "repairer" && (
+                    <div className="topbar-notification-row">
+                      <span>Private Reporter–Manager</span>
+                      <strong>{unreadMessageCounts.private}</strong>
+                    </div>
+                  )}
+                  {user.role !== "reporter" && (
+                    <div className="topbar-notification-row">
+                      <span>Internal Manager–Repairer</span>
+                      <strong>{unreadMessageCounts.internal}</strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="topbar-notification-section">
+                  <p>OTHER UPDATES</p>
+                  <div className="topbar-notification-row">
+                    <span>Notifications and announcements</span>
+                    <strong>{unreadAlertCount}</strong>
+                  </div>
+                </div>
+
+                <footer className="topbar-notification-links">
+                  <Link to="/inbox?view=messages" onClick={() => setNotificationBellOpen(false)}>
+                    Open Messages
+                  </Link>
+                  <Link to="/inbox?view=notifications" onClick={() => setNotificationBellOpen(false)}>
+                    Open Notifications
+                  </Link>
+                </footer>
+              </section>
+            )}
           </div>
 
           <div className="topbar-user">
