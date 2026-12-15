@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
@@ -108,7 +109,7 @@ function EmailChangeRequestsPage({ token }) {
       {message && <p className="success-message action-success-toast" role="status">{message}</p>}
 
       {loading ? (
-        <p className="empty-state">Loading email change requests...</p>
+        <div className="empty-state"><LoadingSpinner label="Loading email change requests" /></div>
       ) : requests.length === 0 ? (
         <div className="profile-empty-state">
           <h3>No pending Repairer email requests</h3>
