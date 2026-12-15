@@ -519,7 +519,7 @@ function FacilityInformationPage({ token, user }) {
       </div>
 
       {error && <p className="error-message" role="alert">{error}</p>}
-      {notice && <p className="success-message" role="status">{notice}</p>}
+      {notice && <p className="success-message action-success-toast" role="status">{notice}</p>}
 
       <section className="facility-info-panel">
         <div className="facility-info-panel-heading">
