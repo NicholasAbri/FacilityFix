@@ -12788,8 +12788,7 @@ footer {
 
 .mobile-nav-icon-wrap,
 .mobile-nav-icon,
-.mobile-nav-label,
-.mobile-nav-count {
+.mobile-nav-label {
   position: relative;
   z-index: 1;
 }
