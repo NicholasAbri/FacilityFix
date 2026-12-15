@@ -226,6 +226,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }, [loadConversations]);
 
   useEffect(() => {
+    if (floating) return;
+
     const params = new URLSearchParams(location.search);
     const ticketId = params.get("ticketId");
     const type = params.get("type");
@@ -242,8 +244,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
             : { ticketId, type, conversationId }
         );
       });
+    } else {
+      void Promise.resolve().then(() => setSelected(null));
     }
-  }, [location.search]);
+  }, [location.search, floating]);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
