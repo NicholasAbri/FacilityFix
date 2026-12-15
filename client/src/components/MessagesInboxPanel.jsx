@@ -486,6 +486,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
     const searchableValues = [
       item.ticketNumber,
+      `#${item.ticketNumber ?? ""}`,
       item.location,
       item.status,
       item.reporterName,
