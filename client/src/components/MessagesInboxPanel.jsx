@@ -140,6 +140,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         return;
       }
 
+      const resolvedConversationId = data.conversationId || selection.conversationId || "";
+
       setTicket({
         ...(data.ticket || {}),
         privateReporter: data.privateReporter || null,
@@ -172,7 +174,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
           item.ticketId === selection.ticketId &&
           item.type === selection.type &&
           (selection.type !== "private" ||
-            item.conversationId === selection.conversationId)
+            item.conversationId === resolvedConversationId)
             ? { ...item, unread: false }
             : item
         ));
