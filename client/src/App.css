@@ -11473,3 +11473,218 @@ footer {
   background: #302219;
   color: #fdba74;
 }
+
+
+/* Phase 6 — authenticated message attachments */
+.ticket-chat-attachments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ticket-chat-attachment {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.ticket-chat-attachment:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-soft);
+}
+
+.ticket-chat-attachment:focus-visible,
+.message-attachment-picker-label:focus-visible,
+.message-attachment-draft button:focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: 2px;
+}
+
+.ticket-chat-attachment-image {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: var(--surface-muted);
+}
+
+.ticket-chat-attachment-pdf {
+  display: grid;
+  min-height: 64px;
+  place-items: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, #ea580c 8%, var(--surface));
+  color: #b45309;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+
+.ticket-chat-attachment-details,
+.message-attachment-draft-details {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.ticket-chat-attachment-details strong,
+.message-attachment-draft-details strong {
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+  font-size: 11px;
+}
+
+.ticket-chat-attachment-details small,
+.message-attachment-draft-details small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.ticket-chat-attachment.unavailable {
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  text-decoration: none;
+}
+
+.message-attachment-picker {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.message-attachment-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.message-attachment-picker-label {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.message-attachment-picker-label:hover {
+  border-color: #ea580c;
+  background: color-mix(in srgb, #ea580c 6%, var(--surface));
+  color: #b45309;
+}
+
+.message-attachment-input:focus-visible + .message-attachment-picker-label {
+  outline: 2px solid #ea580c;
+  outline-offset: 2px;
+}
+
+.message-attachment-input:disabled + .message-attachment-picker-label {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.message-attachment-limit {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.message-attachment-drafts {
+  display: grid;
+  gap: 6px;
+}
+
+.message-attachment-draft {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-muted);
+}
+
+.message-attachment-draft-type {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 7px;
+  background: color-mix(in srgb, #ea580c 8%, var(--surface));
+  color: #b45309;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.message-attachment-draft-details {
+  flex: 1;
+}
+
+.message-attachment-draft button {
+  min-height: 32px;
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.message-attachment-draft button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+:root[data-theme="dark"] .ticket-chat-attachment-pdf,
+:root[data-theme="dark"] .message-attachment-draft-type {
+  background: #302219;
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .message-attachment-picker-label:hover {
+  background: #302219;
+  color: #fdba74;
+}
+
+@media (max-width: 520px) {
+  .ticket-chat-attachments {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ticket-chat-attachment-image {
+    max-height: 220px;
+  }
+
+  .message-attachment-picker {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .message-attachment-limit {
+    line-height: 1.5;
+  }
+}
