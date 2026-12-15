@@ -105,7 +105,7 @@ function EmailChangeRequestsPage({ token }) {
       </section>
 
       {error && <p className="error-message" role="alert">{error}</p>}
-      {message && <p className="success-message" role="status">{message}</p>}
+      {message && <p className="success-message action-success-toast" role="status">{message}</p>}
 
       {loading ? (
         <p className="empty-state">Loading email change requests...</p>
