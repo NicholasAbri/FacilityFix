@@ -49,7 +49,18 @@ test("rejects a file above the individual size limit", () => {
       size: MAX_ATTACHMENT_FILE_BYTES + 1,
       mimetype: "application/pdf",
     }),
-    /smaller than 10 MB/,
+    /10 MB or less/,
+  );
+});
+
+test("accepts a file exactly at the individual size limit", () => {
+  assert.equal(
+    validateMessageAttachment({
+      buffer: Buffer.from("%PDF-1.7"),
+      size: MAX_ATTACHMENT_FILE_BYTES,
+      mimetype: "application/pdf",
+    }),
+    "",
   );
 });
 
