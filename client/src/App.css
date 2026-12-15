@@ -11788,9 +11788,14 @@ footer {
 
 .topbar-notification-panel-header button {
   display: grid;
+  flex: 0 0 30px;
   width: 30px;
+  min-width: 30px;
   height: 30px;
+  min-height: 30px;
+  padding: 0;
   place-items: center;
+  line-height: 1;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
