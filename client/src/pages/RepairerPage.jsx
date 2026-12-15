@@ -409,7 +409,7 @@ function RepairerPage({ token }) {
       )}
 
       {success && (
-        <p className="success-message" role="status">
+        <p className="success-message action-success-toast" role="status">
           {success}
         </p>
       )}
