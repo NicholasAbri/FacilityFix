@@ -17,9 +17,15 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   const location = useLocation();
   const navigate = useNavigate();
   const [filter, setFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [selected, setSelected] = useState(initialConversation);
   const selectedRef = useRef(selected);
+  const [drafts, setDrafts] = useState({});
+  const draft = selected
+    ? drafts[conversationKey(selected.ticketId, selected.type)] || ""
+    : "";
   const threadRequestVersionRef = useRef(0);
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -29,7 +35,6 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [nextMessageCursor, setNextMessageCursor] = useState(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [draft, setDraft] = useState("");
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [sending, setSending] = useState(false);
@@ -312,7 +317,6 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   function openConversation(item) {
     const next = { ticketId: item.ticketId, type: item.type };
     setSelected(next);
-    setDraft("");
     if (!floating) {
       navigate(
         `/inbox?view=messages&ticketId=${encodeURIComponent(item.ticketId)}&type=${item.type}`,
@@ -376,10 +380,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
   async function sendMessage(event) {
     event.preventDefault();
-    const message = draft.trim();
+    const submittedDraft = draft;
+    const message = submittedDraft.trim();
 
     if (!message || !selected || sending) return;
     const selection = selected;
+    const selectionKey = conversationKey(selection.ticketId, selection.type);
 
     setSending(true);
     setThreadError("");
@@ -403,11 +409,16 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         throw new Error(data.message || "Unable to send your message.");
       }
 
+      setDrafts((current) => (
+        current[selectionKey] === submittedDraft
+          ? { ...current, [selectionKey]: "" }
+          : current
+      ));
+
       if (
         selectedRef.current?.ticketId === selection.ticketId &&
         selectedRef.current?.type === selection.type
       ) {
-        setDraft("");
         await loadThread(selection);
       }
 
@@ -468,6 +479,31 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }
 
   const unreadConversations = conversations.filter((item) => item.unread).length;
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+  const visibleConversations = conversations.filter((item) => {
+    if (unreadOnly && !item.unread) return false;
+    if (!normalizedSearch) return true;
+
+    const searchableValues = [
+      item.ticketNumber,
+      item.location,
+      item.status,
+      item.reporterName,
+      item.assignedRepairerName,
+      item.type === "internal" ? "internal discussion" : "ticket conversation",
+      item.lastMessagePreview,
+    ];
+
+    return searchableValues.some((value) =>
+      String(value ?? "").toLocaleLowerCase().includes(normalizedSearch)
+    );
+  });
+
+  function updateDraft(value) {
+    if (!selected) return;
+    const key = conversationKey(selected.ticketId, selected.type);
+    setDrafts((current) => ({ ...current, [key]: value }));
+  }
 
   return (
     <section className="message-inbox-panel">
@@ -491,7 +527,42 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            className={unreadOnly ? "message-filter active" : "message-filter"}
+            onClick={() => setUnreadOnly((current) => !current)}
+            aria-pressed={unreadOnly}
+          >
+            Unread only{unreadConversations > 0 ? ` (${unreadConversations})` : ""}
+          </button>
         </div>
+      </div>
+
+      <div className="message-conversation-search">
+        <label htmlFor="message-conversation-search-input">Search conversations</label>
+        <div className="message-conversation-search-control">
+          <input
+            id="message-conversation-search-input"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Ticket number, location or participant"
+            autoComplete="off"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="message-conversation-search-clear"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear conversation search"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <p className="message-conversation-search-count" aria-live="polite">
+          Showing {visibleConversations.length} of {conversations.length} conversations
+        </p>
       </div>
 
       {error && <p className="error-message" role="alert">{error}</p>}
@@ -500,9 +571,13 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         <aside className="message-conversation-list" aria-label="Ticket conversations">
           {loadingList ? (
             <p className="message-inbox-empty">Loading conversations...</p>
-          ) : conversations.length === 0 ? (
-            <p className="message-inbox-empty">No ticket conversations are available yet.</p>
-          ) : conversations.map((item) => (
+          ) : visibleConversations.length === 0 ? (
+            <p className="message-inbox-empty">
+              {conversations.length === 0
+                ? "No ticket conversations are available yet."
+                : "No conversations match your search or filters."}
+            </p>
+          ) : visibleConversations.map((item) => (
             <button
               key={conversationKey(item.ticketId, item.type)}
               type="button"
@@ -617,7 +692,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
                 <textarea
                   id="ticket-message-draft"
                   value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
+                  onChange={(event) => updateDraft(event.target.value)}
                   placeholder="Type your message..."
                   rows={3}
                   maxLength={4000}
