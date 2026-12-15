@@ -168,7 +168,7 @@ function AnnouncementsPage({ token }) {
       </section>
 
       {error && <p className="error-message" role="alert">{error}</p>}
-      {toast && <p className="success-message" role="status">{toast}</p>}
+      {toast && <p className="success-message action-success-toast" role="status">{toast}</p>}
 
       <section className="announcement-composer">
         <div className="announcement-section-heading">
