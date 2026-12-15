@@ -7808,22 +7808,35 @@ footer {
     white-space: nowrap;
   }
 
+  .mobile-nav-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 25px;
+  }
+
   .mobile-nav-count {
     position: absolute;
-    top: 0;
-    left: calc(50% + 7px);
-    display: grid;
-    min-width: 16px;
-    height: 16px;
-    place-items: center;
+    top: -5px;
+    right: -8px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
     padding: 0 4px;
     border: 2px solid var(--surface);
     border-radius: 999px;
     background: #e4572e;
     color: #ffffff;
-    font-size: 0.57rem;
-    font-weight: 850;
+    font-size: 0.62rem;
+    font-weight: 800;
     line-height: 1;
+    letter-spacing: -.02em;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 18%);
   }
 
   .mobile-more-backdrop {
@@ -12773,6 +12786,7 @@ footer {
   transform: scale(1);
 }
 
+.mobile-nav-icon-wrap,
 .mobile-nav-icon,
 .mobile-nav-label,
 .mobile-nav-count {
@@ -12874,3 +12888,7 @@ footer {
     transform: none;
   }
 }
+
+
+/* Consistent loading and short-lived action feedback. */
+.message-inbox-loading{display:flex;min-height:180px;align-items:center;justify-content:center;padding:28px 16px}.message-list-error{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.message-list-error .error-message{margin:0}.message-list-error button{border:1px solid var(--border,#e2e8f0);border-radius:9px;padding:8px 12px;background:var(--surface,#fff);color:var(--text,#1e293b);font-weight:700;cursor:pointer}.action-success-toast{animation:actionSuccessToastDismiss 4.5s ease forwards}@keyframes actionSuccessToastDismiss{0%,88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-4px);visibility:hidden;pointer-events:none}}@media(prefers-reduced-motion:reduce){.action-success-toast{animation:none}}
