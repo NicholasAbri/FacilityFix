@@ -265,67 +265,82 @@ async function findVisibleTickets(user) {
 }
 
 async function buildConversationList(user, requestedType = "all") {
-  const tickets = await findVisibleTickets(user);
-  const ticketIds = tickets.map((ticket) => ticket._id);
-  const storedConversations = ticketIds.length
-    ? await TicketConversation.find({ ticket: { $in: ticketIds } }).lean()
-    : [];
-
-  const byKey = new Map(
-    storedConversations.map((conversation) => [
-      `${conversation.ticket.toString()}:${conversation.type}`,
-      conversation,
-    ]),
-  );
-
   const rows = [];
+  const canViewPrivate = ["manager", "reporter"].includes(user.role);
 
-  for (const ticket of tickets) {
-    const types = user.role === "reporter"
-      ? ["public"]
-      : ["public", "internal"];
+  // Load only the ticket IDs visible to this role. Managers can query
+  // conversation records directly and do not need to scan every facility ticket.
+  if (requestedType !== "private") {
+    let ticketIds = null;
 
-    for (const type of types) {
-      if (requestedType !== "all" && requestedType !== type) continue;
+    if (user.role === "reporter") {
+      ticketIds = await Ticket.find({ reporter: user._id }).distinct("_id");
+    } else if (user.role === "repairer") {
+      ticketIds = await Ticket.find({ assignedRepairer: user._id }).distinct("_id");
+    } else if (user.role !== "manager") {
+      return rows;
+    }
 
-      const conversation = byKey.get(`${ticket._id.toString()}:${type}`);
+    const conversationQuery = {};
+    if (ticketIds) conversationQuery.ticket = { $in: ticketIds };
+    if (requestedType === "public" || requestedType === "internal") {
+      conversationQuery.type = requestedType;
+    }
 
-      // An internal discussion is available only after assignment. If the
-      // ticket is later unassigned, Manager can still open its retained history.
-      if (type === "internal" && user.role !== "manager" && !ticket.assignedRepairer) {
-        continue;
-      }
+    const conversations = await TicketConversation.find(conversationQuery)
+      .sort({ lastMessageAt: -1, updatedAt: -1 })
+      .limit(2000)
+      .populate({
+        path: "ticket",
+        select: "ticketNumber location status updatedAt reporter assignedRepairer",
+        populate: [
+          { path: "reporter", select: "name username" },
+          { path: "assignedRepairer", select: "name username" },
+        ],
+      })
+      .lean();
 
-      if (type === "internal" && user.role === "manager" &&
-          !ticket.assignedRepairer && !conversation) {
-        continue;
-      }
+    for (const conversation of conversations) {
+      const ticket = conversation.ticket;
+      if (!ticket) continue;
+
+      // Recheck role scope against the populated current assignment/ownership.
+      if (
+        user.role === "reporter" &&
+        ticket.reporter?._id?.toString() !== user._id.toString()
+      ) continue;
+      if (
+        user.role === "repairer" &&
+        ticket.assignedRepairer?._id?.toString() !== user._id.toString()
+      ) continue;
+      if (
+        conversation.type === "internal" &&
+        user.role !== "manager" &&
+        !ticket.assignedRepairer
+      ) continue;
 
       rows.push({
-        id: conversation?._id?.toString() || `${ticket._id.toString()}:${type}`,
+        id: conversation._id.toString(),
         ticketId: ticket._id.toString(),
         ticketNumber: ticket.ticketNumber,
         location: ticket.location,
         status: ticket.status,
-        type,
+        type: conversation.type,
         reporterName: ticket.reporter?.name || "Reporter",
         assignedRepairerName: ticket.assignedRepairer?.name || "",
-        lastMessageAt: conversation?.lastMessageAt || null,
-        lastMessagePreview: type === "internal"
+        lastMessageAt: conversation.lastMessageAt || null,
+        lastMessagePreview: conversation.type === "internal"
           ? ""
-          : conversation?.lastMessagePreview || "",
-        lastMessageSender: conversation?.lastMessageSender?.toString() || null,
+          : conversation.lastMessagePreview || "",
+        lastMessageSender: conversation.lastMessageSender?.toString() || null,
         unread: isConversationUnread(conversation, user._id),
-        updatedAt: ticket.updatedAt,
-        hasMessages: Boolean(conversation?.lastMessageAt),
+        updatedAt: conversation.lastMessageAt || conversation.updatedAt || ticket.updatedAt,
+        hasMessages: Boolean(conversation.lastMessageAt),
       });
     }
   }
 
-  if (
-    ["manager", "reporter"].includes(user.role) &&
-    ["all", "private"].includes(requestedType)
-  ) {
+  if (canViewPrivate && ["all", "private"].includes(requestedType)) {
     const privateQuery = user.role === "reporter"
       ? { reporter: user._id }
       : {};
@@ -333,7 +348,10 @@ async function buildConversationList(user, requestedType = "all") {
     const privateConversations = await PrivateTicketConversation.find(privateQuery)
       .sort({ lastMessageAt: -1, updatedAt: -1 })
       .limit(2000)
-      .populate("ticket", "ticketNumber location status updatedAt reporter")
+      .populate({
+        path: "ticket",
+        select: "ticketNumber location status updatedAt",
+      })
       .populate("reporter", "name username")
       .lean();
 
@@ -354,7 +372,7 @@ async function buildConversationList(user, requestedType = "all") {
         lastMessagePreview: conversation.lastMessagePreview || "",
         lastMessageSender: conversation.lastMessageSender?.toString() || null,
         unread: isConversationUnread(conversation, user._id),
-        updatedAt: conversation.updatedAt || conversation.ticket.updatedAt,
+        updatedAt: conversation.lastMessageAt || conversation.updatedAt || conversation.ticket.updatedAt,
         hasMessages: Boolean(conversation.lastMessageAt),
       });
     }
