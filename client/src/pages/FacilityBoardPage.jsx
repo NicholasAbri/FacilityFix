@@ -244,13 +244,15 @@ function FacilityBoardPage({ token }) {
                           <ArrowRight size={15} aria-hidden="true" />
                         </Link>
                       )}
-                      <Link
-                        className="facility-board-private-message-link"
-                        to={`/inbox?view=messages&ticketId=${encodeURIComponent(ticket.id)}&type=private`}
-                      >
-                        <MessageCircle size={15} strokeWidth={1.9} aria-hidden="true" />
-                        Contact Manager privately
-                      </Link>
+                      {!ticket.isOwnTicket && (
+                        <Link
+                          className="facility-board-private-message-link"
+                          to={`/inbox?view=messages&ticketId=${encodeURIComponent(ticket.id)}&type=private`}
+                        >
+                          <MessageCircle size={15} strokeWidth={1.9} aria-hidden="true" />
+                          Contact Manager privately
+                        </Link>
+                      )}
                     </div>
                   </article>
                 ))}
