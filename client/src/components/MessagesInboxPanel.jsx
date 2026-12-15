@@ -229,7 +229,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     if (
       ![401, 403, 404].includes(status) ||
       selectedRef.current?.ticketId !== selection.ticketId ||
-      selectedRef.current?.type !== selection.type
+      selectedRef.current?.type !== selection.type ||
+      (selection.conversationId &&
+        selectedRef.current?.conversationId !== selection.conversationId)
     ) {
       return false;
     }
@@ -262,15 +264,21 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     if (!selection?.ticketId || !selection?.type || document.hidden) return;
 
     try {
+      const params = new URLSearchParams({ type: selection.type });
+      if (selection.conversationId) {
+        params.set("conversationId", selection.conversationId);
+      }
       const response = await fetch(
-        `${API}/messages/tickets/${selection.ticketId}?type=${selection.type}`,
+        `${API}/messages/tickets/${selection.ticketId}?${params.toString()}`,
         { headers: { Authorization: `Bearer ${token}` } },
       );
       const data = await response.json().catch(() => ({}));
 
       if (
         selectedRef.current?.ticketId !== selection.ticketId ||
-        selectedRef.current?.type !== selection.type
+        selectedRef.current?.type !== selection.type ||
+        (selection.conversationId &&
+          selectedRef.current?.conversationId !== selection.conversationId)
       ) {
         return;
       }
@@ -280,7 +288,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         return;
       }
 
-      setTicket(data.ticket || null);
+      setTicket({
+        ...(data.ticket || {}),
+        privateReporter: data.privateReporter || null,
+      });
       const historyContainer = messageHistoryRef.current;
       const isNearLatest = !historyContainer ||
         historyContainer.scrollHeight - historyContainer.scrollTop - historyContainer.clientHeight < 100;
@@ -425,7 +436,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
     if (!message || !selected || sending) return;
     const selection = selected;
-    const selectionKey = conversationKey(selection.ticketId, selection.type);
+    const selectionKey = conversationKey(
+      selection.ticketId,
+      selection.type,
+      selection.conversationId,
+    );
 
     setSending(true);
     setThreadError("");
@@ -461,7 +476,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
       if (
         selectedRef.current?.ticketId === selection.ticketId &&
-        selectedRef.current?.type === selection.type
+        selectedRef.current?.type === selection.type &&
+        (!selection.conversationId ||
+          selectedRef.current?.conversationId === selection.conversationId)
       ) {
         await loadThread(selection);
       }
@@ -484,8 +501,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     const selection = selected;
 
     try {
+      const readParams = new URLSearchParams({ type: selection.type });
+      if (selection.conversationId) {
+        readParams.set("conversationId", selection.conversationId);
+      }
       const response = await fetch(
-        `${API}/messages/tickets/${selection.ticketId}/read?type=${selection.type}`,
+        `${API}/messages/tickets/${selection.ticketId}/read?${readParams.toString()}`,
         {
           method: "PATCH",
           headers: { Authorization: `Bearer ${token}` },
@@ -534,8 +555,13 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       item.location,
       item.status,
       item.reporterName,
+      item.privateReporterName,
       item.assignedRepairerName,
-      item.type === "internal" ? "internal discussion" : "ticket conversation",
+      item.type === "internal"
+        ? "internal discussion manager repairer"
+        : item.type === "private"
+          ? "private reporter manager"
+          : "shared ticket conversation",
       item.lastMessagePreview,
     ];
 
@@ -629,10 +655,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
             </p>
           ) : visibleConversations.map((item) => (
             <button
-              key={conversationKey(item.ticketId, item.type)}
+              key={conversationKey(item.ticketId, item.type, item.conversationId)}
               type="button"
               className={
-                selected?.ticketId === item.ticketId && selected?.type === item.type
+                selected?.ticketId === item.ticketId &&
+                selected?.type === item.type &&
+                (selected?.conversationId || "") === (item.conversationId || "")
                   ? "message-conversation-item selected"
                   : "message-conversation-item"
               }
