@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import FacilitySelect from "../components/FacilitySelect";
 import ManagementListControls from "../components/ManagementListControls";
 import { API_URLS } from "../config/api";
@@ -478,7 +479,7 @@ function FacilityInformationPage({ token, user }) {
     return (
       <div className="facility-information-page">
         <p className="eyebrow">FACILITYFIX</p>
-        <h2>Loading Facility Information...</h2>
+        <LoadingSpinner label="Loading Facility Information" size="large" />
       </div>
     );
   }
@@ -826,7 +827,7 @@ function FacilityInformationPage({ token, user }) {
                 onClick={() => loadAudit({ cursor: auditCursor, append: true })}
                 disabled={auditLoading}
               >
-                {auditLoading ? "Loading..." : "Load older activity"}
+                {auditLoading ? <LoadingSpinner label="Loading" size="small" /> : "Load older activity"}
               </button>
             </div>
           )}
