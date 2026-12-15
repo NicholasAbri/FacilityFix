@@ -247,6 +247,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
       if (cached) {
         setConversations(cached.conversations || []);
+        conversationPageRef.current = cached.page || 1;
+        setHasMoreConversations(Boolean(cached.hasMore));
         setLoadingList(false);
       } else {
         setConversations([]);
