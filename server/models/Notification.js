@@ -57,7 +57,11 @@ const notificationSchema = new mongoose.Schema(
     },
     relatedConversationType: {
       type: String,
-      enum: ["public", "internal"],
+      enum: ["public", "internal", "private"],
+      default: null,
+    },
+    relatedConversationId: {
+      type: mongoose.Schema.Types.ObjectId,
       default: null,
     },
     announcement: {
