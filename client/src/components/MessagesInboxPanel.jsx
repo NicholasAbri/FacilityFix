@@ -680,7 +680,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }
 
   return (
-    <section className="message-inbox-panel">
+    <section className={
+      selected && !floating
+        ? "message-inbox-panel has-selected-conversation"
+        : "message-inbox-panel"
+    }>
       <div className="message-inbox-toolbar">
         <div>
           <h3>Ticket conversations</h3>
@@ -797,7 +801,16 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
               <p>Select a ticket on the left to read or send messages.</p>
             </div>
           ) : loadingThread ? (
-            <p className="message-inbox-empty">Loading conversation...</p>
+            <div className="message-thread-loading">
+              <button
+                type="button"
+                className="message-back-button"
+                onClick={closeConversation}
+              >
+                ← Back to conversations
+              </button>
+              <p className="message-inbox-empty">Loading conversation...</p>
+            </div>
           ) : threadError && !ticket ? (
             <div className="message-thread-placeholder">
               <p className="error-message" role="alert">{threadError}</p>
