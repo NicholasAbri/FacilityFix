@@ -496,29 +496,65 @@ router.get("/tickets/:ticketId", async (req, res) => {
       return res.status(404).json({ message: "Ticket not found." });
     }
 
-    if (!canAccessTicketConversation(ticket, req.user, type)) {
-      return res.status(403).json({
-        message: "You do not have access to this ticket conversation.",
+    const isPrivate = type === "private";
+    let conversation = null;
+    let privateReporter = null;
+
+    if (isPrivate) {
+      conversation = await findPrivateConversationForUser(
+        ticket,
+        req.user,
+        req.query.conversationId,
+        req.user.role === "reporter",
+      );
+
+      if (!conversation) {
+        return res.status(
+          req.user.role === "manager" ? 404 : 403,
+        ).json({
+          message: req.user.role === "manager"
+            ? "This private Reporter conversation could not be found."
+            : "You do not have access to this private Reporter conversation.",
+        });
+      }
+
+      privateReporter = await User.findById(conversation.reporter)
+        .select("name username")
+        .lean();
+    } else {
+      if (!canAccessTicketConversation(ticket, req.user, type)) {
+        return res.status(403).json({
+          message: "You do not have access to this ticket conversation.",
+        });
+      }
+
+      conversation = await TicketConversation.findOne({
+        ticket: ticket._id,
+        type,
       });
     }
-
-    const conversation = await TicketConversation.findOne({
-      ticket: ticket._id,
-      type,
-    });
 
     let lastReadAt = readStateFor(conversation, req.user._id)?.lastReadAt || null;
     const autoMarkRead =
       req.user.preferences?.inbox?.markMessagesReadOnOpen !== false;
 
     if (conversation && autoMarkRead) {
-      lastReadAt = await markConversationRead(conversation, req.user._id);
-      await markMessageNotificationsRead(
-        req.user._id,
-        ticket._id,
-        type,
-        lastReadAt,
-      );
+      if (isPrivate) {
+        lastReadAt = await markPrivateConversationRead(conversation, req.user._id);
+        await markPrivateMessageNotificationsRead(
+          req.user._id,
+          conversation._id,
+          lastReadAt,
+        );
+      } else {
+        lastReadAt = await markConversationRead(conversation, req.user._id);
+        await markMessageNotificationsRead(
+          req.user._id,
+          ticket._id,
+          type,
+          lastReadAt,
+        );
+      }
     }
 
     let messages = [];
@@ -551,7 +587,8 @@ router.get("/tickets/:ticketId", async (req, res) => {
         ];
       }
 
-      const page = await TicketMessage.find(messageFilter)
+      const MessageModel = isPrivate ? PrivateTicketMessage : TicketMessage;
+      const page = await MessageModel.find(messageFilter)
         .sort({ createdAt: -1, _id: -1 })
         .limit(MESSAGE_LIMIT + 1)
         .lean();
@@ -586,6 +623,10 @@ router.get("/tickets/:ticketId", async (req, res) => {
           : null,
       },
       type,
+      conversationId: conversation?._id?.toString() || null,
+      privateReporter: privateReporter
+        ? { id: privateReporter._id.toString(), name: privateReporter.name }
+        : null,
       messages: messages.map((message) => publicMessage(message, req.user._id)),
       hasMore,
       nextCursor,
