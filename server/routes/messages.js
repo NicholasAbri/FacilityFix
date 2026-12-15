@@ -329,7 +329,7 @@ async function buildConversationList(user, requestedType = "all", limit = 50) {
     } else if (user.role === "repairer") {
       ticketIds = await Ticket.distinct("_id", { assignedRepairer: user._id });
     } else if (user.role !== "manager") {
-      return rows;
+      return { rows, hasMore: false };
     }
   }
 
@@ -366,7 +366,7 @@ async function buildConversationList(user, requestedType = "all", limit = 50) {
     shouldLoadPrivateConversations
       ? PrivateTicketConversation.find(privateQuery)
           .sort({ lastMessageAt: -1, updatedAt: -1 })
-          .limit(2000)
+          .limit(limit + 1)
           .populate({
             path: "ticket",
             select: "ticketNumber location status updatedAt",
