@@ -436,6 +436,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
             ? params.get("ticketId")
             : null;
           const viewingConversationType = params.get("type") || "public";
+          const viewingConversationId = params.get("conversationId") || "";
 
           const incomingMessages = newItems.filter((item) =>
             item.category === "message" && !item.readAt && item.relatedTicket
@@ -453,7 +454,9 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               item.category === "message" &&
               viewingTicketId &&
               item.relatedTicket === viewingTicketId &&
-              (item.relatedConversationType || "public") === viewingConversationType;
+              (item.relatedConversationType || "public") === viewingConversationType &&
+              (viewingConversationType !== "private" ||
+                item.relatedConversationId === viewingConversationId);
 
             return !isOpenConversation;
           });
@@ -718,6 +721,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
                 setFloatingConversation({
                   ticketId: incomingMessageToast.relatedTicket,
                   type: incomingMessageToast.relatedConversationType || "public",
+                  conversationId: incomingMessageToast.relatedConversationId || "",
                 });
                 setIncomingMessageToast(null);
               }}
@@ -742,7 +746,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               <button type="button" aria-label="Close chat" onClick={() => setFloatingConversation(null)}>×</button>
             </header>
             <MessagesInboxPanel
-              key={`${floatingConversation.ticketId}:${floatingConversation.type}`}
+              key={`${floatingConversation.ticketId}:${floatingConversation.type}:${floatingConversation.conversationId || ""}`}
               token={token}
               user={user}
               initialConversation={floatingConversation}
