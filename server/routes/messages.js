@@ -193,6 +193,49 @@ async function privateMessageRecipients(conversation, senderId) {
   return [...recipients];
 }
 
+async function findPrivateConversationForUser(ticket, user, conversationId, createForReporter = false) {
+  if (user.role === "reporter") {
+    const authorization = await ReporterAuthorization.findOne({
+      email: user.email,
+      registeredUser: user._id,
+      isActive: true,
+    });
+
+    if (!authorization) return null;
+
+    if (conversationId) {
+      if (!mongoose.Types.ObjectId.isValid(conversationId)) return null;
+      return PrivateTicketConversation.findOne({
+        _id: conversationId,
+        ticket: ticket._id,
+        reporter: user._id,
+      });
+    }
+
+    if (createForReporter) {
+      return findOrCreatePrivateConversation(ticket._id, user._id);
+    }
+
+    return PrivateTicketConversation.findOne({
+      ticket: ticket._id,
+      reporter: user._id,
+    });
+  }
+
+  if (user.role === "manager") {
+    if (!conversationId || !mongoose.Types.ObjectId.isValid(conversationId)) {
+      return null;
+    }
+
+    return PrivateTicketConversation.findOne({
+      _id: conversationId,
+      ticket: ticket._id,
+    });
+  }
+
+  return null;
+}
+
 async function findVisibleTickets(user) {
   const query = {};
 
@@ -396,9 +439,12 @@ router.get("/conversations", async (req, res) => {
       });
     }
 
-    if (req.user.role === "reporter" && requestedType === "internal") {
+    if (
+      (req.user.role === "reporter" && requestedType === "internal") ||
+      (req.user.role === "repairer" && requestedType === "private")
+    ) {
       return res.status(403).json({
-        message: "Internal discussions are not available to Reporters.",
+        message: "That conversation channel is not available to your role.",
       });
     }
 
