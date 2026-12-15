@@ -632,7 +632,7 @@ router.get("/conversations", async (req, res) => {
 
     return res.json({
       conversations,
-      hasMore: result.hasMore,
+      hasMore: page < 10 && result.hasMore,
       page,
       unreadCount: conversations.filter((conversation) => conversation.unread).length,
     });
