@@ -1361,7 +1361,7 @@ function ManagerPage({ token, view = "overview", user }) {
       )}
 
       {message && (
-        <p className="success-message" role="status">
+        <p className="success-message action-success-toast" role="status">
           {message}
         </p>
       )}
