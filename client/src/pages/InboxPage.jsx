@@ -348,7 +348,7 @@ function InboxPage({ token, user, onUnreadCountChange }) {
         </div>
 
         {error && <p className="error-message" role="alert">{error}</p>}
-        {message && <p className="success-message" role="status">{message}</p>}
+        {message && <p className="success-message action-success-toast" role="status">{message}</p>}
 
         {loading ? (
           <p className="inbox-empty">Loading your messages...</p>
