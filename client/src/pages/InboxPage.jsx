@@ -277,13 +277,17 @@ function InboxPage({ token, user, onUnreadCountChange }) {
           <p className="eyebrow">COMMUNICATIONS</p>
           <h2>Inbox</h2>
           <p className="section-description">
-            Important updates and announcements about your FacilityFix account and work.
+            {activeView === "messages"
+              ? "Talk with the people working on a ticket. Every chat shows who can read it."
+              : "Announcements, important alerts and updates from your facility."}
           </p>
         </div>
-        <div className="inbox-unread-summary">
-          <strong>{unreadCount}</strong>
-          <span>unread notifications</span>
-        </div>
+        {activeView === "notifications" && (
+          <div className="inbox-unread-summary">
+            <strong>{unreadCount}</strong>
+            <span>unread updates</span>
+          </div>
+        )}
       </section>
 
       <div className="inbox-view-tabs" role="tablist" aria-label="Inbox sections">
