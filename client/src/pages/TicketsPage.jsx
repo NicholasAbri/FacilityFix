@@ -5,7 +5,7 @@ import FacilityLocationSelector from "../components/FacilityLocationSelector";
 import TicketReasonModal from "../components/TicketReasonModal";
 import TicketListControls from "../components/TicketListControls";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -978,10 +978,16 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
                         onClick={() => handleOpenImage(ticket)}
                         aria-label={`View attached photo for ${ticket.ticketNumber}`}
                       >
+                        <img
+                          className="ticket-photo-attached-thumbnail"
+                          src={ticket.photoUrl}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                        />
                         <span className="ticket-photo-attached-copy">
-                          <ImageIcon size={16} strokeWidth={1.9} aria-hidden="true" />
                           <strong>Photo attached</strong>
-                          <span>View photo</span>
+                          <span>View full photo</span>
                         </span>
                         <ArrowRight size={16} aria-hidden="true" />
                       </button>
