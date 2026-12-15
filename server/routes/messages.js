@@ -391,8 +391,9 @@ async function buildConversationList(user, requestedType = "all") {
     ) continue;
     if (
       conversation.type === "internal" &&
-      user.role !== "manager" &&
-      !ticket.assignedRepairer
+      (user.role === "reporter" ||
+        (user.role === "repairer" &&
+          ticket.assignedRepairer?._id?.toString() !== user._id.toString()))
     ) continue;
 
     rows.push({
