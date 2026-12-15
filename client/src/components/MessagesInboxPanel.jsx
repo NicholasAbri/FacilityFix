@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_URLS } from "../config/api";
 
@@ -16,6 +16,7 @@ function conversationKey(ticketId, type) {
 function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversation = null, floating = false, onClose }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const searchInputId = useId();
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -540,10 +541,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       </div>
 
       <div className="message-conversation-search">
-        <label htmlFor="message-conversation-search-input">Search conversations</label>
+        <label htmlFor={searchInputId}>Search conversations</label>
         <div className="message-conversation-search-control">
           <input
-            id="message-conversation-search-input"
+            id={searchInputId}
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
