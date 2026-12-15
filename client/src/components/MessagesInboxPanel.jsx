@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_URLS } from "../config/api";
 import { getSessionCache, setSessionCache } from "../utils/sessionCache";
+import LoadingSpinner from "./LoadingSpinner";
 
 const API = API_URLS.base;
 const MAX_ATTACHMENT_FILE_BYTES = 10 * 1024 * 1024;
@@ -97,7 +98,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     try {
       const response = await fetch(
         `${API}/messages/conversations?type=${filter}`,
-        { headers: { Authorization: `Bearer ${token}` } },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(20000),
+        },
       );
       const data = await response.json().catch(() => ({}));
 
@@ -114,7 +118,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       });
     } catch (err) {
       if (requestVersion === conversationRequestVersionRef.current) {
-        setError(err.message || "Unable to load Messages.");
+        setError(err.name === "TimeoutError"
+          ? "Messages are taking too long to load. Check your connection and try again."
+          : err.message || "Unable to load Messages.");
       }
     } finally {
       if (requestVersion === conversationRequestVersionRef.current) {
@@ -801,12 +807,19 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         </p>
       </div>
 
-      {error && <p className="error-message" role="alert">{error}</p>}
+      {error && (
+        <div className="message-list-error" role="alert">
+          <p className="error-message">{error}</p>
+          <button type="button" onClick={() => { setLoadingList(true); void loadConversations(); }}>
+            Try again
+          </button>
+        </div>
+      )}
 
       <div className="message-inbox-layout">
         <aside className="message-conversation-list" aria-label="Ticket conversations">
           {loadingList ? (
-            <p className="message-inbox-empty">Loading conversations...</p>
+            <div className="message-inbox-loading"><LoadingSpinner label="Loading conversations" /></div>
           ) : visibleConversations.length === 0 ? (
             <p className="message-inbox-empty">
               {conversations.length === 0
