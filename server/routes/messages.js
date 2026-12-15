@@ -256,12 +256,10 @@ async function findVisibleTickets(user) {
 
 async function buildConversationList(user, requestedType = "all") {
   const tickets = await findVisibleTickets(user);
-  if (!tickets.length) return [];
-
   const ticketIds = tickets.map((ticket) => ticket._id);
-  const storedConversations = await TicketConversation.find({
-    ticket: { $in: ticketIds },
-  }).lean();
+  const storedConversations = ticketIds.length
+    ? await TicketConversation.find({ ticket: { $in: ticketIds } }).lean()
+    : [];
 
   const byKey = new Map(
     storedConversations.map((conversation) => [
