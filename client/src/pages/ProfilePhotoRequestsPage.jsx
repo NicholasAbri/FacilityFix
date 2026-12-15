@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
@@ -145,7 +146,7 @@ function ProfilePhotoRequestsPage({ token }) {
       )}
 
       {loading ? (
-        <p className="empty-state">Loading profile photo requests...</p>
+        <div className="empty-state"><LoadingSpinner label="Loading profile photo requests" /></div>
       ) : requests.length === 0 ? (
         <div className="profile-empty-state">
           <h3>No pending photo requests</h3>
