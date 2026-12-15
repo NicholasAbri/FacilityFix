@@ -3,6 +3,22 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { API_URLS } from "../config/api";
 
 const API = API_URLS.base;
+const MAX_ATTACHMENT_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_MESSAGE_ATTACHMENT_BYTES = 15 * 1024 * 1024;
+const MAX_MESSAGE_ATTACHMENTS = 3;
+const ALLOWED_ATTACHMENT_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "";
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 function formatMessageDate(value) {
   if (!value) return "";
@@ -17,6 +33,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   const location = useLocation();
   const navigate = useNavigate();
   const searchInputId = useId();
+  const attachmentInputId = useId();
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -24,9 +41,14 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   const [selected, setSelected] = useState(initialConversation);
   const selectedRef = useRef(selected);
   const [drafts, setDrafts] = useState({});
-  const draft = selected
-    ? drafts[conversationKey(selected.ticketId, selected.type, selected.conversationId)] || ""
+  const [attachmentDrafts, setAttachmentDrafts] = useState({});
+  const selectedConversationKey = selected
+    ? conversationKey(selected.ticketId, selected.type, selected.conversationId)
     : "";
+  const draft = selected ? drafts[selectedConversationKey] || "" : "";
+  const selectedAttachments = selected
+    ? attachmentDrafts[selectedConversationKey] || []
+    : [];
   const threadRequestVersionRef = useRef(0);
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -434,12 +456,63 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     }
   }
 
+  function handleAttachmentSelection(event) {
+    const incomingFiles = Array.from(event.target.files || []);
+    event.target.value = "";
+
+    if (!incomingFiles.length || !selected) return;
+
+    const combinedFiles = [...selectedAttachments, ...incomingFiles];
+    const totalBytes = combinedFiles.reduce((total, file) => total + file.size, 0);
+
+    if (combinedFiles.length > MAX_MESSAGE_ATTACHMENTS) {
+      setThreadError("Attach no more than 3 files to one message.");
+      return;
+    }
+
+    const invalidType = incomingFiles.find((file) =>
+      !ALLOWED_ATTACHMENT_TYPES.has(file.type),
+    );
+    if (invalidType) {
+      setThreadError("Only JPG, PNG, WebP images and PDF documents are supported.");
+      return;
+    }
+
+    const oversizedFile = incomingFiles.find((file) =>
+      !file.size || file.size > MAX_ATTACHMENT_FILE_BYTES,
+    );
+    if (oversizedFile) {
+      setThreadError("Each attachment must be smaller than 10 MB.");
+      return;
+    }
+
+    if (totalBytes > MAX_MESSAGE_ATTACHMENT_BYTES) {
+      setThreadError("Attachments must total 15 MB or less.");
+      return;
+    }
+
+    setThreadError("");
+    setAttachmentDrafts((current) => ({
+      ...current,
+      [selectedConversationKey]: combinedFiles,
+    }));
+  }
+
+  function removeDraftAttachment(index) {
+    if (!selected) return;
+    setAttachmentDrafts((current) => ({
+      ...current,
+      [selectedConversationKey]: selectedAttachments.filter((_, itemIndex) => itemIndex !== index),
+    }));
+  }
+
   async function sendMessage(event) {
     event.preventDefault();
     const submittedDraft = draft;
     const message = submittedDraft.trim();
+    const submittedAttachments = selectedAttachments;
 
-    if (!message || !selected || sending) return;
+    if ((!message && !submittedAttachments.length) || !selected || sending) return;
     const selection = selected;
     const selectionKey = conversationKey(
       selection.ticketId,
@@ -455,15 +528,20 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       if (selection.conversationId) {
         messageParams.set("conversationId", selection.conversationId);
       }
+      const formData = new FormData();
+      formData.append("message", message);
+      submittedAttachments.forEach((file) => {
+        formData.append("attachments", file);
+      });
+
       const response = await fetch(
         `${API}/messages/tickets/${selection.ticketId}?${messageParams.toString()}`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ message }),
+          body: formData,
         },
       );
       const data = await response.json().catch(() => ({}));
@@ -476,6 +554,11 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       setDrafts((current) => (
         current[selectionKey] === submittedDraft
           ? { ...current, [selectionKey]: "" }
+          : current
+      ));
+      setAttachmentDrafts((current) => (
+        current[selectionKey] === submittedAttachments
+          ? { ...current, [selectionKey]: [] }
           : current
       ));
 
@@ -492,7 +575,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     } catch (err) {
       if (
         selectedRef.current?.ticketId === selection.ticketId &&
-        selectedRef.current?.type === selection.type
+        selectedRef.current?.type === selection.type &&
+        (!selection.conversationId ||
+          selectedRef.current?.conversationId === selection.conversationId)
       ) {
         setThreadError(err.message || "Unable to send your message.");
       }
@@ -780,7 +865,45 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
                       <span>{item.sender.role === "manager" ? "Facility Manager" : item.sender.role === "repairer" ? "Repairer" : "Reporter"}</span>
                       <time dateTime={item.createdAt}>{formatMessageDate(item.createdAt)}</time>
                     </div>
-                    <p>{item.body}</p>
+                    {item.body && <p>{item.body}</p>}
+                    {item.attachments?.length > 0 && (
+                      <div className="ticket-chat-attachments" aria-label="Message attachments">
+                        {item.attachments.map((attachment) => (
+                          attachment.url ? (
+                            <a
+                              key={attachment.id}
+                              className="ticket-chat-attachment"
+                              href={attachment.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {attachment.mimeType?.startsWith("image/") ? (
+                                <img
+                                  className="ticket-chat-attachment-image"
+                                  src={attachment.url}
+                                  alt={attachment.fileName}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <span className="ticket-chat-attachment-pdf" aria-hidden="true">PDF</span>
+                              )}
+                              <span className="ticket-chat-attachment-details">
+                                <strong>{attachment.fileName}</strong>
+                                <small>{formatFileSize(attachment.sizeBytes)}</small>
+                              </span>
+                            </a>
+                          ) : (
+                            <div key={attachment.id} className="ticket-chat-attachment unavailable">
+                              <span className="ticket-chat-attachment-pdf" aria-hidden="true">FILE</span>
+                              <span className="ticket-chat-attachment-details">
+                                <strong>{attachment.fileName}</strong>
+                                <small>Attachment link unavailable. Reopen the conversation to refresh it.</small>
+                              </span>
+                            </div>
+                          )
+                        ))}
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>
@@ -795,14 +918,61 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
                   id="ticket-message-draft"
                   value={draft}
                   onChange={(event) => updateDraft(event.target.value)}
-                  placeholder="Type your message..."
+                  placeholder="Type a message or attach a file..."
                   rows={3}
                   maxLength={4000}
-                  required
+                  required={!selectedAttachments.length}
+                  disabled={sending}
                 />
+
+                <div className="message-attachment-picker">
+                  <input
+                    id={attachmentInputId}
+                    className="message-attachment-input"
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                    multiple
+                    onChange={handleAttachmentSelection}
+                    disabled={sending || selectedAttachments.length >= MAX_MESSAGE_ATTACHMENTS}
+                  />
+                  <label className="message-attachment-picker-label" htmlFor={attachmentInputId}>
+                    Attach images or PDF
+                  </label>
+                  <span className="message-attachment-limit">
+                    Up to 3 files · 10 MB each · 15 MB total
+                  </span>
+                </div>
+
+                {selectedAttachments.length > 0 && (
+                  <div className="message-attachment-drafts" aria-label="Attachments ready to send">
+                    {selectedAttachments.map((file, index) => (
+                      <div className="message-attachment-draft" key={`${file.name}:${file.size}:${index}`}>
+                        <span className="message-attachment-draft-type">
+                          {file.type === "application/pdf" ? "PDF" : "IMG"}
+                        </span>
+                        <span className="message-attachment-draft-details">
+                          <strong>{file.name}</strong>
+                          <small>{formatFileSize(file.size)}</small>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeDraftAttachment(index)}
+                          disabled={sending}
+                          aria-label={`Remove ${file.name}`}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="message-composer-footer">
-                  <span>{draft.length}/4000</span>
-                  <button type="submit" disabled={!draft.trim() || sending}>
+                  <span>{draft.length}/4000 · {selectedAttachments.length} attached</span>
+                  <button
+                    type="submit"
+                    disabled={(!draft.trim() && !selectedAttachments.length) || sending}
+                  >
                     {sending ? "Sending..." : "Send message"}
                   </button>
                 </div>
