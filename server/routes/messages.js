@@ -850,20 +850,47 @@ router.patch("/tickets/:ticketId/read", async (req, res) => {
       return res.status(404).json({ message: "Ticket not found." });
     }
 
-    if (!canAccessTicketConversation(ticket, req.user, type)) {
-      return res.status(403).json({
-        message: "You do not have permission to update this conversation.",
+    let conversation = null;
+    let readAt = null;
+
+    if (type === "private") {
+      conversation = await findPrivateConversationForUser(
+        ticket,
+        req.user,
+        req.query.conversationId,
+        false,
+      );
+
+      if (!conversation) {
+        return res.status(403).json({
+          message: "You do not have permission to update this private conversation.",
+        });
+      }
+
+      readAt = await markPrivateConversationRead(conversation, req.user._id);
+      if (readAt) {
+        await markPrivateMessageNotificationsRead(
+          req.user._id,
+          conversation._id,
+          readAt,
+        );
+      }
+    } else {
+      if (!canAccessTicketConversation(ticket, req.user, type)) {
+        return res.status(403).json({
+          message: "You do not have permission to update this conversation.",
+        });
+      }
+
+      conversation = await TicketConversation.findOne({
+        ticket: ticket._id,
+        type,
       });
-    }
 
-    const conversation = await TicketConversation.findOne({
-      ticket: ticket._id,
-      type,
-    });
-
-    const readAt = await markConversationRead(conversation, req.user._id);
-    if (readAt) {
-      await markMessageNotificationsRead(req.user._id, ticket._id, type, readAt);
+      readAt = await markConversationRead(conversation, req.user._id);
+      if (readAt) {
+        await markMessageNotificationsRead(req.user._id, ticket._id, type, readAt);
+      }
     }
 
     return res.json({
