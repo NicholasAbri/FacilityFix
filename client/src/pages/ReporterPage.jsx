@@ -196,6 +196,17 @@ function ReporterPage({ token, onTicketsChanged }) {
         photoUrl: responseData.photoUrl,
         photoPublicId: responseData.photoPublicId,
       };
+
+      // Cloudinary converts HEIC/HEIF camera uploads to JPG. Use that
+      // browser-friendly image for the preview instead of the original file.
+      if (previewReaderRef.current?.readyState === FileReader.LOADING) {
+        previewReaderRef.current.abort();
+      }
+      previewReaderRef.current = null;
+      photoPreviewRequestRef.current += 1;
+      setPhotoPreview(responseData.photoUrl);
+      setPhotoPreviewUnavailable(false);
+
       setUploadedPhoto(uploaded);
       setUploadProgress(100);
       setUploadProgressDeterminate(true);
