@@ -64,6 +64,8 @@ privateTicketConversationSchema.index(
 );
 privateTicketConversationSchema.index({ reporter: 1, lastMessageAt: -1 });
 privateTicketConversationSchema.index({ lastMessageAt: -1 });
+privateTicketConversationSchema.index({ reporter: 1, lastMessageAt: -1, updatedAt: -1 });
+privateTicketConversationSchema.index({ lastMessageAt: -1, updatedAt: -1 });
 
 module.exports = mongoose.model(
   "PrivateTicketConversation",
