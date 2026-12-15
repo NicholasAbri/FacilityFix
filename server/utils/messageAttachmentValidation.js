@@ -21,7 +21,7 @@ function validateMessageAttachment(file) {
   }
 
   if (!file.size || file.size > MAX_ATTACHMENT_FILE_BYTES) {
-    return "Each attachment must be smaller than 10 MB.";
+    return "Each attachment must be 10 MB or less.";
   }
 
   if (file.mimetype === "application/pdf") {
