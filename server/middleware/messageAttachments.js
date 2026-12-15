@@ -28,7 +28,7 @@ function uploadMessageAttachments(req, res, next) {
   upload.array("attachments", MAX_MESSAGE_ATTACHMENTS)(req, res, (error) => {
     if (error) {
       const message = error.code === "LIMIT_FILE_SIZE"
-        ? "Each attachment must be smaller than 10 MB."
+        ? "Each attachment must be 10 MB or less."
         : error.code === "LIMIT_FILE_COUNT"
           ? "Attach no more than 3 files to one message."
           : error.message || "Message attachment upload failed.";
