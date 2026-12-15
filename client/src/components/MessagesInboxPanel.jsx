@@ -45,6 +45,9 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     initialConversationCache?.conversations || [],
   );
   const conversationRequestVersionRef = useRef(0);
+  const conversationPageRef = useRef(1);
+  const [hasMoreConversations, setHasMoreConversations] = useState(false);
+  const [loadingMoreConversations, setLoadingMoreConversations] = useState(false);
   const [selected, setSelected] = useState(initialConversation);
   const selectedRef = useRef(selected);
   const [drafts, setDrafts] = useState({});
@@ -91,13 +94,13 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     }
   }, [token, onUnreadCountChange]);
 
-  const loadConversations = useCallback(async () => {
+  const loadConversations = useCallback(async ({ page = 1 } = {}) => {
     const requestVersion = ++conversationRequestVersionRef.current;
     setError("");
 
     try {
       const response = await fetch(
-        `${API}/messages/conversations?type=${filter}`,
+        `${API}/messages/conversations?type=${filter}&page=${page}`,
         {
           headers: { Authorization: `Bearer ${token}` },
           signal: AbortSignal.timeout(20000),
@@ -112,9 +115,13 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       if (requestVersion !== conversationRequestVersionRef.current) return;
 
       const nextConversations = data.conversations || [];
+      conversationPageRef.current = page;
+      setHasMoreConversations(Boolean(data.hasMore));
       setConversations(nextConversations);
       setSessionCache(token, conversationCacheKey, {
         conversations: nextConversations,
+        hasMore: Boolean(data.hasMore),
+        page,
       });
     } catch (err) {
       if (requestVersion === conversationRequestVersionRef.current) {
@@ -247,10 +254,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       }
     });
 
-    void loadConversations();
+    void loadConversations({ page: 1 });
 
     const refresh = () => {
-      if (!document.hidden) loadConversations();
+      if (!document.hidden) loadConversations({ page: conversationPageRef.current });
     };
     const interval = setInterval(refresh, 30000);
     document.addEventListener("visibilitychange", refresh);
@@ -427,6 +434,16 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
       window.removeEventListener("focus", refresh);
     };
   }, [selected, refreshOpenThread]);
+
+  async function loadMoreConversations() {
+    if (loadingMoreConversations || !hasMoreConversations) return;
+    setLoadingMoreConversations(true);
+    try {
+      await loadConversations({ page: conversationPageRef.current + 1 });
+    } finally {
+      setLoadingMoreConversations(false);
+    }
+  }
 
   function openConversation(item) {
     const next = {
@@ -856,6 +873,18 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
               )}
             </button>
           ))}
+          {!loadingList && hasMoreConversations && (
+            <button
+              type="button"
+              className="message-load-more"
+              onClick={loadMoreConversations}
+              disabled={loadingMoreConversations}
+            >
+              {loadingMoreConversations
+                ? <LoadingSpinner label="Loading more" size="small" />
+                : "Load more conversations"}
+            </button>
+          )}
         </aside>
 
         <section className="message-thread-panel" aria-label="Selected conversation">
