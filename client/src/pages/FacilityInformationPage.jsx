@@ -1,4 +1,5 @@
 import FacilitySelect from "../components/FacilitySelect";
+import ManagementListControls from "../components/ManagementListControls";
 import { API_URLS } from "../config/api";
 import ConfirmationModal from "../components/ConfirmationModal";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -89,10 +90,15 @@ function FacilityInformationPage({ token, user }) {
   const [newFloorName, setNewFloorName] = useState("");
   const [editingFloorId, setEditingFloorId] = useState("");
   const [editingFloorName, setEditingFloorName] = useState("");
+  const [floorSearch, setFloorSearch] = useState("");
+  const [floorStatusFilter, setFloorStatusFilter] = useState("all");
 
   const [newTypeName, setNewTypeName] = useState("");
   const [editingTypeId, setEditingTypeId] = useState("");
   const [editingTypeName, setEditingTypeName] = useState("");
+  const [spaceTypeSearch, setSpaceTypeSearch] = useState("");
+  const [spaceTypeStatusFilter, setSpaceTypeStatusFilter] = useState("all");
+  const [spaceTypeSourceFilter, setSpaceTypeSourceFilter] = useState("all");
 
   const [selectedFloorId, setSelectedFloorId] = useState("");
   const [selectedSpaceTypeId, setSelectedSpaceTypeId] = useState("");
@@ -100,6 +106,10 @@ function FacilityInformationPage({ token, user }) {
   const [newSpaceDescription, setNewSpaceDescription] = useState("");
   const [bulkNames, setBulkNames] = useState("");
   const [editingSpace, setEditingSpace] = useState(null);
+  const [spaceSearch, setSpaceSearch] = useState("");
+  const [spaceFloorFilter, setSpaceFloorFilter] = useState("all");
+  const [spaceCategoryFilter, setSpaceCategoryFilter] = useState("all");
+  const [spaceStatusFilter, setSpaceStatusFilter] = useState("all");
 
   const floors = useMemo(
     () => (facility?.floors || []).slice().sort(
@@ -118,6 +128,50 @@ function FacilityInformationPage({ token, user }) {
     [floors],
   );
   const activeSpaces = useMemo(() => active(spaces), [spaces]);
+
+  const normalizedFloorSearch = floorSearch.trim().toLocaleLowerCase();
+  const filteredFloors = floors.filter((floor) => {
+    if (floorStatusFilter !== "all" && floor.status !== floorStatusFilter) return false;
+    return !normalizedFloorSearch || String(floor.name || "").toLocaleLowerCase().includes(normalizedFloorSearch);
+  });
+
+  const normalizedSpaceTypeSearch = spaceTypeSearch.trim().toLocaleLowerCase();
+  const filteredSpaceTypes = spaceTypes.filter((type) => {
+    if (spaceTypeStatusFilter !== "all" && type.status !== spaceTypeStatusFilter) return false;
+    if (spaceTypeSourceFilter !== "all" && type.source !== spaceTypeSourceFilter) return false;
+    return !normalizedSpaceTypeSearch || String(type.name || "").toLocaleLowerCase().includes(normalizedSpaceTypeSearch);
+  });
+
+  const normalizedSpaceSearch = spaceSearch.trim().toLocaleLowerCase();
+  const spaceFiltersActive = Boolean(
+    normalizedSpaceSearch ||
+    spaceFloorFilter !== "all" ||
+    spaceCategoryFilter !== "all" ||
+    spaceStatusFilter !== "all"
+  );
+  const filteredSpaceGroups = floors.map((floor) => ({
+    ...floor,
+    visibleSpaces: (floor.spaces || []).filter((space) => {
+      if (spaceFloorFilter !== "all" && floor.id !== spaceFloorFilter) return false;
+      if (spaceCategoryFilter !== "all" && space.spaceTypeId !== spaceCategoryFilter) return false;
+      if (spaceStatusFilter !== "all" && space.status !== spaceStatusFilter) return false;
+      if (!normalizedSpaceSearch) return true;
+      return [
+        space.name,
+        space.description,
+        space.spaceTypeName,
+        floor.name,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(normalizedSpaceSearch);
+    }),
+  })).filter((floor) => !spaceFiltersActive || floor.visibleSpaces.length > 0);
+  const filteredSpacesCount = filteredSpaceGroups.reduce(
+    (total, floor) => total + floor.visibleSpaces.length,
+    0,
+  );
 
   const request = useCallback(async (pathSuffix, options = {}) => {
     const response = await fetch(API + pathSuffix, {
@@ -554,8 +608,30 @@ function FacilityInformationPage({ token, user }) {
           </form>
         )}
 
+        <ManagementListControls
+          searchValue={floorSearch}
+          onSearchChange={setFloorSearch}
+          searchLabel="Search floors"
+          searchPlaceholder="Floor name"
+          resultCount={filteredFloors.length}
+          totalCount={floors.length}
+          filters={[
+            {
+              key: "floor-status",
+              label: "Status",
+              value: floorStatusFilter,
+              onChange: setFloorStatusFilter,
+              options: [
+                { value: "all", label: "All statuses" },
+                { value: "active", label: "Active" },
+                { value: "archived", label: "Archived" },
+              ],
+            },
+          ]}
+        />
+
         <div className="facility-info-list">
-          {floors.map((floor) => {
+          {filteredFloors.map((floor) => {
             const floorSpaces = floor.spaces || [];
             const activeSpaceCount = floorSpaces.filter((space) => space.status === "active").length;
             const floorIsEditing = editingFloorId === floor.id;
@@ -592,6 +668,9 @@ function FacilityInformationPage({ token, user }) {
             );
           })}
           {!floors.length && <p className="empty-state">No floors have been registered.</p>}
+          {floors.length > 0 && !filteredFloors.length && (
+            <p className="empty-state">No floors match your search and filters.</p>
+          )}
         </div>
       </section>
 
@@ -615,8 +694,41 @@ function FacilityInformationPage({ token, user }) {
           </form>
         )}
 
+        <ManagementListControls
+          searchValue={spaceTypeSearch}
+          onSearchChange={setSpaceTypeSearch}
+          searchLabel="Search space types"
+          searchPlaceholder="Category name"
+          resultCount={filteredSpaceTypes.length}
+          totalCount={spaceTypes.length}
+          filters={[
+            {
+              key: "space-type-status",
+              label: "Status",
+              value: spaceTypeStatusFilter,
+              onChange: setSpaceTypeStatusFilter,
+              options: [
+                { value: "all", label: "All statuses" },
+                { value: "active", label: "Active" },
+                { value: "archived", label: "Archived" },
+              ],
+            },
+            {
+              key: "space-type-source",
+              label: "Category",
+              value: spaceTypeSourceFilter,
+              onChange: setSpaceTypeSourceFilter,
+              options: [
+                { value: "all", label: "All categories" },
+                { value: "predefined", label: "Built in" },
+                { value: "custom", label: "Custom" },
+              ],
+            },
+          ]}
+        />
+
         <div className="facility-info-type-grid">
-          {spaceTypes.map((type) => {
+          {filteredSpaceTypes.map((type) => {
             const activeUseCount = activeSpaces.filter((space) => space.spaceTypeId === type.id).length;
             const isEditing = editingTypeId === type.id;
 
@@ -650,6 +762,10 @@ function FacilityInformationPage({ token, user }) {
             );
           })}
         </div>
+        {spaceTypes.length > 0 && !filteredSpaceTypes.length && (
+          <p className="empty-state">No space types match your search and filters.</p>
+        )}
+        {!spaceTypes.length && <p className="empty-state">No space types have been registered.</p>}
         {isManager && archivedSpaceTypeCount > 0 && <p className="facility-setup-note">Archived categories remain visible to preserve historical references.</p>}
       </section>
 
@@ -764,13 +880,58 @@ function FacilityInformationPage({ token, user }) {
           </>
         )}
 
+        <ManagementListControls
+          searchValue={spaceSearch}
+          onSearchChange={setSpaceSearch}
+          searchLabel="Search spaces"
+          searchPlaceholder="Space, description or floor"
+          resultCount={filteredSpacesCount}
+          totalCount={spaces.length}
+          filters={[
+            {
+              key: "space-floor",
+              label: "Floor",
+              value: spaceFloorFilter,
+              onChange: setSpaceFloorFilter,
+              options: [
+                { value: "all", label: "All floors" },
+                ...floors.map((floor) => ({ value: floor.id, label: floor.name })),
+              ],
+            },
+            {
+              key: "space-category",
+              label: "Space type",
+              value: spaceCategoryFilter,
+              onChange: setSpaceCategoryFilter,
+              options: [
+                { value: "all", label: "All types" },
+                ...spaceTypes.map((type) => ({ value: type.id, label: type.name })),
+              ],
+            },
+            {
+              key: "space-status",
+              label: "Status",
+              value: spaceStatusFilter,
+              onChange: setSpaceStatusFilter,
+              options: [
+                { value: "all", label: "All statuses" },
+                { value: "active", label: "Active" },
+                { value: "archived", label: "Archived" },
+              ],
+            },
+          ]}
+        />
+
         <div className="facility-info-space-list">
-          {floors.map((floor) => (
+          {spaceFiltersActive && filteredSpacesCount === 0 && (
+            <p className="empty-state">No spaces match your search and filters.</p>
+          )}
+          {filteredSpaceGroups.map((floor) => (
             <div className="facility-info-space-group" key={floor.id}>
               <h4>{floor.name}</h4>
-              {(floor.spaces || []).length ? (
+              {floor.visibleSpaces.length ? (
                 <div className="facility-info-list">
-                  {floor.spaces.map((space) => (
+                  {floor.visibleSpaces.map((space) => (
                     <article className={"facility-info-space-row" + (space.status === "archived" ? " is-archived" : "")} key={space.id}>
                       {editingSpace?.id === space.id ? (
                         <form className="facility-info-space-edit" onSubmit={saveSpaceEdit}>
