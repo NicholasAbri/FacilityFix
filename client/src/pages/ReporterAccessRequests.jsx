@@ -209,7 +209,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
       )}
 
       {message && (
-        <p className="success-message" role="status">
+        <p className="success-message action-success-toast" role="status">
           {message}
         </p>
       )}
