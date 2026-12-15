@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import { API_URLS } from "../config/api";
 import ConfirmationModal from "../components/ConfirmationModal";
 import ManagementListControls from "../components/ManagementListControls";
@@ -215,7 +216,7 @@ function ReporterAccessRequests({ token, onUpdated }) {
       )}
 
       {loading ? (
-        <p className="empty-state">Loading access requests...</p>
+        <div className="empty-state"><LoadingSpinner label="Loading access requests" /></div>
       ) : requests.length === 0 ? (
         <p className="empty-state">
           There are no {status} Reporter access requests.
