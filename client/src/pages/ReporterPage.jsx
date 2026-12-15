@@ -285,35 +285,37 @@ function ReporterPage({ token, onTicketsChanged }) {
           setUploadedPhoto(savedUpload);
           setPhotoUploadStatus("complete");
           setUploadProgress(100);
+          setPhotoPreview(draft.photoUrl);
+          setPhotoPreviewUnavailable(false);
         } else {
           uploadReporterPhoto(restoredFile);
-        }
-        setPhotoPreview("");
-        setPhotoPreviewUnavailable(false);
+          setPhotoPreview("");
+          setPhotoPreviewUnavailable(false);
 
-        const reader = new FileReader();
-        previewReaderRef.current = reader;
-        reader.onload = () => {
-          if (
-            !cancelled &&
-            photoPreviewRequestRef.current === currentRequest
-          ) {
-            if (typeof reader.result === "string") {
-              setPhotoPreview(reader.result);
-            } else {
+          const reader = new FileReader();
+          previewReaderRef.current = reader;
+          reader.onload = () => {
+            if (
+              !cancelled &&
+              photoPreviewRequestRef.current === currentRequest
+            ) {
+              if (typeof reader.result === "string") {
+                setPhotoPreview(reader.result);
+              } else {
+                setPhotoPreviewUnavailable(true);
+              }
+            }
+          };
+          reader.onerror = () => {
+            if (
+              !cancelled &&
+              photoPreviewRequestRef.current === currentRequest
+            ) {
               setPhotoPreviewUnavailable(true);
             }
-          }
-        };
-        reader.onerror = () => {
-          if (
-            !cancelled &&
-            photoPreviewRequestRef.current === currentRequest
-          ) {
-            setPhotoPreviewUnavailable(true);
-          }
-        };
-        reader.readAsDataURL(restoredFile);
+          };
+          reader.readAsDataURL(restoredFile);
+        }
       })
       .catch(() => {
         // The form remains usable if this browser does not support draft storage.
