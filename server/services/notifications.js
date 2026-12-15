@@ -42,6 +42,7 @@ async function createNotifications(userIds, notification) {
     targetPath: notification.targetPath || "",
     relatedTicket: notification.relatedTicket || null,
     relatedConversationType: notification.relatedConversationType || null,
+    relatedConversationId: notification.relatedConversationId || null,
     announcement: notification.announcement || null,
     sender: notification.sender || null,
     senderName: notification.senderName || "",
