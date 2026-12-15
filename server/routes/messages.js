@@ -12,6 +12,7 @@ const User = require("../models/User");
 const { requireAuth } = require("../middleware/auth");
 const { createNotifications } = require("../services/notifications");
 const { canAccessTicketConversation } = require("../utils/ticketConversationAccess");
+const { canAccessPrivateConversation } = require("../utils/privateConversationAccess");
 
 const router = express.Router();
 
@@ -205,21 +206,24 @@ async function findPrivateConversationForUser(ticket, user, conversationId, crea
 
     if (conversationId) {
       if (!mongoose.Types.ObjectId.isValid(conversationId)) return null;
-      return PrivateTicketConversation.findOne({
+      const conversation = await PrivateTicketConversation.findOne({
         _id: conversationId,
         ticket: ticket._id,
         reporter: user._id,
       });
+      return canAccessPrivateConversation(conversation, user) ? conversation : null;
     }
 
     if (createForReporter) {
-      return findOrCreatePrivateConversation(ticket._id, user._id);
+      const conversation = await findOrCreatePrivateConversation(ticket._id, user._id);
+      return canAccessPrivateConversation(conversation, user) ? conversation : null;
     }
 
-    return PrivateTicketConversation.findOne({
+    const conversation = await PrivateTicketConversation.findOne({
       ticket: ticket._id,
       reporter: user._id,
     });
+    return canAccessPrivateConversation(conversation, user) ? conversation : null;
   }
 
   if (user.role === "manager") {
@@ -227,10 +231,11 @@ async function findPrivateConversationForUser(ticket, user, conversationId, crea
       return null;
     }
 
-    return PrivateTicketConversation.findOne({
+    const conversation = await PrivateTicketConversation.findOne({
       _id: conversationId,
       ticket: ticket._id,
     });
+    return canAccessPrivateConversation(conversation, user) ? conversation : null;
   }
 
   return null;
