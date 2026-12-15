@@ -617,6 +617,29 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
     setMobileMoreOpen(false);
   }
 
+  function scrollMobileWorkspaceToTop() {
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  }
+
+  function handleMobileNavigation(event, targetPath) {
+    handleNavigate();
+
+    // NavLink does not navigate again when its current page is tapped.
+    // In that case, keep the route and return the user to the top instead.
+    if (location.pathname === targetPath) {
+      event.preventDefault();
+    }
+
+    window.requestAnimationFrame(scrollMobileWorkspaceToTop);
+  }
+
   function closeSidebar() {
     clearCloseTimer();
     setMobileOpen(false);
@@ -915,7 +938,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
           </div>
         )}
 
-        <main className="workspace-content">{children}</main>
+        <main className="workspace-content" key={location.pathname}>{children}</main>
 
         <footer className="workspace-footer">
           FacilityFix <span>·</span> Building Maintenance
@@ -951,7 +974,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
               key={item.to}
               to={item.to}
               end
-              onClick={handleNavigate}
+              onClick={(event) => handleMobileNavigation(event, item.to)}
               aria-label={item.ariaLabel || item.label}
               className={({ isActive }) => `mobile-nav-item ${isActive ? "active" : ""}`}
             >
@@ -1001,7 +1024,7 @@ function DashboardShell({ token, user, ticketCount, onUnreadCountChange, onLogou
                   key={item.to}
                   to={item.to}
                   end
-                  onClick={handleNavigate}
+                  onClick={(event) => handleMobileNavigation(event, item.to)}
                   className={({ isActive }) => `mobile-more-link ${isActive ? "active" : ""}`}
                 >
                   <span className="mobile-more-link-icon" aria-hidden="true">{item.icon}</span>
