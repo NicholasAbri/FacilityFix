@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -338,7 +339,7 @@ function FacilitySetupPage({ token, onComplete }) {
       <section className="facility-setup-card">
         <p className="eyebrow">FIRST-TIME SETUP</p>
         <h1>Preparing your facility setup</h1>
-        <p className="section-description">Loading your saved progress...</p>
+        <LoadingSpinner label="Loading your saved progress" />
       </section>
     );
   }
