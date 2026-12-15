@@ -671,72 +671,140 @@ router.post("/tickets/:ticketId", async (req, res) => {
       return res.status(404).json({ message: "Ticket not found." });
     }
 
-    if (!canAccessTicketConversation(ticket, req.user, type)) {
-      return res.status(403).json({
-        message: "You do not have permission to send messages in this conversation.",
-      });
-    }
-
-    if (type === "internal" && !ticket.assignedRepairer) {
-      return res.status(409).json({
-        message: "An internal discussion requires a currently assigned Repairer.",
-      });
-    }
-
-    const conversation = await findOrCreateConversation(ticket._id, type);
-
+    const isPrivate = type === "private";
+    let conversation = null;
+    let message = null;
+    let latestConversation = null;
     const now = new Date();
-    const message = await TicketMessage.create({
-      conversation: conversation._id,
-      ticket: ticket._id,
-      type,
-      sender: req.user._id,
-      senderName: req.user.name,
-      senderRole: req.user.role,
-      body,
-      createdAt: now,
-      updatedAt: now,
-    });
 
-    await TicketConversation.updateOne(
-      {
-        _id: conversation._id,
-        $or: [
-          { lastMessageAt: null },
-          { lastMessageAt: { $lt: now } },
-          {
-            lastMessageAt: now,
-            lastMessageId: { $lt: message._id },
-          },
-        ],
-      },
-      {
-        $set: {
-          lastMessageAt: now,
-          lastMessageId: message._id,
-          lastMessagePreview: body.slice(0, 180),
-          lastMessageSender: req.user._id,
+    if (isPrivate) {
+      if (!["manager", "reporter"].includes(req.user.role)) {
+        return res.status(403).json({
+          message: "Private Reporter-Manager conversations are not available to your role.",
+        });
+      }
+
+      conversation = await findPrivateConversationForUser(
+        ticket,
+        req.user,
+        req.query.conversationId,
+        req.user.role === "reporter",
+      );
+
+      if (!conversation) {
+        return res.status(403).json({
+          message: "You do not have permission to send messages in this private conversation.",
+        });
+      }
+
+      message = await PrivateTicketMessage.create({
+        conversation: conversation._id,
+        ticket: ticket._id,
+        sender: req.user._id,
+        senderName: req.user.name,
+        senderRole: req.user.role,
+        body,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      await PrivateTicketConversation.updateOne(
+        {
+          _id: conversation._id,
+          $or: [
+            { lastMessageAt: null },
+            { lastMessageAt: { $lt: now } },
+            {
+              lastMessageAt: now,
+              lastMessageId: { $lt: message._id },
+            },
+          ],
         },
-      },
-    );
+        {
+          $set: {
+            lastMessageAt: now,
+            lastMessageId: message._id,
+            lastMessagePreview: body.slice(0, 180),
+            lastMessageSender: req.user._id,
+          },
+        },
+      );
 
-    const latestConversation = await TicketConversation.findById(conversation._id);
-    await markConversationRead(latestConversation, req.user._id);
+      latestConversation = await PrivateTicketConversation.findById(conversation._id);
+      await markPrivateConversationRead(latestConversation, req.user._id);
+    } else {
+      if (!canAccessTicketConversation(ticket, req.user, type)) {
+        return res.status(403).json({
+          message: "You do not have permission to send messages in this conversation.",
+        });
+      }
+
+      if (type === "internal" && !ticket.assignedRepairer) {
+        return res.status(409).json({
+          message: "An internal discussion requires a currently assigned Repairer.",
+        });
+      }
+
+      conversation = await findOrCreateConversation(ticket._id, type);
+
+      message = await TicketMessage.create({
+        conversation: conversation._id,
+        ticket: ticket._id,
+        type,
+        sender: req.user._id,
+        senderName: req.user.name,
+        senderRole: req.user.role,
+        body,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      await TicketConversation.updateOne(
+        {
+          _id: conversation._id,
+          $or: [
+            { lastMessageAt: null },
+            { lastMessageAt: { $lt: now } },
+            {
+              lastMessageAt: now,
+              lastMessageId: { $lt: message._id },
+            },
+          ],
+        },
+        {
+          $set: {
+            lastMessageAt: now,
+            lastMessageId: message._id,
+            lastMessagePreview: body.slice(0, 180),
+            lastMessageSender: req.user._id,
+          },
+        },
+      );
+
+      latestConversation = await TicketConversation.findById(conversation._id);
+      await markConversationRead(latestConversation, req.user._id);
+    }
 
     try {
-      const recipients = await messageRecipients(ticket, type, req.user._id);
+      const recipients = isPrivate
+        ? await privateMessageRecipients(latestConversation, req.user._id)
+        : await messageRecipients(ticket, type, req.user._id);
       const targetPath =
-        `/inbox?view=messages&ticketId=${ticket._id.toString()}&type=${type}`;
+        `/inbox?view=messages&ticketId=${ticket._id.toString()}&type=${type}` +
+        (isPrivate ? `&conversationId=${latestConversation._id.toString()}` : "");
 
       await createNotifications(recipients, {
         category: "message",
         title: `New message on ticket #${ticket.ticketNumber}`,
-        message: type === "internal"
-          ? `${req.user.name} sent a message in the internal discussion.`
-          : `${req.user.name} sent a message about this maintenance ticket.`,
+        message: isPrivate
+          ? `${req.user.name} sent you a private message about this maintenance ticket.`
+          : type === "internal"
+            ? `${req.user.name} sent a message in the internal discussion.`
+            : `${req.user.name} sent a message about this maintenance ticket.`,
         targetPath,
         relatedTicket: ticket._id,
         relatedConversationType: type,
+        relatedConversationId: latestConversation._id,
         sender: req.user._id,
         senderName: req.user.name,
       });
