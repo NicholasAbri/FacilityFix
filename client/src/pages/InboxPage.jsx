@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache, setSessionCache } from "../utils/sessionCache";
@@ -351,7 +352,7 @@ function InboxPage({ token, user, onUnreadCountChange }) {
         {message && <p className="success-message action-success-toast" role="status">{message}</p>}
 
         {loading ? (
-          <p className="inbox-empty">Loading your messages...</p>
+          <div className="inbox-empty"><LoadingSpinner label="Loading your messages" /></div>
         ) : notifications.length === 0 ? (
           <div className="inbox-empty">
             <span className="inbox-empty-icon" aria-hidden="true">✉</span>
@@ -426,7 +427,7 @@ function InboxPage({ token, user, onUnreadCountChange }) {
               onClick={() => loadNotifications(true)}
               disabled={loadingMore}
             >
-              {loadingMore ? "Loading..." : "Load older messages"}
+              {loadingMore ? <LoadingSpinner label="Loading" size="small" /> : "Load older messages"}
             </button>
           </div>
         )}
