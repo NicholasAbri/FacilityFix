@@ -1,5 +1,6 @@
 import { API_URLS } from "../config/api";
 import ConfirmationModal from "../components/ConfirmationModal";
+import ManagementListControls from "../components/ManagementListControls";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 
@@ -32,6 +33,7 @@ function formatDate(value) {
 
 function ReporterAccessRequests({ token, onUpdated }) {
   const [status, setStatus] = useState("pending");
+  const [searchTerm, setSearchTerm] = useState("");
   const cacheKey = `manager:reporter-access:${status}`;
   const [requests, setRequests] = useState(() => getSessionCache(token, cacheKey)?.data || []);
   const [loading, setLoading] = useState(() => !getSessionCache(token, cacheKey));
@@ -150,6 +152,12 @@ function ReporterAccessRequests({ token, onUpdated }) {
     }
   }
 
+  const filteredRequests = requests.filter((request) => {
+    const query = searchTerm.trim().toLocaleLowerCase();
+    if (!query) return true;
+    return [request.name, request.email].filter(Boolean).join(" ").toLocaleLowerCase().includes(query);
+  });
+
   const currentLabel = status.charAt(0).toUpperCase() + status.slice(1);
 
   return (
@@ -183,6 +191,17 @@ function ReporterAccessRequests({ token, onUpdated }) {
         ))}
       </div>
 
+      {!loading && requests.length > 0 && (
+        <ManagementListControls
+          searchValue={searchTerm}
+          onSearchChange={setSearchTerm}
+          searchLabel="Search access requests"
+          searchPlaceholder="Applicant name or email"
+          resultCount={filteredRequests.length}
+          totalCount={requests.length}
+        />
+      )}
+
       {error && (
         <p className="error-message" role="alert">
           {error}
@@ -201,9 +220,11 @@ function ReporterAccessRequests({ token, onUpdated }) {
         <p className="empty-state">
           There are no {status} Reporter access requests.
         </p>
+      ) : filteredRequests.length === 0 ? (
+        <p className="empty-state">No access requests match your search.</p>
       ) : (
         <div className="reporter-list">
-          {requests.map((request) => (
+          {filteredRequests.map((request) => (
             <article className="reporter-row" key={request.id}>
               <div className="reporter-info">
                 <h3>{request.name}</h3>
