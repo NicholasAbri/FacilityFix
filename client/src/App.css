@@ -11258,3 +11258,65 @@ footer {
   font-size: 12px;
   line-height: 1.4;
 }
+
+
+/* Phase 5 — contextual management-list search and filters */
+.management-list-controls {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.5fr) repeat(auto-fit, minmax(145px, 0.8fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin: 18px 0 20px;
+}
+
+.management-list-controls .management-list-filter {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.management-list-controls .management-list-filter > span {
+  color: var(--text-secondary-strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.management-list-controls .facility-select-trigger {
+  min-height: 44px;
+  height: 44px;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.management-list-controls .ticket-list-result-count {
+  padding-bottom: 11px;
+}
+
+@media (max-width: 900px) {
+  .management-list-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .management-list-controls .ticket-list-search,
+  .management-list-controls .ticket-list-result-count {
+    grid-column: 1 / -1;
+  }
+
+  .management-list-controls .ticket-list-result-count {
+    padding-bottom: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .management-list-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .management-list-controls .ticket-list-search,
+  .management-list-controls .ticket-list-result-count {
+    grid-column: auto;
+  }
+}
