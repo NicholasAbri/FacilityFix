@@ -246,24 +246,6 @@ async function findPrivateConversationForUser(ticket, user, conversationId, crea
   return null;
 }
 
-async function findVisibleTickets(user) {
-  const query = {};
-
-  if (user.role === "reporter") {
-    query.reporter = user._id;
-  } else if (user.role === "repairer") {
-    query.assignedRepairer = user._id;
-  } else if (user.role !== "manager") {
-    return [];
-  }
-
-  return Ticket.find(query)
-    .sort({ updatedAt: -1, createdAt: -1 })
-    .limit(2000)
-    .populate("reporter", "name username")
-    .populate("assignedRepairer", "name username");
-}
-
 async function buildConversationList(user, requestedType = "all") {
   const rows = [];
   const canViewPrivate = ["manager", "reporter"].includes(user.role);
