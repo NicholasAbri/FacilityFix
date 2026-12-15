@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
@@ -110,7 +111,7 @@ function LocationReviewPanel({ token, ticket, facility, facilityLoading, facilit
       </div>
 
       {facilityLoading ? (
-        <p className="facility-location-message">Loading facility locations...</p>
+        <div className="facility-location-message"><LoadingSpinner label="Loading facility locations" size="small" /></div>
       ) : facilityError ? (
         <p className="error-message" role="alert">{facilityError}</p>
       ) : (
@@ -746,7 +747,7 @@ function TicketsPage({ token, title = "Tickets Dashboard" }) {
       )}
 
       {loading ? (
-        <p>Loading tickets...</p>
+        <LoadingSpinner label="Loading tickets" />
       ) : (
         <>
           {/* TICKET STATISTICS */}
