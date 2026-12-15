@@ -58,7 +58,7 @@ const privateTicketMessageSchema = new mongoose.Schema(
 privateTicketMessageSchema.index({ conversation: 1, createdAt: 1 });
 
 privateTicketMessageSchema.pre("validate", function () {
-  if (!this.body?.trim()) {
+  if (!this.body?.trim() && !(this.attachments || []).length) {
     this.invalidate("body", "A private message or attachment is required.");
   }
 });
