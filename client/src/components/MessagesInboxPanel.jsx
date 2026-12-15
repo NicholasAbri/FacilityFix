@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_URLS } from "../config/api";
+import { getSessionCache, setSessionCache } from "../utils/sessionCache";
 
 const API = API_URLS.base;
 const MAX_ATTACHMENT_FILE_BYTES = 10 * 1024 * 1024;
@@ -37,7 +38,12 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   const [filter, setFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [conversations, setConversations] = useState([]);
+  const conversationCacheKey = `messages:${filter}`;
+  const initialConversationCache = getSessionCache(token, conversationCacheKey)?.data;
+  const [conversations, setConversations] = useState(
+    initialConversationCache?.conversations || [],
+  );
+  const conversationRequestVersionRef = useRef(0);
   const [selected, setSelected] = useState(initialConversation);
   const selectedRef = useRef(selected);
   const [drafts, setDrafts] = useState({});
@@ -58,7 +64,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [nextMessageCursor, setNextMessageCursor] = useState(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [loadingList, setLoadingList] = useState(true);
+  const [loadingList, setLoadingList] = useState(() => !initialConversationCache);
   const [loadingThread, setLoadingThread] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -85,6 +91,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }, [token, onUnreadCountChange]);
 
   const loadConversations = useCallback(async () => {
+    const requestVersion = ++conversationRequestVersionRef.current;
     setError("");
 
     try {
@@ -98,13 +105,23 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
         throw new Error(data.message || "Unable to load Messages.");
       }
 
-      setConversations(data.conversations || []);
+      if (requestVersion !== conversationRequestVersionRef.current) return;
+
+      const nextConversations = data.conversations || [];
+      setConversations(nextConversations);
+      setSessionCache(token, conversationCacheKey, {
+        conversations: nextConversations,
+      });
     } catch (err) {
-      setError(err.message || "Unable to load Messages.");
+      if (requestVersion === conversationRequestVersionRef.current) {
+        setError(err.message || "Unable to load Messages.");
+      }
     } finally {
-      setLoadingList(false);
+      if (requestVersion === conversationRequestVersionRef.current) {
+        setLoadingList(false);
+      }
     }
-  }, [token, filter]);
+  }, [token, filter, conversationCacheKey]);
 
   const loadThread = useCallback(async (selection) => {
     if (!selection?.ticketId || !selection?.type) return;
@@ -206,24 +223,33 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }, [selected]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => {
+    const cached = getSessionCache(token, conversationCacheKey)?.data;
+
+    if (cached) {
+      // Show the last successful list immediately and refresh it quietly.
+      setConversations(cached.conversations || []);
+      setLoadingList(false);
+    } else {
+      setConversations([]);
       setLoadingList(true);
-      return loadConversations();
-    });
+    }
+
+    void loadConversations();
 
     const refresh = () => {
       if (!document.hidden) loadConversations();
     };
-    const interval = setInterval(refresh, 15000);
+    const interval = setInterval(refresh, 30000);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
 
     return () => {
+      conversationRequestVersionRef.current += 1;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [loadConversations]);
+  }, [loadConversations, token, conversationCacheKey]);
 
   useEffect(() => {
     if (floating) return;
