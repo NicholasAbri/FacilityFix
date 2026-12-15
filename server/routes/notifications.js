@@ -20,6 +20,9 @@ function publicNotification(notification) {
       ? notification.relatedTicket.toString()
       : null,
     relatedConversationType: notification.relatedConversationType || null,
+    relatedConversationId: notification.relatedConversationId
+      ? notification.relatedConversationId.toString()
+      : null,
     announcement: notification.announcement
       ? notification.announcement.toString()
       : null,
