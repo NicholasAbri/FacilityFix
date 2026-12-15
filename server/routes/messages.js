@@ -318,7 +318,7 @@ async function countUnreadConversationCounts(user) {
   };
 }
 
-async function buildConversationList(user, requestedType = "all") {
+async function buildConversationList(user, requestedType = "all", limit = 50) {
   const rows = [];
   const canViewPrivate = ["manager", "reporter"].includes(user.role);
   let ticketIds = null;
@@ -352,7 +352,7 @@ async function buildConversationList(user, requestedType = "all") {
     shouldLoadTicketConversations
       ? TicketConversation.find(conversationQuery)
           .sort({ lastMessageAt: -1, updatedAt: -1 })
-          .limit(2000)
+          .limit(limit + 1)
           .populate({
             path: "ticket",
             select: "ticketNumber location status updatedAt reporter assignedRepairer",
@@ -376,7 +376,11 @@ async function buildConversationList(user, requestedType = "all") {
       : Promise.resolve([]),
   ]);
 
-  for (const conversation of conversations) {
+  const hasMore = conversations.length > limit || privateConversations.length > limit;
+  const visibleConversations = conversations.slice(0, limit);
+  const visiblePrivateConversations = privateConversations.slice(0, limit);
+
+  for (const conversation of visibleConversations) {
     const ticket = conversation.ticket;
     if (!ticket) continue;
 
@@ -416,7 +420,7 @@ async function buildConversationList(user, requestedType = "all") {
     });
   }
 
-  for (const conversation of privateConversations) {
+  for (const conversation of visiblePrivateConversations) {
     if (!conversation.ticket || !conversation.reporter) continue;
 
     rows.push({
@@ -444,7 +448,7 @@ async function buildConversationList(user, requestedType = "all") {
     return rightDate - leftDate;
   });
 
-  return rows;
+  return { rows, hasMore };
 }
 
 async function publicMessage(message, viewerId) {
@@ -621,10 +625,15 @@ router.get("/conversations", async (req, res) => {
       });
     }
 
-    const conversations = await buildConversationList(req.user, requestedType);
+    const requestedPage = Number.parseInt(req.query.page, 10) || 1;
+    const page = Math.max(1, Math.min(requestedPage, 10));
+    const result = await buildConversationList(req.user, requestedType, page * 50);
+    const conversations = result.rows;
 
     return res.json({
       conversations,
+      hasMore: result.hasMore,
+      page,
       unreadCount: conversations.filter((conversation) => conversation.unread).length,
     });
   } catch (error) {
