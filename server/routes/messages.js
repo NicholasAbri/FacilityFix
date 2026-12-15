@@ -122,11 +122,13 @@ async function markPrivateConversationRead(conversation, userId) {
       : now;
 
   if (existing) {
+    existing.lastReadAt = lastReadAt;
     await PrivateTicketConversation.updateOne(
       { _id: conversation._id, "readStates.user": userId },
       { $max: { "readStates.$.lastReadAt": lastReadAt } },
     );
   } else {
+    conversation.readStates.push({ user: userId, lastReadAt });
     const result = await PrivateTicketConversation.updateOne(
       { _id: conversation._id, "readStates.user": { $ne: userId } },
       { $push: { readStates: { user: userId, lastReadAt } } },
