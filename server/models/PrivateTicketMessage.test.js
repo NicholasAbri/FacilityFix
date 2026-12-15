@@ -39,7 +39,7 @@ test("private ticket message requires its conversation, ticket and sender", asyn
   );
 });
 
-test("private ticket message requires text until attachments are implemented", async () => {
+test("private ticket message requires text or an attachment", async () => {
   const message = new PrivateTicketMessage({
     ...validMessage(),
     body: "   ",
@@ -47,6 +47,42 @@ test("private ticket message requires text until attachments are implemented", a
 
   await assert.rejects(message.validate(), (error) =>
     Boolean(error.errors.body),
+  );
+});
+
+test("private ticket message accepts an attachment without text", async () => {
+  const message = new PrivateTicketMessage({
+    ...validMessage(),
+    body: "",
+    attachments: [{
+      publicId: "facilityfix/message-attachments/private-test",
+      resourceType: "image",
+      format: "pdf",
+      mimeType: "application/pdf",
+      fileName: "invoice.pdf",
+      sizeBytes: 2048,
+    }],
+  });
+
+  await assert.doesNotReject(message.validate());
+});
+
+test("private ticket message rejects more than three attachments", async () => {
+  const attachment = {
+    publicId: "facilityfix/message-attachments/private-test",
+    resourceType: "image",
+    format: "jpg",
+    mimeType: "image/jpeg",
+    fileName: "photo.jpg",
+    sizeBytes: 1024,
+  };
+  const message = new PrivateTicketMessage({
+    ...validMessage(),
+    attachments: [attachment, attachment, attachment, attachment],
+  });
+
+  await assert.rejects(message.validate(), (error) =>
+    Boolean(error.errors.attachments),
   );
 });
 
