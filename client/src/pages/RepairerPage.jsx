@@ -4,7 +4,7 @@ import TicketListControls from "../components/TicketListControls";
 import { useCallback, useEffect, useState } from "react";
 import { fetchSessionCache, getSessionCache, invalidateSessionCache } from "../utils/sessionCache";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarDays, Image as ImageIcon } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 
 const API_URL = API_URLS.tickets;
 
@@ -586,10 +586,16 @@ function RepairerPage({ token }) {
                         onClick={() => handleOpenImage(ticket)}
                         aria-label={`View attached photo for ${ticket.ticketNumber}`}
                       >
+                        <img
+                          className="ticket-photo-attached-thumbnail"
+                          src={ticket.photoUrl}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                        />
                         <span className="ticket-photo-attached-copy">
-                          <ImageIcon size={16} strokeWidth={1.9} aria-hidden="true" />
                           <strong>Photo attached</strong>
-                          <span>View photo</span>
+                          <span>View full photo</span>
                         </span>
                         <ArrowRight size={16} aria-hidden="true" />
                       </button>
