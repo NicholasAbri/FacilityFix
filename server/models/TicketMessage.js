@@ -46,9 +46,13 @@ const ticketMessageSchema = new mongoose.Schema(
         publicId: { type: String, required: true, trim: true },
         resourceType: { type: String, enum: ["image", "raw"], required: true },
         format: { type: String, required: true, trim: true },
-        mimeType: { type: String, required: true, trim: true },
+        mimeType: {
+          type: String,
+          enum: ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+          required: true,
+        },
         fileName: { type: String, required: true, trim: true, maxlength: 160 },
-        sizeBytes: { type: Number, required: true, min: 1 },
+        sizeBytes: { type: Number, required: true, min: 1, max: 10 * 1024 * 1024 },
       }],
       default: [],
       validate: {
