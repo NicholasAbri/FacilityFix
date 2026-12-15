@@ -652,6 +652,15 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
   }
 
   const unreadConversations = conversations.filter((item) => item.unread).length;
+  const channelDescription = filter === "public"
+    ? "Shared: the ticket Reporter, Facility Manager and currently assigned Repairer can all read and reply."
+    : filter === "internal"
+      ? "Manager + Repairer: a work discussion only the Facility Manager and currently assigned Repairer can read."
+      : filter === "private"
+        ? isReporter
+          ? "Private with Manager: only you and authorised Facility Managers can read this chat."
+          : "Private with Manager: only the Reporter who started the chat and authorised Facility Managers can read it."
+        : "All: every conversation you are allowed to access. Each one is labelled so you can see who can read it.";
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const visibleConversations = conversations.filter((item) => {
     if (unreadOnly && !item.unread) return false;
@@ -696,20 +705,22 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
     }>
       <div className="message-inbox-toolbar">
         <div>
-          <h3>Ticket conversations</h3>
-          <p>{unreadConversations} unread conversation{unreadConversations === 1 ? "" : "s"}</p>
+          <h3>Your conversations</h3>
+          <p>Chats about your tickets, with clear labels for who can see each one.</p>
         </div>
         <div className="message-inbox-filters" role="group" aria-label="Filter conversations">
           {[
             { value: "all", label: "All" },
-            { value: "public", label: "Ticket conversations" },
-            ...(isReporter ? [] : [{ value: "internal", label: "Internal discussions" }]),
+            { value: "public", label: "Shared" },
+            ...(isReporter ? [] : [{ value: "internal", label: "Manager + Repairer" }]),
             ...(user?.role === "repairer" ? [] : [{ value: "private", label: "Private with Manager" }]),
           ].map((item) => (
             <button
               key={item.value}
               type="button"
               className={filter === item.value ? "message-filter active" : "message-filter"}
+              aria-pressed={filter === item.value}
+              title={item.value === "public" ? "Visible to the ticket team" : item.value === "internal" ? "Only the Facility Manager and assigned Repairer" : item.value === "private" ? "A private chat with the Facility Manager" : "Every conversation you can access"}
               onClick={() => setFilter(item.value)}
             >
               {item.label}
@@ -718,23 +729,26 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
           <button
             type="button"
             className={unreadOnly ? "message-filter active" : "message-filter"}
+            aria-pressed={unreadOnly}
+            title="Show conversations with unread messages"
             onClick={() => setUnreadOnly((current) => !current)}
             aria-pressed={unreadOnly}
           >
-            Unread only{unreadConversations > 0 ? ` (${unreadConversations})` : ""}
+            Unread{unreadConversations > 0 ? ` (${unreadConversations})` : ""}
           </button>
         </div>
+        <p className="message-channel-explainer" aria-live="polite">{channelDescription}</p>
       </div>
 
       <div className="message-conversation-search">
-        <label htmlFor={searchInputId}>Search conversations</label>
+        <label htmlFor={searchInputId}>Find a conversation</label>
         <div className="message-conversation-search-control">
           <input
             id={searchInputId}
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Ticket number, location or participant"
+            placeholder="Search by ticket, location or person"
             autoComplete="off"
           />
           {searchQuery && (
@@ -778,20 +792,15 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
               }
               onClick={() => openConversation(item)}
             >
-              <span className="message-conversation-heading">
-                <strong>#{item.ticketNumber}</strong>
-                {item.unread && <span className="message-unread-dot" aria-label="Unread" />}
-              </span>
+              <div className="message-conversation-card-top">
+                <strong>Ticket #{item.ticketNumber}</strong>
+                <span className={`message-channel-pill ${item.type}`}>
+                  {item.type === "internal" ? "Manager + Repairer" : item.type === "private" ? "Private" : "Shared"}
+                </span>
+                {item.unread && <span className="message-new-label">New</span>}
+              </div>
               <span className="message-conversation-location">{item.location}</span>
-              <span className="message-conversation-meta">
-                {item.type === "internal"
-                  ? "Internal Manager–Repairer discussion"
-                  : item.type === "private"
-                    ? `Private Reporter–Manager · ${item.privateReporterName || "Reporter"}`
-                    : "Shared ticket conversation"}
-                {" · "}
-                {item.status}
-              </span>
+              <span className="message-conversation-status">{item.status}</span>
               <span className="message-conversation-preview">
                 {item.lastMessagePreview || (item.hasMessages ? "Open conversation" : "Start a conversation")}
               </span>
@@ -806,8 +815,8 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
           {!selected ? (
             <div className="message-thread-placeholder">
               <span aria-hidden="true">✉</span>
-              <h3>Choose a conversation</h3>
-              <p>Select a ticket on the left to read or send messages.</p>
+              <h3>Your messages live here</h3>
+              <p>Choose a ticket from the list to read or reply. The label on each chat shows who can see it.</p>
             </div>
           ) : loadingThread ? (
             <div className="message-thread-loading">
@@ -835,25 +844,26 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
               <header className="message-thread-header">
                 <div className="message-thread-title">
                   <button type="button" className="message-back-button" onClick={closeConversation}>
-                    ← Conversations
+                    ← All messages
                   </button>
                   <h3>Ticket #{ticket.ticketNumber}</h3>
                   <p>{ticket.location} · {ticket.status}</p>
-                  <span className={
-                    selected.type === "internal"
-                      ? "message-thread-type internal"
-                      : selected.type === "private"
-                        ? "message-thread-type private"
-                        : "message-thread-type"
-                  }>
+                  <span className={`message-thread-type ${selected.type}`}>
                     {selected.type === "internal"
-                      ? "Private: Manager and currently assigned Repairer"
+                      ? "Manager + Repairer"
+                      : selected.type === "private"
+                        ? isReporter ? "Private · You + Manager" : `Private · ${ticket.privateReporter?.name || "Reporter"} + Manager`
+                        : "Shared · Ticket team"}
+                  </span>
+                  <p className="message-thread-visibility">
+                    {selected.type === "internal"
+                      ? "Only the Facility Manager and currently assigned Repairer can see this conversation."
                       : selected.type === "private"
                         ? isReporter
-                          ? "Private: You and authorised Managers"
-                          : `Private: ${ticket.privateReporter?.name || "Reporter"} and authorised Managers`
-                        : "Shared: ticket Reporter, Manager and assigned Repairer"}
-                  </span>
+                          ? "Only you and authorised Facility Managers can see this conversation."
+                          : `Only ${ticket.privateReporter?.name || "the Reporter"} and authorised Facility Managers can see this conversation.`
+                        : "Shared with the ticket Reporter, Facility Manager and currently assigned Repairer."}
+                  </p>
                 </div>
                 {unread && canMarkRead && (
                   <button type="button" className="message-secondary-button" onClick={markConversationRead}>
@@ -940,13 +950,13 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
 
               <form className="message-composer" onSubmit={sendMessage}>
                 <label htmlFor="ticket-message-draft">
-                  {selected.type === "private" ? "Write a private message to the Manager" : "Write a message"}
+                  {selected.type === "private" ? "Private message" : "Message"}
                 </label>
                 <textarea
                   id="ticket-message-draft"
                   value={draft}
                   onChange={(event) => updateDraft(event.target.value)}
-                  placeholder="Type a message or attach a file..."
+                  placeholder="Write your message..."
                   rows={3}
                   maxLength={4000}
                   required={!selectedAttachments.length}
@@ -964,10 +974,10 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
                     disabled={sending || selectedAttachments.length >= MAX_MESSAGE_ATTACHMENTS}
                   />
                   <label className="message-attachment-picker-label" htmlFor={attachmentInputId}>
-                    Attach images or PDF
+                    Add attachment
                   </label>
                   <span className="message-attachment-limit">
-                    Up to 3 files · 10 MB each · 15 MB total
+                    Images or PDF · up to 3 files
                   </span>
                 </div>
 
@@ -1001,7 +1011,7 @@ function MessagesInboxPanel({ token, user, onUnreadCountChange, initialConversat
                     type="submit"
                     disabled={(!draft.trim() && !selectedAttachments.length) || sending}
                   >
-                    {sending ? "Sending..." : "Send message"}
+                    {sending ? "Sending..." : "Send"}
                   </button>
                 </div>
               </form>
