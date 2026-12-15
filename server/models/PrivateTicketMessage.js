@@ -36,6 +36,21 @@ const privateTicketMessageSchema = new mongoose.Schema(
       maxlength: 4000,
       default: "",
     },
+    attachments: {
+      type: [{
+        publicId: { type: String, required: true, trim: true },
+        resourceType: { type: String, enum: ["image", "raw"], required: true },
+        format: { type: String, required: true, trim: true },
+        mimeType: { type: String, required: true, trim: true },
+        fileName: { type: String, required: true, trim: true, maxlength: 160 },
+        sizeBytes: { type: Number, required: true, min: 1 },
+      }],
+      default: [],
+      validate: {
+        validator: (attachments) => attachments.length <= 3,
+        message: "A message cannot contain more than three attachments.",
+      },
+    },
   },
   { timestamps: true },
 );
