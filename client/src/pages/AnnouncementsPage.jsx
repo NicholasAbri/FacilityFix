@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import FacilitySelect from "../components/FacilitySelect";
 import { API_URLS } from "../config/api";
 import { useCallback, useEffect, useState } from "react";
@@ -267,7 +268,7 @@ function AnnouncementsPage({ token }) {
         </div>
 
         {loading ? (
-          <p className="empty-state">Loading announcement history...</p>
+          <div className="empty-state"><LoadingSpinner label="Loading announcement history" /></div>
         ) : announcements.length === 0 ? (
           <div className="inbox-empty">
             <h3>No announcements yet</h3>
