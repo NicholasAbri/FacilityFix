@@ -560,8 +560,16 @@ router.get("/conversations", async (req, res) => {
 router.get("/unread-count", async (req, res) => {
   try {
     const conversations = await buildConversationList(req.user, "all");
+    const unreadConversations = conversations.filter((conversation) => conversation.unread);
+    const unreadByType = {
+      public: unreadConversations.filter((conversation) => conversation.type === "public").length,
+      private: unreadConversations.filter((conversation) => conversation.type === "private").length,
+      internal: unreadConversations.filter((conversation) => conversation.type === "internal").length,
+    };
+
     return res.json({
-      unreadCount: conversations.filter((conversation) => conversation.unread).length,
+      unreadCount: unreadConversations.length,
+      unreadByType,
     });
   } catch (error) {
     console.error("Counting unread ticket conversations failed:", error.message);
