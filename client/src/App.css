@@ -11897,7 +11897,10 @@ footer {
     box-sizing: border-box;
     flex-direction: column;
     overflow: hidden;
-    padding: 10px 10px 0;
+    padding:
+      calc(10px + env(safe-area-inset-top))
+      10px
+      0;
     background: var(--surface);
     overscroll-behavior: contain;
   }
