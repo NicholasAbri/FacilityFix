@@ -1,3 +1,4 @@
+import LoadingSpinner from "../components/LoadingSpinner";
 import { API_URLS } from "../config/api";
 import ImagePreviewModal from "../components/ImagePreviewModal";
 import TicketListControls from "../components/TicketListControls";
@@ -415,7 +416,7 @@ function RepairerPage({ token }) {
       )}
 
       {loading ? (
-        <p>Loading your assigned jobs...</p>
+        <LoadingSpinner label="Loading your assigned jobs" />
       ) : (
         <>
           {/* REPAIRER SUMMARY */}
