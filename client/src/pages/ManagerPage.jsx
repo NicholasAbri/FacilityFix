@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import TicketsPage from "./TicketsPage";
 import ReporterAccessRequests from "./ReporterAccessRequests";
-import { CalendarDays, CircleCheck, Clock, ClipboardList, Image as ImageIcon, Wrench, ArrowRight } from "lucide-react";
+import { CalendarDays, CircleCheck, Clock, ClipboardList, Wrench, ArrowRight } from "lucide-react";
 
 const API = API_URLS.base;
 
@@ -882,11 +882,17 @@ function ManagerPage({ token, view = "overview", user }) {
                   onClick={() => handleOpenImage(ticket)}
                   aria-label={`View attached photo for ${ticket.ticketNumber}`}
                 >
-                  <span className="ticket-photo-attached-copy">
-                    <ImageIcon size={16} strokeWidth={1.9} aria-hidden="true" />
-                    <strong>Photo attached</strong>
-                    <span>View photo</span>
-                  </span>
+                  <img
+                          className="ticket-photo-attached-thumbnail"
+                          src={ticket.photoUrl}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                        />
+                        <span className="ticket-photo-attached-copy">
+                          <strong>Photo attached</strong>
+                          <span>View full photo</span>
+                        </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
               )}
