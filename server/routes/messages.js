@@ -321,115 +321,120 @@ async function countUnreadConversationCounts(user) {
 async function buildConversationList(user, requestedType = "all") {
   const rows = [];
   const canViewPrivate = ["manager", "reporter"].includes(user.role);
+  let ticketIds = null;
 
-  // Load only the ticket IDs visible to this role. Managers can query
-  // conversation records directly and do not need to scan every facility ticket.
   if (requestedType !== "private") {
-    let ticketIds = null;
-
     if (user.role === "reporter") {
-      ticketIds = await Ticket.find({ reporter: user._id }).distinct("_id");
+      ticketIds = await Ticket.distinct("_id", { reporter: user._id });
     } else if (user.role === "repairer") {
-      ticketIds = await Ticket.find({ assignedRepairer: user._id }).distinct("_id");
+      ticketIds = await Ticket.distinct("_id", { assignedRepairer: user._id });
     } else if (user.role !== "manager") {
       return rows;
     }
-
-    const conversationQuery = {};
-    if (ticketIds) conversationQuery.ticket = { $in: ticketIds };
-    if (requestedType === "public" || requestedType === "internal") {
-      conversationQuery.type = requestedType;
-    }
-
-    const conversations = await TicketConversation.find(conversationQuery)
-      .sort({ lastMessageAt: -1, updatedAt: -1 })
-      .limit(2000)
-      .populate({
-        path: "ticket",
-        select: "ticketNumber location status updatedAt reporter assignedRepairer",
-        populate: [
-          { path: "reporter", select: "name username" },
-          { path: "assignedRepairer", select: "name username" },
-        ],
-      })
-      .lean();
-
-    for (const conversation of conversations) {
-      const ticket = conversation.ticket;
-      if (!ticket) continue;
-
-      // Recheck role scope against the populated current assignment/ownership.
-      if (
-        user.role === "reporter" &&
-        ticket.reporter?._id?.toString() !== user._id.toString()
-      ) continue;
-      if (
-        user.role === "repairer" &&
-        ticket.assignedRepairer?._id?.toString() !== user._id.toString()
-      ) continue;
-      if (
-        conversation.type === "internal" &&
-        user.role !== "manager" &&
-        !ticket.assignedRepairer
-      ) continue;
-
-      rows.push({
-        id: conversation._id.toString(),
-        ticketId: ticket._id.toString(),
-        ticketNumber: ticket.ticketNumber,
-        location: ticket.location,
-        status: ticket.status,
-        type: conversation.type,
-        reporterName: ticket.reporter?.name || "Reporter",
-        assignedRepairerName: ticket.assignedRepairer?.name || "",
-        lastMessageAt: conversation.lastMessageAt || null,
-        lastMessagePreview: conversation.type === "internal"
-          ? ""
-          : conversation.lastMessagePreview || "",
-        lastMessageSender: conversation.lastMessageSender?.toString() || null,
-        unread: isConversationUnread(conversation, user._id),
-        updatedAt: conversation.lastMessageAt || conversation.updatedAt || ticket.updatedAt,
-        hasMessages: Boolean(conversation.lastMessageAt),
-      });
-    }
   }
 
-  if (canViewPrivate && ["all", "private"].includes(requestedType)) {
-    const privateQuery = user.role === "reporter"
-      ? { reporter: user._id }
-      : {};
+  const conversationQuery = {};
+  if (ticketIds !== null) conversationQuery.ticket = { $in: ticketIds };
+  if (requestedType === "public" || requestedType === "internal") {
+    conversationQuery.type = requestedType;
+  }
 
-    const privateConversations = await PrivateTicketConversation.find(privateQuery)
-      .sort({ lastMessageAt: -1, updatedAt: -1 })
-      .limit(2000)
-      .populate({
-        path: "ticket",
-        select: "ticketNumber location status updatedAt",
-      })
-      .populate("reporter", "name username")
-      .lean();
+  const shouldLoadTicketConversations = requestedType !== "private";
+  const shouldLoadPrivateConversations =
+    canViewPrivate && ["all", "private"].includes(requestedType);
+  const privateQuery = user.role === "reporter"
+    ? { reporter: user._id }
+    : {};
 
-    for (const conversation of privateConversations) {
-      if (!conversation.ticket || !conversation.reporter) continue;
+  // The public/internal list and private Reporter–Manager list are independent.
+  // Fetch them together so one slow query does not make the other wait.
+  const [conversations, privateConversations] = await Promise.all([
+    shouldLoadTicketConversations
+      ? TicketConversation.find(conversationQuery)
+          .sort({ lastMessageAt: -1, updatedAt: -1 })
+          .limit(2000)
+          .populate({
+            path: "ticket",
+            select: "ticketNumber location status updatedAt reporter assignedRepairer",
+            populate: [
+              { path: "reporter", select: "name username" },
+              { path: "assignedRepairer", select: "name username" },
+            ],
+          })
+          .lean()
+      : Promise.resolve([]),
+    shouldLoadPrivateConversations
+      ? PrivateTicketConversation.find(privateQuery)
+          .sort({ lastMessageAt: -1, updatedAt: -1 })
+          .limit(2000)
+          .populate({
+            path: "ticket",
+            select: "ticketNumber location status updatedAt",
+          })
+          .populate("reporter", "name username")
+          .lean()
+      : Promise.resolve([]),
+  ]);
 
-      rows.push({
-        id: conversation._id.toString(),
-        conversationId: conversation._id.toString(),
-        ticketId: conversation.ticket._id.toString(),
-        ticketNumber: conversation.ticket.ticketNumber,
-        location: conversation.ticket.location,
-        status: conversation.ticket.status,
-        type: "private",
-        reporterName: conversation.reporter.name || "Reporter",
-        privateReporterName: conversation.reporter.name || "Reporter",
-        lastMessageAt: conversation.lastMessageAt || null,
-        lastMessagePreview: conversation.lastMessagePreview || "",
-        lastMessageSender: conversation.lastMessageSender?.toString() || null,
-        unread: isConversationUnread(conversation, user._id),
-        updatedAt: conversation.lastMessageAt || conversation.updatedAt || conversation.ticket.updatedAt,
-        hasMessages: Boolean(conversation.lastMessageAt),
-      });
-    }
+  for (const conversation of conversations) {
+    const ticket = conversation.ticket;
+    if (!ticket) continue;
+
+    // Recheck role scope against the populated current assignment/ownership.
+    if (
+      user.role === "reporter" &&
+      ticket.reporter?._id?.toString() !== user._id.toString()
+    ) continue;
+    if (
+      user.role === "repairer" &&
+      ticket.assignedRepairer?._id?.toString() !== user._id.toString()
+    ) continue;
+    if (
+      conversation.type === "internal" &&
+      user.role !== "manager" &&
+      !ticket.assignedRepairer
+    ) continue;
+
+    rows.push({
+      id: conversation._id.toString(),
+      ticketId: ticket._id.toString(),
+      ticketNumber: ticket.ticketNumber,
+      location: ticket.location,
+      status: ticket.status,
+      type: conversation.type,
+      reporterName: ticket.reporter?.name || "Reporter",
+      assignedRepairerName: ticket.assignedRepairer?.name || "",
+      lastMessageAt: conversation.lastMessageAt || null,
+      lastMessagePreview: conversation.type === "internal"
+        ? ""
+        : conversation.lastMessagePreview || "",
+      lastMessageSender: conversation.lastMessageSender?.toString() || null,
+      unread: isConversationUnread(conversation, user._id),
+      updatedAt: conversation.lastMessageAt || conversation.updatedAt || ticket.updatedAt,
+      hasMessages: Boolean(conversation.lastMessageAt),
+    });
+  }
+
+  for (const conversation of privateConversations) {
+    if (!conversation.ticket || !conversation.reporter) continue;
+
+    rows.push({
+      id: conversation._id.toString(),
+      conversationId: conversation._id.toString(),
+      ticketId: conversation.ticket._id.toString(),
+      ticketNumber: conversation.ticket.ticketNumber,
+      location: conversation.ticket.location,
+      status: conversation.ticket.status,
+      type: "private",
+      reporterName: conversation.reporter.name || "Reporter",
+      privateReporterName: conversation.reporter.name || "Reporter",
+      lastMessageAt: conversation.lastMessageAt || null,
+      lastMessagePreview: conversation.lastMessagePreview || "",
+      lastMessageSender: conversation.lastMessageSender?.toString() || null,
+      unread: isConversationUnread(conversation, user._id),
+      updatedAt: conversation.lastMessageAt || conversation.updatedAt || conversation.ticket.updatedAt,
+      hasMessages: Boolean(conversation.lastMessageAt),
+    });
   }
 
   rows.sort((left, right) => {
