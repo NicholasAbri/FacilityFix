@@ -11409,3 +11409,67 @@ footer {
     white-space: normal;
   }
 }
+
+/* Phase 6 — private Reporter–Manager conversation styling */
+
+.message-thread-type.private {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.facility-board-ticket-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.facility-board-ticket-actions .facility-board-track-link {
+  margin-top: 0;
+}
+
+.facility-board-private-message-link {
+  display: inline-flex;
+  width: 100%;
+  min-height: 40px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.facility-board-private-message-link:hover {
+  border-color: #ea580c;
+  background: color-mix(in srgb, #ea580c 6%, var(--surface));
+  color: #b45309;
+}
+
+.facility-board-private-message-link:focus-visible {
+  outline: 2px solid #ea580c;
+  outline-offset: 2px;
+}
+
+:root[data-theme="dark"] .message-thread-type.private {
+  background: #3a281c;
+  color: #fdba74;
+}
+
+:root[data-theme="dark"] .facility-board-private-message-link {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+:root[data-theme="dark"] .facility-board-private-message-link:hover {
+  border-color: #a85a28;
+  background: #302219;
+  color: #fdba74;
+}
