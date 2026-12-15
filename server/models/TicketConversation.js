@@ -57,5 +57,7 @@ const ticketConversationSchema = new mongoose.Schema(
 
 ticketConversationSchema.index({ ticket: 1, type: 1 }, { unique: true });
 ticketConversationSchema.index({ lastMessageAt: -1 });
+ticketConversationSchema.index({ lastMessageAt: -1, updatedAt: -1 });
+ticketConversationSchema.index({ ticket: 1, lastMessageAt: -1, updatedAt: -1 });
 
 module.exports = mongoose.model("TicketConversation", ticketConversationSchema);
