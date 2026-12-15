@@ -378,7 +378,7 @@ function FacilitySetupPage({ token, onComplete }) {
       </nav>
 
       {error && <p className="error-message" role="alert">{error}</p>}
-      {notice && <p className="success-message" role="status">{notice}</p>}
+      {notice && <p className="success-message action-success-toast" role="status">{notice}</p>}
 
       {step === 1 && (
         <section className="facility-setup-card">
